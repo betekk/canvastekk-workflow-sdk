@@ -1,0 +1,19 @@
+{
+  "result_file_version": "1.0.0",
+  "result_schema": "ifc.consolidation",
+  "result_schema_version": "1.0.0",
+  "workflow_run_id": "3f2a0000-0000-4000-8000-000000000001",
+  "generated_at": "2026-11-28T10:00:00.000Z",
+  "body": {
+    "member_files": [
+      { "file_id": 101, "fingerprint": "sha256:aaaa" },
+      { "file_id": 102, "fingerprint": "sha256:bbbb" }
+    ],
+    "element_sources": {
+      "0jmMqzNrr1HQyFIbXfWr5H": [101],
+      "1xQ2bR7tD9Wc3KpLm0Ayv8": [102],
+      "2kRsHfq9n4Ob6TgUe1ZxJ3": [101, 102]
+    },
+    "duplicate_global_ids": ["2kRsHfq9n4Ob6TgUe1ZxJ3"]
+  }
+}

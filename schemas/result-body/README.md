@@ -10,6 +10,7 @@ produces the body and validates it before writing.
 |---|---|
 | `model_check.check/1.0.0.json` | Model-check body: `checks[]` (verdict, per-subject counts, limits and filters used) and `measurements[]` (one judged row per reading) |
 | `model_check.check/2.0.0.json` | Each check owns its `measurements[]`; the finding can carry a verified IFC target and its drawings independently. |
+| `ifc.consolidation/1.0.0.json` | Which member IFC file each element of a consolidated model came from (`member_files`, `element_sources`, `duplicate_global_ids`). An intermediate node artifact: never the run's result, never the reserved `result_file` output or `__end__` key. Loader: `canvastekk_workflow_sdk.ifc_consolidation` (#300). |
 
 Copies: the Python wheel ships them under
 `python/canvastekk_workflow_sdk/data/schemas/result-body/`; the TypeScript

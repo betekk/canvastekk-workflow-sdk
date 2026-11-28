@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:canvastekk:result-body:ifc.consolidation:1.0.0",
+  "title": "ifc.consolidation body 1.0.0",
+  "description": "Which member IFC file each element of a consolidated model came from. An intermediate node artifact: never the run's result, never the reserved result_file output or the __end__ key. Uses result-file layout 1.0.0.",
+  "type": "object",
+  "required": ["member_files", "element_sources", "duplicate_global_ids"],
+  "additionalProperties": false,
+  "properties": {
+    "member_files": {
+      "description": "Member files in merge order.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/member_file" }
+    },
+    "element_sources": {
+      "description": "GlobalId to the file id(s) that hold it, in merge order. One entry means the element is attributable to that file.",
+      "type": "object",
+      "propertyNames": { "type": "string", "minLength": 1 },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": { "$ref": "#/definitions/file_id" }
+      }
+    },
+    "duplicate_global_ids": {
+      "description": "GlobalIds held by more than one member file. Each also lists two or more files in element_sources.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    }
+  },
+  "definitions": {
+    "file_id": { "type": "integer", "minimum": 1 },
+    "member_file": {
+      "type": "object",
+      "required": ["file_id", "fingerprint"],
+      "additionalProperties": false,
+      "properties": {
+        "file_id": { "$ref": "#/definitions/file_id" },
+        "fingerprint": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}
