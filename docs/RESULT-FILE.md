@@ -295,3 +295,14 @@ same resource with `importlib.resources`; TypeScript consumers can import
 - `result_schema_version` is the app's own version. While it is `0.x` there
   is no compatibility promise. From `1.0.0`: adding a field is a minor
   version, renaming or removing one is a major version.
+
+## `ifc.consolidation` body 1.0.0 (#300)
+
+The IFC consolidate node publishes which member file each element came from
+as a result file with `result_schema` `ifc.consolidation`. It is an
+**intermediate node artifact**: never the run's result, never the reserved
+`result_file` output, never the `__end__` key. Publish it under its own
+output name (for example `element_sources_file`). The body schema is
+[`schemas/result-body/ifc.consolidation/1.0.0.json`](../schemas/result-body/ifc.consolidation/1.0.0.json);
+load and validate it with `canvastekk_workflow_sdk.ifc_consolidation`
+(`load_ifc_consolidation_schema`, `validate_ifc_consolidation_body`).

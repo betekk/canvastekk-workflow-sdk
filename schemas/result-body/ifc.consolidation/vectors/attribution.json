@@ -1,0 +1,10 @@
+{
+  "schema": "ifc-consolidation-attribution/v1",
+  "cases": [
+    { "name": "unique_element", "element_sources": { "A": [101] }, "duplicate_global_ids": [], "valid": true },
+    { "name": "duplicate_listed_in_both", "element_sources": { "A": [101, 102] }, "duplicate_global_ids": ["A"], "valid": true },
+    { "name": "empty_file_list", "element_sources": { "A": [] }, "duplicate_global_ids": [], "valid": false },
+    { "name": "file_id_zero", "element_sources": { "A": [0] }, "duplicate_global_ids": [], "valid": false },
+    { "name": "file_id_text", "element_sources": { "A": ["101"] }, "duplicate_global_ids": [], "valid": false }
+  ]
+}
