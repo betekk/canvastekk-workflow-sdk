@@ -1288,6 +1288,6 @@ The SDK is a convenience layer, not a hard dependency. Nodes can "eject" by copy
 
 ## Releasing
 
-Releases are automated via [git-cliff](https://git-cliff.org/) based on conventional commits. See the [Python README](../python/README.md#releasing) for the full release workflow details.
+Releases are cut from this repository's `dev` branch, never from this package alone. The root README's ["Cutting a release"](../README.md#cutting-a-release) has the steps.
 
-The TypeScript package version lives in `typescript/package.json` and is published to GitHub Packages under `@betekk`.
+The version in `typescript/package.json` is not the release version: the Release workflow stamps it from the `vX.Y.Z` tag when it builds. The package is published to GitHub Packages as `@betekk/canvastekk-workflow-sdk`.

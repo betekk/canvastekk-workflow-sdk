@@ -715,6 +715,7 @@ git push -u origin release/v0.66.0
 
 # 3. Merge the PR. The Release workflow then, in order:
 #    mints the vX.Y.Z tag -> git-cliff changelog -> GitHub Release
+#    -> records that section at the top of CHANGELOG.md on dev
 #    -> builds + publishes wheel & tgz to GitHub Packages
 #    -> dispatches `sdk-released` to canvastekk-workflow-nodes (rebuild signal)
 ```
