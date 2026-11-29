@@ -12,11 +12,13 @@ import {
   CHECK_RESULT_SCHEMA_VERSION,
   CHECK_RESULT_SCHEMA_VERSION_2_0_0,
   CHECK_RESULT_SCHEMA_VERSION_2_2_0,
+  CHECK_RESULT_SCHEMA_VERSION_2_3_0,
   CheckSpecSchema,
   MODEL_CHECK_CHECK_BODY_SCHEMA_1_0_0,
   MODEL_CHECK_CHECK_BODY_SCHEMA_2_0_0,
   MODEL_CHECK_CHECK_BODY_SCHEMA_2_1_0,
   MODEL_CHECK_CHECK_BODY_SCHEMA_2_2_0,
+  MODEL_CHECK_CHECK_BODY_SCHEMA_2_3_0,
   VERDICT_PRECEDENCE,
   rollupVerdicts,
 } from "../src/check-verdict.js";
@@ -66,6 +68,8 @@ describe("embedded schemas (#283)", () => {
     expect(sdk.MODEL_CHECK_CHECK_BODY_SCHEMA_2_1_0).toBe(MODEL_CHECK_CHECK_BODY_SCHEMA_2_1_0);
     expect(sdk.MODEL_CHECK_CHECK_BODY_SCHEMA_2_2_0).toBe(MODEL_CHECK_CHECK_BODY_SCHEMA_2_2_0);
     expect(sdk.CHECK_RESULT_SCHEMA_VERSION_2_2_0).toBe(CHECK_RESULT_SCHEMA_VERSION_2_2_0);
+    expect(sdk.MODEL_CHECK_CHECK_BODY_SCHEMA_2_3_0).toBe(MODEL_CHECK_CHECK_BODY_SCHEMA_2_3_0);
+    expect(sdk.CHECK_RESULT_SCHEMA_VERSION_2_3_0).toBe(CHECK_RESULT_SCHEMA_VERSION_2_3_0);
     expect(sdk.VERDICT_MARK).toBe("x-verdict");
     expect(sdk.TekkWorkflowRunVerdictEnum.NOT_EVALUABLE).toBe("NOT_EVALUABLE");
   });
@@ -130,6 +134,42 @@ describe("nested check result body", () => {
     const unknownLayoutKey = structuredClone(example);
     unknownLayoutKey.report_visuals["level-1-layout"].level_id = "S1";
     expect(validateBody(unknownLayoutKey)).toBe(false);
+  });
+
+  it("validates multi-element findings without breaking 2.2.0 content", () => {
+    const schema = JSON.parse(readFileSync(join(folder, "2.3.0.json"), "utf8"));
+    const previous = JSON.parse(readFileSync(join(folder, "examples", "nested-2.2.0.json"), "utf8"));
+    const example = JSON.parse(readFileSync(join(folder, "examples", "nested-2.3.0.json"), "utf8"));
+    expect(CHECK_RESULT_SCHEMA_VERSION_2_3_0).toBe("2.3.0");
+    expect(MODEL_CHECK_CHECK_BODY_SCHEMA_2_3_0).toEqual(schema);
+    const validateBody = new Ajv().compile(MODEL_CHECK_CHECK_BODY_SCHEMA_2_3_0);
+    expect(validateBody(previous)).toBe(true);
+    expect(validateBody(example)).toBe(true);
+
+    const bothIdentities = structuredClone(example);
+    const pair = bothIdentities.checks[1].measurements[0];
+    pair.element_id = pair.elements[0].element_id;
+    pair.element_id_type = "ifc_guid";
+    expect(validateBody(bothIdentities)).toBe(false);
+  });
+
+  it("agrees with the published elements vectors", () => {
+    const vectors = JSON.parse(readFileSync(join(folder, "vectors", "elements.json"), "utf8"));
+    const validateBody = new Ajv().compile(MODEL_CHECK_CHECK_BODY_SCHEMA_2_3_0);
+    expect(vectors.cases.length).toBeGreaterThan(0);
+    for (const testCase of vectors.cases) {
+      const body = {
+        checks: [
+          {
+            check: "elements_vector",
+            verdict: "FAIL",
+            verdict_counts: { PASS: 0, WARNING: 0, FAIL: 0, NOT_EVALUABLE: 0 },
+            measurements: [testCase.measurement],
+          },
+        ],
+      };
+      expect(validateBody(body), testCase.name).toBe(testCase.valid);
+    }
   });
 
   it("preserves optional subcheck descriptions", () => {

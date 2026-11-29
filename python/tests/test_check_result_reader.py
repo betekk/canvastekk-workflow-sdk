@@ -399,7 +399,8 @@ class TestElement:
 
 
 class TestRefusals:
-    @pytest.mark.parametrize("version", ["2.3.0", "3.0.0"])
+    # A grouped-shaped tag with no shipped schema (far-future, never a real release) and an unknown major.
+    @pytest.mark.parametrize("version", ["2.99.0", "3.0.0"])
     def test_unknown_version_fails_with_a_named_error(self, tmp_path: Path, version: str) -> None:
         path = _write_v1(tmp_path / "x.json", [], version=version)
         with pytest.raises(CheckResultReadError) as info:

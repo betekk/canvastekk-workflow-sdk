@@ -1,0 +1,238 @@
+{
+  "schema": "model-check-elements/v1",
+  "body_version": "2.3.0",
+  "description": "Accept and refuse cases for elements[] in model_check.check result body 2.3.0. Each case is one measurement: nest it under any check and validate the body against the shipped 2.3.0 schema. Both SDK validators must agree with valid.",
+  "cases": [
+    {
+      "name": "pair_with_roles_and_source_files",
+      "valid": true,
+      "measurement": {
+        "subject_id": "basin-pair-1",
+        "kind": "value",
+        "actual": 780,
+        "verdict": "FAIL",
+        "failed_limits": [{ "input": "min_spacing_mm", "side": "BELOW" }],
+        "elements": [
+          { "element_id": "2h7VCQmP56uPcWBc9vN$1A", "element_id_type": "ifc_guid", "element_id_source_file": 17, "role": "left" },
+          { "element_id": "2h7VCQmP56uPcWBc9vN$1B", "element_id_type": "ifc_guid", "element_id_source_file": 17, "role": "right" }
+        ]
+      }
+    },
+    {
+      "name": "run_with_only_required_entry_members",
+      "valid": true,
+      "measurement": {
+        "subject_id": "cubicle-run-1",
+        "kind": "value",
+        "actual": 1550,
+        "verdict": "PASS",
+        "failed_limits": [],
+        "elements": [
+          { "element_id": "3k9WDpLn67vQdXCt8wO$2C", "element_id_type": "ifc_guid" },
+          { "element_id": "1m4YFsRp89wReYDu9xP$3D", "element_id_type": "ifc_guid" },
+          { "element_id": "0n5ZGtSq90xSfZEv0yQ$4E", "element_id_type": "ifc_guid" }
+        ]
+      }
+    },
+    {
+      "name": "single_element_id",
+      "valid": true,
+      "measurement": {
+        "subject_id": "basin-1",
+        "kind": "value",
+        "actual": 200,
+        "verdict": "FAIL",
+        "failed_limits": [{ "input": "min_height_mm", "side": "BELOW" }],
+        "element_id": "2h7VCQmP56uPcWBc9vN$1A",
+        "element_id_type": "ifc_guid",
+        "element_id_source_file": 17
+      }
+    },
+    {
+      "name": "no_element_identity",
+      "valid": true,
+      "measurement": {
+        "subject_id": "entrance-portal-04",
+        "kind": "value",
+        "actual": 1200,
+        "verdict": "PASS",
+        "failed_limits": []
+      }
+    },
+    {
+      "name": "entries_across_two_source_files",
+      "valid": true,
+      "measurement": {
+        "subject_id": "zone-sequence-1",
+        "kind": "predicate",
+        "actual": false,
+        "verdict": "FAIL",
+        "failed_limits": [{ "input": "expected_order", "side": "MISMATCH" }],
+        "elements": [
+          { "element_id": "3k9WDpLn67vQdXCt8wO$2C", "element_id_type": "ifc_guid", "element_id_source_file": 17 },
+          { "element_id": "1m4YFsRp89wReYDu9xP$3D", "element_id_type": "ifc_guid", "element_id_source_file": 18 }
+        ]
+      }
+    },
+    {
+      "name": "string_source_file_id",
+      "valid": true,
+      "measurement": {
+        "subject_id": "basin-pair-1",
+        "kind": "value",
+        "actual": 780,
+        "verdict": "FAIL",
+        "failed_limits": [{ "input": "min_spacing_mm", "side": "BELOW" }],
+        "elements": [
+          { "element_id": "2h7VCQmP56uPcWBc9vN$1A", "element_id_type": "ifc_guid", "element_id_source_file": "17" },
+          { "element_id": "2h7VCQmP56uPcWBc9vN$1B", "element_id_type": "ifc_guid", "element_id_source_file": "17" }
+        ]
+      }
+    },
+    {
+      "name": "repeated_element",
+      "valid": true,
+      "measurement": {
+        "subject_id": "zone-sequence-2",
+        "kind": "predicate",
+        "actual": true,
+        "verdict": "PASS",
+        "failed_limits": [],
+        "elements": [
+          { "element_id": "3k9WDpLn67vQdXCt8wO$2C", "element_id_type": "ifc_guid" },
+          { "element_id": "1m4YFsRp89wReYDu9xP$3D", "element_id_type": "ifc_guid" },
+          { "element_id": "3k9WDpLn67vQdXCt8wO$2C", "element_id_type": "ifc_guid" }
+        ]
+      }
+    },
+    {
+      "name": "both_element_id_and_elements",
+      "valid": false,
+      "measurement": {
+        "subject_id": "basin-pair-1",
+        "kind": "value",
+        "actual": 780,
+        "verdict": "FAIL",
+        "failed_limits": [{ "input": "min_spacing_mm", "side": "BELOW" }],
+        "element_id": "2h7VCQmP56uPcWBc9vN$1A",
+        "element_id_type": "ifc_guid",
+        "elements": [
+          { "element_id": "2h7VCQmP56uPcWBc9vN$1A", "element_id_type": "ifc_guid" },
+          { "element_id": "2h7VCQmP56uPcWBc9vN$1B", "element_id_type": "ifc_guid" }
+        ]
+      }
+    },
+    {
+      "name": "single_entry",
+      "valid": false,
+      "measurement": {
+        "subject_id": "basin-pair-1",
+        "kind": "value",
+        "actual": 780,
+        "verdict": "FAIL",
+        "failed_limits": [],
+        "elements": [{ "element_id": "2h7VCQmP56uPcWBc9vN$1A", "element_id_type": "ifc_guid" }]
+      }
+    },
+    {
+      "name": "empty_list",
+      "valid": false,
+      "measurement": {
+        "subject_id": "basin-pair-1",
+        "kind": "value",
+        "actual": 780,
+        "verdict": "FAIL",
+        "failed_limits": [],
+        "elements": []
+      }
+    },
+    {
+      "name": "entry_without_type",
+      "valid": false,
+      "measurement": {
+        "subject_id": "basin-pair-1",
+        "kind": "value",
+        "actual": 780,
+        "verdict": "FAIL",
+        "failed_limits": [],
+        "elements": [
+          { "element_id": "2h7VCQmP56uPcWBc9vN$1A" },
+          { "element_id": "2h7VCQmP56uPcWBc9vN$1B", "element_id_type": "ifc_guid" }
+        ]
+      }
+    },
+    {
+      "name": "entry_unknown_member",
+      "valid": false,
+      "measurement": {
+        "subject_id": "basin-pair-1",
+        "kind": "value",
+        "actual": 780,
+        "verdict": "FAIL",
+        "failed_limits": [],
+        "elements": [
+          { "element_id": "2h7VCQmP56uPcWBc9vN$1A", "element_id_type": "ifc_guid", "file": 17 },
+          { "element_id": "2h7VCQmP56uPcWBc9vN$1B", "element_id_type": "ifc_guid" }
+        ]
+      }
+    },
+    {
+      "name": "entry_id_not_a_guid",
+      "valid": false,
+      "measurement": {
+        "subject_id": "basin-pair-1",
+        "kind": "value",
+        "actual": 780,
+        "verdict": "FAIL",
+        "failed_limits": [],
+        "elements": [
+          { "element_id": "basin-1", "element_id_type": "ifc_guid" },
+          { "element_id": "2h7VCQmP56uPcWBc9vN$1B", "element_id_type": "ifc_guid" }
+        ]
+      }
+    },
+    {
+      "name": "entry_source_file_below_one",
+      "valid": false,
+      "measurement": {
+        "subject_id": "basin-pair-1",
+        "kind": "value",
+        "actual": 780,
+        "verdict": "FAIL",
+        "failed_limits": [],
+        "elements": [
+          { "element_id": "2h7VCQmP56uPcWBc9vN$1A", "element_id_type": "ifc_guid", "element_id_source_file": 0 },
+          { "element_id": "2h7VCQmP56uPcWBc9vN$1B", "element_id_type": "ifc_guid" }
+        ]
+      }
+    },
+    {
+      "name": "role_over_64_characters",
+      "valid": false,
+      "measurement": {
+        "subject_id": "basin-pair-1",
+        "kind": "value",
+        "actual": 780,
+        "verdict": "FAIL",
+        "failed_limits": [],
+        "elements": [
+          { "element_id": "2h7VCQmP56uPcWBc9vN$1A", "element_id_type": "ifc_guid", "role": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" },
+          { "element_id": "2h7VCQmP56uPcWBc9vN$1B", "element_id_type": "ifc_guid" }
+        ]
+      }
+    },
+    {
+      "name": "source_file_on_untyped_single_element",
+      "valid": false,
+      "measurement": {
+        "subject_id": "basin-1",
+        "kind": "value",
+        "actual": 200,
+        "verdict": "FAIL",
+        "failed_limits": [],
+        "element_id": "2h7VCQmP56uPcWBc9vN$1A",
+        "element_id_source_file": 17
+      }
+    }
+  ]
+}
