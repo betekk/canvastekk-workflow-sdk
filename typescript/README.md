@@ -226,6 +226,7 @@ The payload sent to `POST /execute`:
 | `inputs` | `object` | No | Input values (validated against `input_schema`) |
 | `callback_url` | `string` | No | URL to POST result to (for async execution) |
 | `output_upload_url` | `Record<string, string>` | No | Mapping of output field name to pre-signed S3 PUT URL |
+| `limits` | `object \| undefined` | No | Limits the engine states: `node_output_max_bytes` in bytes. Carried for parity with the Python SDK; this package does not enforce it |
 
 ### NodeExecutionResponse
 
