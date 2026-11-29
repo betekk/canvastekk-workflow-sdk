@@ -194,7 +194,7 @@ jobs:
         if: steps.release_intent.outputs.is_release == 'true' && steps.tag_version.outputs.new_tag != ''
         # Best effort: the Release already exists and the publish must never depend on this file.
         continue-on-error: true
-        uses: actions/github-script@3a2844b7e9c2… # v9.0.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           CHANGELOG_FILE: CHANGELOG.md
           SECTION_FILE: cliff-changelog.md
