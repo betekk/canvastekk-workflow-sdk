@@ -14,6 +14,25 @@ from canvastekk_workflow_sdk.node_output_uploads import NodeOutputUploadSession
 from canvastekk_workflow_sdk.run_context import RunContext
 
 
+class NodeExecutionLimits(BaseModel):
+    """Limits the engine states with a request (sender: CWE#1629).
+
+    The engine states a limit so the SDK can fail an oversized output before
+    sending it. An engine that sends none leaves this absent, and no check
+    runs.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    node_output_max_bytes: int | None = Field(
+        default=None,
+        description=(
+            "The engine's per-node outputs ceiling in bytes. None when the "
+            "engine states none, and the SDK then runs no output size check."
+        ),
+    )
+
+
 class NodeExecutionRequest(BaseModel):
     """
     Request payload for node execution.
@@ -124,6 +143,20 @@ class NodeExecutionRequest(BaseModel):
             "contract.capabilities.dry_run (see docs/dry-run-contract.md)"
         ),
     )
+    limits: NodeExecutionLimits | None = Field(
+        default=None,
+        description=(
+            "Limits the engine states (CWE#1629). None when the engine sends "
+            "none; see node_output_max_bytes."
+        ),
+    )
+
+    @property
+    def node_output_max_bytes(self) -> int | None:
+        """The outputs ceiling to enforce, or None when no engine stated one."""
+        if self.limits is None:
+            return None
+        return self.limits.node_output_max_bytes
 
     model_config = ConfigDict(
         extra="ignore",

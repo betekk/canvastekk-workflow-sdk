@@ -7,6 +7,7 @@ Provides the interface for node execution.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
@@ -38,6 +39,7 @@ from canvastekk_workflow_sdk.exceptions import (
     NodeExecutionError,
     NodeInputValidationError,
     NodeIOError,
+    NodeOutputTooLargeError,
     NodeOutputValidationError,
     NodeTimeoutError,
     NodeValidationError,
@@ -58,6 +60,8 @@ _WIRE_ERROR_NAMES = {
     "NodeInputValidationError": "NodeValidationError",
     "WorkflowRunError": "WorkflowExecutionError",
     "WorkflowDefinitionValidationError": "WorkflowValidationError",
+    # The engine's own error_type for the same failure, so a run reader sees one name.
+    "NodeOutputTooLargeError": "NodeOutputTooLarge",
 }
 
 
@@ -235,6 +239,43 @@ class WorkflowNodeBase(ABC):
                 f"Output validation failed: {errors[0].message}",
                 errors=error_details,
             )
+
+    @staticmethod
+    def _check_output_size(outputs: dict[str, Any], limit_bytes: int | None) -> None:
+        """Fail outputs that exceed the limit the engine stated (CWE#1629).
+
+        Best effort. The outputs are measured the way the engine measures
+        them, before the engine swaps file paths for ``s3://`` URIs, so an
+        output that passes here can still fail at the engine. The engine's
+        own check after the call stays the authority. ``None`` means no
+        engine stated a limit, and nothing is measured.
+
+        Args:
+            outputs: The outputs dict the node returned.
+            limit_bytes: The ceiling the engine stated, or None.
+
+        Raises:
+            NodeOutputTooLargeError: If the outputs exceed ``limit_bytes``.
+        """
+        if limit_bytes is None:
+            return
+        total_bytes = len(json.dumps(outputs, default=str).encode("utf-8"))
+        if total_bytes <= limit_bytes:
+            return
+        largest = sorted(
+            ((name, len(json.dumps(value, default=str).encode("utf-8"))) for name, value in outputs.items()),
+            key=lambda field: field[1],
+            reverse=True,
+        )[:3]
+        raise NodeOutputTooLargeError(
+            f"Node outputs ({total_bytes} bytes) exceed engine per-node limit "
+            f"({limit_bytes} bytes); largest fields: "
+            + ", ".join(f"{name} {size} bytes" for name, size in largest)
+            + ". Route large payloads through file output fields (output_upload_url)",
+            total_bytes=total_bytes,
+            limit_bytes=limit_bytes,
+            largest_fields=[{"field": name, "bytes": size} for name, size in largest],
+        )
 
     @staticmethod
     def _sanitize_filename(raw_name: str) -> str:
@@ -627,6 +668,7 @@ class WorkflowNodeBase(ABC):
                 outputs = self.execute(inputs, context)
 
                 self._validate_outputs(outputs)
+                self._check_output_size(outputs, request.node_output_max_bytes)
 
                 duration_ms = int((time.perf_counter() - start_time) * 1000)
 

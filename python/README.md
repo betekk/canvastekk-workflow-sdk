@@ -215,7 +215,8 @@ The payload sent to `POST /execute`:
   "callback_url": "https://orchestrator.example.com/callback",
   "output_upload_url": {
     "result_path": "https://s3.amazonaws.com/bucket/file?signature=..."
-  }
+  },
+  "limits": { "node_output_max_bytes": 1000000 }
 }
 ```
 
@@ -227,6 +228,13 @@ The payload sent to `POST /execute`:
 | `callback_url` | `str` | No | URL to POST result to (for async execution) |
 | `output_upload_url` | `dict[str, str \| dict]` | No | Mapping of output field name to an upload target: pre-signed S3 PUT URL string (legacy, deprecated) or multipart upload-session descriptor (see [Output Upload](#output-upload)) |
 | `account_id` | `int \| None` | No | Active account ID — **engine-controlled**: the SDK sets it exclusively from the `X-Account-Id` request header; any body-supplied value is stripped. Bounds: 1…2⁶³−1 |
+| `limits` | `dict \| None` | No | Limits the engine states. `node_output_max_bytes` is the per-node outputs ceiling in bytes. `None` when the engine sends none (see [Output size check](#output-size-check)) |
+
+### Output size check
+
+When the engine states `limits.node_output_max_bytes`, the SDK measures the outputs of a passing execution the way the engine does (the UTF-8 length of `json.dumps(outputs, default=str)`) and fails the execution with `error_type` `NodeOutputTooLarge` when they exceed it. The error names the total, the limit and the three largest fields. With no stated limit the SDK runs no check.
+
+The check is best effort, and the engine stays the authority. The SDK measures before the engine swaps file paths for `s3://` URIs, so the two counts can differ by a few bytes per file field, and an output that passes here can still fail at the engine. Route large data through a file output field instead (`output_upload_url`). The TypeScript request model carries `limits` for parity and does not enforce it.
 
 ### X-Account-Id header (v0.24.0+)
 
