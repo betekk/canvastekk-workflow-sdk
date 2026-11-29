@@ -2,6 +2,101 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.9.0] - 2026-11-29
+
+### Features
+
+- **model-check**: Publish and read result body 2.3.0 (#306)
+
+
+### Miscellaneous Tasks
+
+- **config**: Remove Atlassian MCP server from opencode.json (#305)
+- **release**: V1.9.0 (#307)
+
+
+## [1.8.0] - 2026-11-28
+
+### Features
+
+- **result-body**: Add the ifc.consolidation body schema (#300) (#301)
+
+
+### Miscellaneous Tasks
+
+- **release**: V1.8.0 (#302)
+
+
+## [1.7.0] - 2026-11-27
+
+### Features
+
+- **model-check**: Publish and read result body 2.2.0 (#299)
+
+
+### Documentation
+
+- **schema**: Document plan band padding in model_check.check 2.1.0 (#296) (#298)
+
+
+## [1.6.0] - 2026-11-26
+
+### Features
+
+- **result-file**: Support Model Checker body 2.1.0 (#294)
+
+
+### Miscellaneous Tasks
+
+- **release**: V1.6.0 (#295)
+
+
+## [1.5.0] - 2026-11-25
+
+### Features
+
+- **result-file**: Read nested model check findings (#291)
+
+
+### Miscellaneous Tasks
+
+- **release**: V1.5.0 (#292)
+
+
+## [1.4.0] - 2026-11-23
+
+### Features
+
+- **result-file**: Streaming reader for model_check.check bodies (#289)
+
+
+## [1.3.0] - 2026-11-22
+
+### Features
+
+- **check-verdict**: Body extra evidence and cross-referenced checks (#285) (#287)
+
+
+## [1.2.0] - 2026-11-22
+
+### Features
+
+- **run-context**: RunContext on the node execution context (#281) (#282)
+- **check-verdict**: X-verdict, CheckNodeBase and result-file layout 1.1.0 (#283) (#284)
+
+
+### Documentation
+
+- **result-file**: Examples use the model_check.check label (#280)
+
+
+## [1.1.0] - 2026-11-20
+
+### Features
+
+- **result-file**: Result file standard — layout schema, writer, header reader, manifest convention (#279)
+
+
 ## [1.0.0] - 2026-11-20
 
 ### Breaking Changes
