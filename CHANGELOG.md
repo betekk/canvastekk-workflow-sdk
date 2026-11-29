@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.10.0] - 2026-11-29
+
+### Features
+
+- **node**: Fail an oversized output before returning it (#314)
+
+
+### Documentation
+
+- **changelog**: Add v1.1.0 through v1.9.0 (#312)
+
+
+### Miscellaneous Tasks
+
+- **release**: Generate notes for the tag being released (#310)
+- **learnings**: Keep hand-written tails when regenerating notes (#313)
+- **release**: V1.10.0 (#315)
+
+
 ## [1.9.0] - 2026-11-29
 
 ### Features

@@ -40,6 +40,8 @@ commit_parsers = [
     { message = "^doc", group = "<!-- 4 -->Documentation" },
     { message = "^style", group = "<!-- 5 -->Style" },
     { message = "^test", group = "<!-- 6 -->Testing" },
+    # Release bookkeeping (the release-intent merge and the workflow's own CHANGELOG.md commit), as git-cliff's default config does.
+    { message = "^chore\\(release\\)", skip = true },
     { message = "^chore", group = "<!-- 7 -->Miscellaneous Tasks" },
     { message = "^ci", group = "<!-- 7 -->Miscellaneous Tasks" },
     { message = "^build", group = "<!-- 7 -->Miscellaneous Tasks" },
