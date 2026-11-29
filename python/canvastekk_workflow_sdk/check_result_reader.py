@@ -260,10 +260,13 @@ def _grouped_rows(path: str, version: str) -> Iterator[tuple[int, int, dict[str,
 
 
 def _element_ids(row: dict[str, Any]) -> list[str]:
-    """Return the GlobalIds a validated grouped row names: its one ``element_id``, else every ``elements[]`` member."""
+    """Return the distinct GlobalIds a validated grouped row names, in file order.
+
+    Its one ``element_id``, else every ``elements[]`` member; a repeated element is listed once.
+    """
     if row.get("element_id_type") == "ifc_guid":
         return [row["element_id"]]
-    return [entry["element_id"] for entry in row.get("elements", ())]
+    return list(dict.fromkeys(entry["element_id"] for entry in row.get("elements", ())))
 
 
 @dataclass(frozen=True)
@@ -555,7 +558,7 @@ class CheckResultReader:
             and ``items``. Each item: ``check``, ``subject_id``, ``element_name``, ``global_ids``
             (capped, with ``omitted``), ``file_id``, ``actual``, ``limits`` (each ``input``,
             ``threshold``, ``margin`` = ``actual - threshold``, plus ``side`` or ``comparator``) and ``reason``.
-            A multi-element row (body 2.3.0) lists every member in ``global_ids`` and has no ``file_id``.
+            A multi-element row (body 2.3.0) lists each distinct member in ``global_ids`` and has no ``file_id``.
         """
         offset = max(0, int(offset))
         limit = min(MAX_PAGE_SIZE, max(1, int(limit)))

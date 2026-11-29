@@ -26,6 +26,8 @@ REPORT_346 = FIXTURES / "report_346_entrance_sightline_0.3.0.json"
 RULE_0_1_0 = FIXTURES / "model_check_rule_0.1.0.json"
 SCHEMA_V2 = Path(__file__).parents[2] / "schemas/result-body/model_check.check"
 GUID = "2h7VCQmP56uPcWBc9vN$1A"
+OTHER = "2h7VCQmP56uPcWBc9vN$1B"
+THIRD = "3k9WDpLn67vQdXCt8wO$2C"
 
 LIMITS = [
     {"input": "min_width_mm", "role": "LIMIT", "operator": "GTE", "value": 900},
@@ -323,12 +325,18 @@ class TestNestedFindings:
             {"input": "min_spacing_mm", "side": "BELOW", "threshold": 900, "operator": "GTE", "margin": -120}
         ]
 
-        body["checks"][2]["measurements"][0]["elements"] = [
-            {"element_id": f"{index:022d}", "element_id_type": "ifc_guid"} for index in range(9)
-        ]
-        body["checks"][2]["measurements"][0]["verdict"] = "FAIL"
-        [long_run] = open_check_result(_write_v2(tmp_path, body, version="2.3.0")).failures("cubicle_depth")["items"]
-        assert long_run["global_ids"] == {"ids": [f"{index:022d}" for index in range(8)], "omitted": 1}
+    def test_2_3_compact_ids_list_each_distinct_member_once_and_cap_at_eight(self, tmp_path: Path) -> None:
+        body = json.loads((SCHEMA_V2 / "examples/nested-2.3.0.json").read_text())
+        run = body["checks"][2]["measurements"][0]
+        run["verdict"] = "FAIL"
+        repeated = [GUID, OTHER, GUID, OTHER, GUID, OTHER, GUID, OTHER, THIRD]
+        run["elements"] = [{"element_id": guid, "element_id_type": "ifc_guid"} for guid in repeated]
+        [item] = open_check_result(_write_v2(tmp_path, body, version="2.3.0")).failures("cubicle_depth")["items"]
+        assert item["global_ids"] == {"ids": [GUID, OTHER, THIRD], "omitted": 0}
+
+        run["elements"] = [{"element_id": f"{index:022d}", "element_id_type": "ifc_guid"} for index in range(9)]
+        [item] = open_check_result(_write_v2(tmp_path, body, version="2.3.0")).failures("cubicle_depth")["items"]
+        assert item["global_ids"] == {"ids": [f"{index:022d}" for index in range(8)], "omitted": 1}
 
     def test_2_3_row_naming_both_identity_forms_is_refused(self, tmp_path: Path) -> None:
         body = json.loads((SCHEMA_V2 / "examples/nested-2.3.0.json").read_text())

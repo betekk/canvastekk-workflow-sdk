@@ -314,9 +314,9 @@ shows one single-element row beside two multi-element rows.
 `CheckResultReader` yields `elements` unchanged from `iter_findings()` and
 never strips it: a malformed list is refused, not dropped. `element(global_id)`
 returns a multi-element row for each of its members. The compact `failures()`
-and `element()` items list every member in `global_ids` (capped at 8) and
-report `file_id` as `None` for a multi-element row; read per-entry files from
-the lossless `elements` list.
+and `element()` items list each distinct member in `global_ids`, in file order
+(capped at 8), and report `file_id` as `None` for a multi-element row; read
+per-entry files from the lossless `elements` list.
 
 The [shared JSON vectors](../schemas/result-body/model_check.check/vectors/elements.json)
 pin every accept and refuse rule above. Python and TypeScript SDK tests run
