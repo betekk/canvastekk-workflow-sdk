@@ -23,6 +23,7 @@ export const CHECK_RESULT_SCHEMA_VERSION = "1.0.0";
 export const CHECK_RESULT_SCHEMA_VERSION_2_0_0 = "2.0.0";
 export const CHECK_RESULT_SCHEMA_VERSION_2_1_0 = "2.1.0";
 export const CHECK_RESULT_SCHEMA_VERSION_2_2_0 = "2.2.0";
+export const CHECK_RESULT_SCHEMA_VERSION_2_3_0 = "2.3.0";
 
 /** What a marked input does for its check. */
 export const TekkCheckRoleEnum = {
@@ -517,7 +518,7 @@ const polygonV22 = {
 const polygonsV22 = { type: "array", items: { $ref: "#/definitions/polygon" } };
 
 /** Published `model_check.check` 2.2.0 contract with layout plans and sourced spatial observations. */
-export const MODEL_CHECK_CHECK_BODY_SCHEMA_2_2_0: Readonly<Record<string, unknown>> = {
+const bodyV22 = {
   ...bodyV2,
   $id: "urn:canvastekk:result-body:model_check.check:2.2.0",
   title: "model_check.check body 2.2.0",
@@ -726,6 +727,47 @@ export const MODEL_CHECK_CHECK_BODY_SCHEMA_2_2_0: Readonly<Record<string, unknow
           },
         },
         true_north_deg: { type: "number" },
+      },
+    },
+  },
+};
+
+export const MODEL_CHECK_CHECK_BODY_SCHEMA_2_2_0: Readonly<Record<string, unknown>> = bodyV22;
+
+/** Published `model_check.check` 2.3.0 contract with multi-element findings. */
+export const MODEL_CHECK_CHECK_BODY_SCHEMA_2_3_0: Readonly<Record<string, unknown>> = {
+  ...bodyV22,
+  $id: "urn:canvastekk:result-body:model_check.check:2.3.0",
+  title: "model_check.check body 2.3.0",
+  description:
+    "Grouped check findings with optional file-local drawings, sourced spatial observations and multi-element attribution. Uses result-file layout 1.1.0.",
+  definitions: {
+    ...bodyV22.definitions,
+    measurement: {
+      ...bodyV22.definitions.measurement,
+      not: {
+        description: "A measurement carries element_id or elements, never both.",
+        required: ["element_id", "elements"],
+      },
+      properties: {
+        ...bodyV22.definitions.measurement.properties,
+        elements: {
+          description:
+            "The several IFC elements one finding is about (a pair, a run, a row). A measurement carries element_id or elements, never both.",
+          type: "array",
+          minItems: 2,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["element_id", "element_id_type"],
+            properties: {
+              element_id: ifcGuidV22,
+              element_id_type: { const: "ifc_guid" },
+              element_id_source_file: bodyV2.definitions.measurement.properties.element_id_source_file,
+              role: { type: "string", maxLength: 64 },
+            },
+          },
+        },
       },
     },
   },

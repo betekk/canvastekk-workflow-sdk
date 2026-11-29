@@ -197,7 +197,7 @@ bounded output:
 
 It reads `model_check.check` and the older label `model_check.rule` at any
 `0.x`, `model_check.check` at `1.x`, and every grouped `2.x` version whose
-schema ships in the SDK (currently 2.0.0 through 2.2.0). An unsupported
+schema ships in the SDK (currently 2.0.0 through 2.3.0). An unsupported
 label or version fails with a named `CheckResultReadError` (`code` is one of
 `UNSUPPORTED_RESULT_SCHEMA`, `UNSUPPORTED_RESULT_SCHEMA_VERSION`,
 `INVALID_RESULT_FILE`, `READER_UNAVAILABLE`). `0.x` and `1.x` answer with the
@@ -287,6 +287,40 @@ fallback, and a clipped cross-floor path. Python and TypeScript SDK tests run
 reference implementations against every case. Python consumers can read the
 same resource with `importlib.resources`; TypeScript consumers can import
 `MODEL_CHECK_FLOOR_GROUP_TEST_VECTORS` from the package root.
+
+### Multi-element findings in `model_check.check` body 2.3.0
+
+The [2.3.0 body schema](../schemas/result-body/model_check.check/2.3.0.json)
+is additive: every 2.2.0 body remains valid. A finding about several IFC
+elements (a pair of basins, a run of fixtures, a zone sequence) names them
+with `elements` instead of the single `element_id`. The
+[complete 2.3.0 example](../schemas/result-body/model_check.check/examples/nested-2.3.0.json)
+shows one single-element row beside two multi-element rows.
+
+- A measurement carries `element_id` or `elements`, never both. A body that
+  carries both is refused.
+- `elements` holds at least two entries. Each entry has `element_id` (an IFC
+  GlobalId) and `element_id_type` (`ifc_guid`); `element_id_source_file` and a
+  free-text `role` (up to 64 characters) are optional. An entry names no other
+  member. The same element may appear more than once, because a zone sequence
+  can pass through it twice.
+- `element_id_source_file` means what it means on the single-element form:
+  the stored file ID the producer verified, an integer or a non-empty string,
+  never inferred. Each entry carries its own, so one finding can point into
+  several source files.
+- A check that validates file scope must cover every entry's
+  `element_id_source_file`, not only the measurement-level field.
+
+`CheckResultReader` yields `elements` unchanged from `iter_findings()` and
+never strips it: a malformed list is refused, not dropped. `element(global_id)`
+returns a multi-element row for each of its members. The compact `failures()`
+and `element()` items list each distinct member in `global_ids`, in file order
+(capped at 8), and report `file_id` as `None` for a multi-element row; read
+per-entry files from the lossless `elements` list.
+
+The [shared JSON vectors](../schemas/result-body/model_check.check/vectors/elements.json)
+pin every accept and refuse rule above. Python and TypeScript SDK tests run
+each case through the shipped schema.
 
 ## Versioning
 

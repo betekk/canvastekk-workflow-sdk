@@ -259,6 +259,16 @@ def _grouped_rows(path: str, version: str) -> Iterator[tuple[int, int, dict[str,
         raise CheckResultReadError("INVALID_RESULT_FILE", "malformed result body JSON") from exc
 
 
+def _element_ids(row: dict[str, Any]) -> list[str]:
+    """Return the distinct GlobalIds a validated grouped row names, in file order.
+
+    Its one ``element_id``, else every ``elements[]`` member; a repeated element is listed once.
+    """
+    if row.get("element_id_type") == "ifc_guid":
+        return [row["element_id"]]
+    return list(dict.fromkeys(entry["element_id"] for entry in row.get("elements", ())))
+
+
 @dataclass(frozen=True)
 class CheckFinding:
     """A finding reference, its original measurement facts, and the recorded check limits."""
@@ -548,6 +558,7 @@ class CheckResultReader:
             and ``items``. Each item: ``check``, ``subject_id``, ``element_name``, ``global_ids``
             (capped, with ``omitted``), ``file_id``, ``actual``, ``limits`` (each ``input``,
             ``threshold``, ``margin`` = ``actual - threshold``, plus ``side`` or ``comparator``) and ``reason``.
+            A multi-element row (body 2.3.0) lists each distinct member in ``global_ids`` and has no ``file_id``.
         """
         offset = max(0, int(offset))
         limit = min(MAX_PAGE_SIZE, max(1, int(limit)))
@@ -666,6 +677,9 @@ class CheckResultReader:
     def element(self, global_id: str, limit: int = MAX_ELEMENT_ROWS) -> dict[str, Any]:
         """Every reading about one element, wherever it appears.
 
+        A grouped row is about the element when it is the row's ``element_id``
+        or one of its ``elements[]`` members (body 2.3.0).
+
         Args:
             global_id: The element's IFC GlobalId.
             limit: Most rows returned, 1 to :data:`MAX_ELEMENT_ROWS`.
@@ -683,7 +697,7 @@ class CheckResultReader:
             name: str | None = None
             for key, _, row in self._judged_rows(checks):
                 if self._layout.kind == "grouped":
-                    matches = row.get("element_id_type") == "ifc_guid" and row.get("element_id") == global_id
+                    matches = global_id in _element_ids(row)
                 else:
                     gids = [str(g) for g in _list(row.get("global_ids"))]
                     matches = global_id in gids or row.get("subject_id") == global_id
@@ -729,11 +743,7 @@ class CheckResultReader:
         self, key: str, row: dict[str, Any], limits: dict[str, dict[str, Any]]
     ) -> dict[str, Any]:
         if self._layout.kind == "grouped":
-            identity = row.get("element_id") if row.get("element_id_type") == "ifc_guid" else None
-            row = {
-                **row, "check": key, "global_ids": [identity] if identity else [],
-                "file_id": row.get("element_id_source_file"),
-            }
+            row = {**row, "check": key, "global_ids": _element_ids(row), "file_id": row.get("element_id_source_file")}
         return _item_1x(row, limits)
 
 
