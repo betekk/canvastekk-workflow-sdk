@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { NodeExecutionRequestSchema } from "../src/node-execution-request.js";
+import { NodeExecutionRequestSchema, NodeExecutionLimitsSchema } from "../src/node-execution-request.js";
 import { NodeOutputUploadSessionDescriptorSchema } from "../src/node-output-uploads.js";
 
 describe("NodeExecutionRequestSchema", () => {
@@ -189,5 +189,23 @@ describe("NodeExecutionRequestSchema.execution_id (#3498)", () => {
       execution_id: "has space",
     });
     expect(parsed.success).toBe(false);
+  });
+});
+
+describe("NodeExecutionRequestSchema limits (CWE#1629)", () => {
+  it("reads the limit the engine states", () => {
+    const req = NodeExecutionRequestSchema.parse({
+      run_id: "run-1",
+      node_id: "node-1",
+      limits: { node_output_max_bytes: 123456 },
+    });
+    expect(req.limits).toEqual({ node_output_max_bytes: 123456 });
+  });
+
+  it("leaves limits undefined when the engine states none", () => {
+    const req = NodeExecutionRequestSchema.parse({ run_id: "run-1", node_id: "node-1" });
+    expect(req.limits).toBeUndefined();
+    expect(NodeExecutionLimitsSchema.parse({}).node_output_max_bytes).toBeUndefined();
+    expect(NodeExecutionLimitsSchema.parse({ node_output_max_bytes: null }).node_output_max_bytes).toBeNull();
   });
 });

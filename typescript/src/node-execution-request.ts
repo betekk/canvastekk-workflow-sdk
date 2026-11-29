@@ -14,6 +14,15 @@ const slugField = z
     message: "must not contain dot segments",
   });
 
+/**
+ * Limits the engine states with a request (sender: CWE#1629). An engine that
+ * states none omits the key. Mirrors the Python request model; this package
+ * does not enforce the limit.
+ */
+export const NodeExecutionLimitsSchema = z.object({
+  node_output_max_bytes: z.number().int().nullable().optional(),
+});
+
 export const NodeExecutionRequestSchema = z.object({
   run_id: slugField,
   node_id: slugField,
@@ -27,6 +36,7 @@ export const NodeExecutionRequestSchema = z.object({
   dry_run: z.boolean().default(false),
   capability: z.string().nullable().optional(),
   run_context: RunContextSchema.optional(),
+  limits: NodeExecutionLimitsSchema.nullable().optional(),
 });
 
 /**
@@ -41,3 +51,5 @@ export const NodeExecutionRequestSchema = z.object({
  * @property output_upload_url - Optional presigned URL(s) for uploading output files
  */
 export type NodeExecutionRequest = z.infer<typeof NodeExecutionRequestSchema>;
+
+export type NodeExecutionLimits = z.infer<typeof NodeExecutionLimitsSchema>;

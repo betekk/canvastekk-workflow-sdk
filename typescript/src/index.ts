@@ -53,7 +53,9 @@ export {
 } from "./exceptions.js";
 export type { ErrorCategory } from "./exceptions.js";
 export {
+  NodeExecutionLimitsSchema,
   NodeExecutionRequestSchema,
+  type NodeExecutionLimits,
   type NodeExecutionRequest,
 } from "./node-execution-request.js";
 export { RunContextSchema, type RunContext } from "./run-context.js";
