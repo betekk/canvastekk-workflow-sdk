@@ -320,6 +320,39 @@ class NodeOutputValidationError(NodeExecutionError):
         return result
 
 
+class NodeOutputTooLargeError(NodeExecutionError):
+    """Raised when a node's outputs exceed the limit the engine stated."""
+
+    category = "validation"
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        total_bytes: int,
+        limit_bytes: int,
+        largest_fields: list[dict[str, Any]],
+    ) -> None:
+        """Initialize the oversized-output exception.
+
+        Args:
+            message: Human-readable error message.
+            total_bytes: The measured size of the outputs.
+            limit_bytes: The limit the engine stated.
+            largest_fields: The biggest output fields, largest first, each
+                with ``field`` and ``bytes``.
+        """
+        super().__init__(
+            message,
+            error_code="OUTPUT_TOO_LARGE",
+            details={
+                "total_bytes": total_bytes,
+                "limit_bytes": limit_bytes,
+                "largest_fields": largest_fields,
+            },
+        )
+
+
 ERROR_CODE_TO_HTTP_STATUS: dict[str, int] = {
     "EXECUTION_ERROR": 500,
     "TIMEOUT": 408,

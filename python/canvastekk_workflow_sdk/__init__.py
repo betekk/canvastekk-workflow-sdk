@@ -80,6 +80,7 @@ from canvastekk_workflow_sdk.exceptions import (
     NodeConfigurationError,
     NodeExecutionError,
     NodeIOError,
+    NodeOutputTooLargeError,
     NodeOutputValidationError,
     NodeTimeoutError,
     NodeValidationError,
@@ -90,7 +91,7 @@ from canvastekk_workflow_sdk.exceptions import (
 from canvastekk_workflow_sdk.logging import StructuredJsonFormatter, configure_logging, get_node_logger
 from canvastekk_workflow_sdk.middleware import LoggingMiddleware, NodeMiddleware, TimingMiddleware
 from canvastekk_workflow_sdk.node_execution_context import NodeExecutionContext
-from canvastekk_workflow_sdk.node_execution_request import NodeExecutionRequest
+from canvastekk_workflow_sdk.node_execution_request import NodeExecutionLimits, NodeExecutionRequest
 from canvastekk_workflow_sdk.node_execution_response import NodeExecutionResponse, WorkflowNodeHealthResponse
 from canvastekk_workflow_sdk.node_io_data_contracts import (
     BoundingBox3D,
@@ -214,10 +215,12 @@ __all__ = [
     "NodeConfigurationError",
     "WorkflowNodeManifestContract",
     "NodeExecutionError",
+    "NodeExecutionLimits",
     "NodeExecutionRequest",
     "NodeExecutionResponse",
     "WorkflowRunNodeExecutor",
     "NodeIOError",
+    "NodeOutputTooLargeError",
     "NodeMiddleware",
     "WorkflowNodeCallOutcome",
     "NodeOutputValidationError",
