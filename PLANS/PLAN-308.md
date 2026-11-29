@@ -92,3 +92,4 @@ The PR body names TypeScript enforcement as an open follow-up.
 ## Trace
 LOG gate plan: Phases 1 to 3 were implemented before the first commit. The light per-phase evidence is the scoped runs (python tests/test_output_size.py with ruff, typescript tsc with tests/request.test.ts); one full gate on the final tree is the exit gate
 LOG requirements gap (Mode R, round 1): the ticket's 1,000,000 fallback would enforce the limit on every run() call, including the direct proxy, local runs and the testing harness. User decision: the SDK checks only when the engine states a limit; ticket and PLAN reworded
+GATE 9c29c7e tier=full lint=t typecheck=t build=t unit=t e2e=n.a — exit gate on 9c29c7e's tree (gated implementation SHA; later commits are docs-only); python ruff check + pytest (1394 passed, 54 warnings in 104.95s (0:01:44)); typescript lint, tsc, vitest (581 tests), build and pack test
