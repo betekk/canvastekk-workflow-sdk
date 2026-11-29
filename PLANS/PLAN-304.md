@@ -5,9 +5,9 @@
 **Base**: dev
 
 ## Acceptance Criteria
-- [ ] `atlassian` no longer appears anywhere in `opencode.json`
-- [ ] File parses as valid JSON; permissions untouched
-- [ ] User-level `~/.config/opencode/opencode.json` is NOT modified
+- [x] `atlassian` no longer appears anywhere in `opencode.json`
+- [x] File parses as valid JSON; permissions untouched
+- [x] User-level `~/.config/opencode/opencode.json` is NOT modified
 
 ## Dependency & Consumer Map
 
@@ -25,11 +25,12 @@
     — **Done:** removed the `mcp` key (sole server `atlassian`), `permissions` array intact (2 entries); files: opencode.json; fixes: none
 
 ### Phase 2: Verification & gate
-- [ ] **2.1** Validate `opencode.json` parses and the diff touches only the `mcp` block
+- [x] **2.1** Validate `opencode.json` parses and the diff touches only the `mcp` block
     — **Why:** covers ACs 1–3: JSON validity, zero atlassian references, and proof no file outside the worktree (incl. user-level config) was touched.
     — **Done when:** `node -e "JSON.parse(...)"` exits 0, `grep -ci atlassian opencode.json` is 0, and `git diff origin/dev` names only `opencode.json` plus `PLANS/`.
     — **Consumers affected:** none beyond 1.1.
-- [ ] **2.2** Run the exit gate (tier=full) and append its memo to `## Trace
+    — **Done:** JSON.parse exit 0, grep-atlassian 0, diff names only opencode.json + PLANS/; files: none changed; fixes: none
+- [x] **2.2** Run the exit gate (tier=full) and append its memo to `## Trace
 
 LOG gate-scope: opencode.json is a config-file critical-area anchor -> exit gate runs tier=full at step 2.2 on the identical implementation tree; phase evidence records then.
 LOG discovery: no lint/typecheck/build/unit targets for JSON config in repo manifests; lint axis substituted with node JSON.parse (closest executable check).`
@@ -39,6 +40,7 @@ LOG discovery: no lint/typecheck/build/unit targets for JSON config in repo mani
 LOG gate-scope: opencode.json is a config-file critical-area anchor -> exit gate runs tier=full at step 2.2 on the identical implementation tree; phase evidence records then.
 LOG discovery: no lint/typecheck/build/unit targets for JSON config in repo manifests; lint axis substituted with node JSON.parse (closest executable check).` for the implementation commit.
     — **Consumers affected:** Step 10a PR creation (cites the memo).
+    — **Done:** exit gate green; memo appended below; files: PLANS/PLAN-304.md; fixes: none
 
 ## Technical Notes
 Ticket #304: entry is the mcp-remote command form (`npx -y mcp-remote https://mcp.atlassian.com/v1/mcp`, `disabled: false`), sole entry under `mcp.servers`; the file also carries a two-entry `permissions` array that must survive.
@@ -54,3 +56,5 @@ None — independent of the sibling cleanup tickets.
 
 LOG gate-scope: opencode.json is a config-file critical-area anchor -> exit gate runs tier=full at step 2.2 on the identical implementation tree; phase evidence records then.
 LOG discovery: no lint/typecheck/build/unit targets for JSON config in repo manifests; lint axis substituted with node JSON.parse (closest executable check).
+
+GATE d28494a tier=full lint=t typecheck=n.a build=- unit=- e2e=n.a
