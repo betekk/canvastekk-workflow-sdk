@@ -171,7 +171,10 @@ jobs:
         uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4
         with:
           config: ${{ inputs.cliff_config }}
-          args: --latest --strip header
+          # The checkout above predates the tag this run just pushed, so `--latest`
+          # resolves to the previous release. Name the range and the tag instead; this
+          # holds whether or not the new tag is visible in the workspace.
+          args: ${{ steps.tag_version.outputs.previous_tag }}..HEAD --tag "${{ steps.tag_version.outputs.new_tag }}" --strip header
         env:
           OUTPUT: cliff-changelog.md
 
