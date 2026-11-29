@@ -10,7 +10,12 @@ from typing import Any
 import pytest
 from jsonschema import Draft7Validator
 
-from canvastekk_workflow_sdk.check_verdict import load_check_body_schema
+import canvastekk_workflow_sdk.check_verdict as check_verdict
+from canvastekk_workflow_sdk.check_verdict import (
+    CHECK_RESULT_SCHEMA_VERSION_2_3_0,
+    GROUPED_CHECK_RESULT_SCHEMA_VERSIONS,
+    load_check_body_schema,
+)
 
 VERSION = "2.3.0"
 CANONICAL = Path(__file__).parents[2] / "schemas" / "result-body" / "model_check.check"
@@ -75,6 +80,14 @@ def test_shipped_schema_is_the_packaged_canonical_copy() -> None:
     assert schema["$id"].endswith(":2.3.0")
     assert schema == _canonical("2.3.0.json") == _packaged("2.3.0.json")
     Draft7Validator.check_schema(schema)
+
+
+def test_loader_entry_and_version_table_name_2_3_0() -> None:
+    """Downstream producers gate ``result_body_version`` on the table, so it must list the version."""
+    assert CHECK_RESULT_SCHEMA_VERSION_2_3_0 == VERSION
+    assert VERSION in GROUPED_CHECK_RESULT_SCHEMA_VERSIONS
+    exported = {"CHECK_RESULT_SCHEMA_VERSION_2_2_0", "CHECK_RESULT_SCHEMA_VERSION_2_3_0"}
+    assert exported <= set(check_verdict.__all__)
 
 
 def test_2_3_0_accepts_every_2_2_0_body() -> None:

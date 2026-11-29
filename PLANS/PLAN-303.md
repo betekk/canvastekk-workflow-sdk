@@ -6,12 +6,12 @@
 
 ## Acceptance Criteria
 
-- [ ] AC1 — The 2.3.0 schema, example and `elements` vectors exist under `schemas/result-body/model_check.check/` and byte-identically in the packaged mirror; `load_check_body_schema("2.3.0")` returns that schema, `CHECK_RESULT_SCHEMA_VERSION_2_3_0` and `GROUPED_CHECK_RESULT_SCHEMA_VERSIONS` name it, and the built wheel carries all three files.
-- [ ] AC2 — A measurement carrying both `element_id` and `elements` is refused by the shipped schema in Python (Draft 7) and TypeScript (Ajv), and `CheckResultReader.iter_findings()` raises `INVALID_RESULT_FILE` on such a body.
-- [ ] AC3 — `iter_findings()` yields a multi-element measurement with `elements` unchanged; `element(global_id)` returns that row for every member GlobalId; `failures()` lists every member GlobalId in `global_ids`.
-- [ ] AC4 — This PR is the release vehicle for result body 2.3.0: the `feat` commit subjects and the PR body's release-note sentence name 2.3.0, and the PR carries the `release` and `minor` labels (the #299 pattern), applied at Step 10a only while `dev` still equals the v1.8.0 release commit; otherwise a separate `chore(release)` PR follows and the publish is reported outstanding. The publish itself (the GitHub Release and its wheel asset) is verified by the Step 10b watcher after the merge and reported, not ticked here.
+- [x] AC1 — The 2.3.0 schema, example and `elements` vectors exist under `schemas/result-body/model_check.check/` and byte-identically in the packaged mirror; `load_check_body_schema("2.3.0")` returns that schema, `CHECK_RESULT_SCHEMA_VERSION_2_3_0` and `GROUPED_CHECK_RESULT_SCHEMA_VERSIONS` name it, and the built wheel carries all three files.
+- [x] AC2 — A measurement carrying both `element_id` and `elements` is refused by the shipped schema in Python (Draft 7) and TypeScript (Ajv), and `CheckResultReader.iter_findings()` raises `INVALID_RESULT_FILE` on such a body.
+- [x] AC3 — `iter_findings()` yields a multi-element measurement with `elements` unchanged; `element(global_id)` returns that row for every member GlobalId; `failures()` lists every member GlobalId in `global_ids`.
+- [x] AC4 — This PR is the release vehicle for result body 2.3.0: the `feat` commit subjects and the prepared release-note sentence (Technical Notes) name 2.3.0. Step 10a applies the `release` and `minor` labels and puts that sentence in the PR body, only while `dev` still equals the v1.8.0 release commit; otherwise it applies `minor` alone and reports the publish as outstanding for a separate `chore(release)` PR. The publish itself (the GitHub Release and its wheel asset) is verified by the Step 10b watcher after the merge and reported, not ticked here.
 - [x] AC5 — Every released schema file (1.0.0 through 2.2.0) is byte-unchanged; the 2.2.0 example validates unchanged under 2.3.0; TypeScript exports `MODEL_CHECK_CHECK_BODY_SCHEMA_2_3_0` deep-equal to the canonical file; every vector case passes in both SDK lanes; a grouped tag with no shipped schema still fails at open.
-- [ ] AC6 — `docs/RESULT-FILE.md` documents 2.3.0, the never-both rule and the reader semantics; the 2.1.0 and 2.2.0 sections are unchanged.
+- [x] AC6 — `docs/RESULT-FILE.md` documents 2.3.0, the never-both rule and the reader semantics; the 2.1.0 and 2.2.0 sections are unchanged.
 
 ## Dependency & Consumer Map
 
@@ -63,26 +63,31 @@ _Every step MUST be atomic and carry rationale. Reject any step missing a "Why".
 
 ### Phase 2: Loader entry, reader attribution and documentation
 
-- [ ] **2.1** Add `CHECK_RESULT_SCHEMA_VERSION_2_3_0`, append it to `GROUPED_CHECK_RESULT_SCHEMA_VERSIONS`, and list the 2.2.0 and 2.3.0 constants in `__all__`.
+- [x] **2.1** Add `CHECK_RESULT_SCHEMA_VERSION_2_3_0`, append it to `GROUPED_CHECK_RESULT_SCHEMA_VERSIONS`, and list the 2.2.0 and 2.3.0 constants in `__all__`.
     — **Why:** the IFC service gates `result_body_version` on that tuple, so without the entry no producer can select 2.3.0; the loader then finds the shipped file by version.
     — **Done when:** `load_check_body_schema("2.3.0")["$id"]` ends in `:2.3.0`; `"2.3.0" in GROUPED_CHECK_RESULT_SCHEMA_VERSIONS`; `open_check_result` opens a 2.3.0 file; a grouped tag with no shipped schema still raises `UNSUPPORTED_RESULT_SCHEMA_VERSION`.
     — **Consumers affected:** IFC service version gates, every `CheckResultReader` user.
-- [ ] **2.2** Resolve element identity through one `_element_ids(row)` helper in `check_result_reader.py`: `element()` matches a row when the GlobalId is its `element_id` or any `elements[]` member, and the compact `global_ids` lists every member; `file_id` stays `None` for a multi-element row.
+    — **Done:** added `CHECK_RESULT_SCHEMA_VERSION_2_3_0`, appended 2.3.0 to `GROUPED_CHECK_RESULT_SCHEMA_VERSIONS`, and listed the 2.2.0 and 2.3.0 constants in `__all__`; files: python/canvastekk_workflow_sdk/check_verdict.py, python/tests/test_element_vectors.py; fixes: none
+- [x] **2.2** Resolve element identity through one `_element_ids(row)` helper in `check_result_reader.py`: `element()` matches a row when the GlobalId is its `element_id` or any `elements[]` member, and the compact `global_ids` lists every member; `file_id` stays `None` for a multi-element row.
     — **Why:** shipping the schema alone would hide a pair finding from `element()` for both of its elements and show `global_ids: []` for it, which reads as "no element".
     — **Done when:** `element()` returns the pair row for each member GlobalId; the `failures()` item lists both ids (capped at 8 with `omitted`); `file_id` is `None`; a both-identities body raises `INVALID_RESULT_FILE` matching `malformed measurement`; malformed `elements` is never stripped; existing 0.x, 1.x and 2.x reader tests pass unchanged.
     — **Consumers affected:** every `CheckResultReader` user; IFC service summary and statements.
-- [ ] **2.3** Re-point the unshipped-version refusal fixture in `python/tests/test_check_result_reader.py` from `2.3.0` to a far-future grouped tag, and add `2.3.0` to the nested-findings and compact-query version lists.
+    — **Done:** one `_element_ids(row)` helper now drives `element()` matching and the compact `global_ids`; `file_id` stays `None` for a multi-element row; the Phase 1 reader fails the new attribution test, so the test discriminates the change; files: python/canvastekk_workflow_sdk/check_result_reader.py, python/tests/test_check_result_reader.py; fixes: none
+- [x] **2.3** Re-point the unshipped-version refusal fixture in `python/tests/test_check_result_reader.py` from `2.3.0` to a far-future grouped tag, and add `2.3.0` to the nested-findings and compact-query version lists.
     — **Why:** `2.3.0` was the "grouped but unshipped" counterexample; shipping it would turn that refusal test into a false verdict.
     — **Done when:** the refusal test passes for the new fixture with `UNSUPPORTED_RESULT_SCHEMA_VERSION`, and 2.3.0 runs through both existing parametrized reader tests.
     — **Consumers affected:** SDK Python test suite.
-- [ ] **2.4** Append a 2.3.0 section to `docs/RESULT-FILE.md` (the `elements[]` keys, the never-both rule, the reader semantics, the file-scope obligation, the vectors link) and move the "currently 2.0.0 through 2.2.0" sentence to 2.3.0; leave the 2.1.0 and 2.2.0 sections unchanged.
+    — **Done:** the unshipped-version fixture is re-pointed to 2.99.0 (landed with Phase 1's gate fix) and 2.3.0 runs through the nested-findings and compact-query tests; files: python/tests/test_check_result_reader.py; fixes: none
+- [x] **2.4** Append a 2.3.0 section to `docs/RESULT-FILE.md` (the `elements[]` keys, the never-both rule, the reader semantics, the file-scope obligation, the vectors link) and move the "currently 2.0.0 through 2.2.0" sentence to 2.3.0; leave the 2.1.0 and 2.2.0 sections unchanged.
     — **Why:** producers and renderers need the contract, the compact-read semantics and the scope obligation in the SDK's canonical documentation.
     — **Done when:** a diff shows only the new section and the one version sentence; the section links the schema, example and vectors and states that a file-scope check must cover every `elements[]` entry's `element_id_source_file`.
     — **Consumers affected:** SDK users, IFC service and FE implementers.
-- [ ] **2.5** Run the full SDK gate on the final tree (Python Ruff, compile smoke, full pytest, wheel build and installed-wheel smoke; TypeScript ESLint, both typechecks, full Vitest, tsup build and dist smoke), tick the satisfied ACs and record the final-SHA full-gate memo.
+    — **Done:** appended the 2.3.0 section (keys, never-both rule, reader semantics, file-scope obligation, vectors link) and moved the version-range sentence; the 2.1.0 and 2.2.0 sections are unchanged; files: docs/RESULT-FILE.md; fixes: none
+- [x] **2.5** Run the full SDK gate on the final tree (Python Ruff, compile smoke, full pytest, wheel build and installed-wheel smoke; TypeScript ESLint, both typechecks, full Vitest, tsup build and dist smoke), tick the satisfied ACs and record the final-SHA full-gate memo.
     — **Why:** this is a public schema plus a cross-module reader change, so the ticket exit gate is full.
     — **Done when:** every gate is green, the built wheel exposes the 2.3.0 schema, example and vectors through `load_check_body_schema` and package resources, the `feat` commit subjects and the PR release-note sentence name result body 2.3.0, no AC remains unchecked except AC4's post-merge publish half (verified and reported by the Step 10b watcher), and `GATE <short-sha> tier=full` names the pushed tree.
     — **Consumers affected:** all SDK release consumers.
+    — **Done:** full exit gate green on the final tree (Python Ruff + compileall + pytest 1384 passed + wheel build; TypeScript ESLint + both typechecks + Vitest 579 passed + tsup build + pack-test); wheel and dist smoke expose 2.3.0; ACs ticked; files: PLANS/PLAN-303.md; fixes: two smoke-script defects corrected (import-path precedence, wrong mutation target), no product change
 
 ## Technical Notes
 
@@ -100,6 +105,7 @@ _Every step MUST be atomic and carry rationale. Reject any step missing a "Why".
 - Verified consumers, no change needed: the FE measurement parser (`check-result-body-v2.ts`) is `.catchall(z.unknown())` with a `2.x.y` version regex, so a 2.3.0 body loads and `elements` is ignored until FE #3824 maps it; the LLM service MCP server (`cwe_results/server.py`) passes `failures()` and `element()` dicts through verbatim.
 - No TypeScript runtime vectors module: the TypeScript lane reads the canonical vectors file. Add an export when a consumer asks for one.
 - Version tolerance stays bounded by shipped schema resources (decision of #297): a syntactically grouped tag without a schema file fails at open.
+- **PR release-note sentence (Step 10a puts it in the PR body):** `feat(model-check)`: add `model_check.check` result body **2.3.0** with `elements[]` for multi-element findings; the Python reader and the TypeScript schema read it.
 - Release notes come from the squash-merged `feat` commit. The PR body must carry a release-note sentence naming `model_check.check` result body **2.3.0**; never hand-edit `CHANGELOG.md`.
 
 ## Dependencies
@@ -121,3 +127,6 @@ LOG Step 7 requirements detection gate: interrogation route fired (ambiguity mar
 LOG Step 7 architecture review (inline; skill read from disk with the user's authorization after the loader refused it): all Consumer Map rows verified in code across the SDK, IFC service, FE and LLM service. Three Major findings applied to this PLAN before implementation — F1 IFC `summary.py` model-scope guard is blind to `elements[]` entry files (documented obligation plus named follow-up), F2 AC4 could not be ticked pre-merge (split into the PR commitment and the post-merge watcher check), F3 steps 1.1/1.2 promised proofs that only later steps produce (test file now created in 1.1). One Requirements Gap relayed through Mode R round 1/2 and answered. LEARNINGS candidates: 2 anti-patterns. UI/UX reviewer skipped: no frontend signal.
 LOG Phase 1 full-gate escalation: public schema additions and cross-module consumers.
 LOG Phase 1 gate fix 1/3: the full Python suite was red on `TestRefusals[2.3.0]` — the unshipped-version fixture named the version this change ships. Re-pointed it to 2.99.0 (step 2.3's re-point pulled forward so Phase 1 never commits red). Rerun: Python Ruff + compileall + pytest 1379 passed + wheel build; TypeScript ESLint + both typechecks + Vitest 579 passed + tsup build. E2E n.a. (package only).
+GATE 31090fe tier=full lint=t typecheck=t build=t unit=t e2e=n.a
+LOG Phase 2 full-gate escalation: ticket exit gate (unconditional) and public reader contract.
+LOG Phase 2 AC4 wording narrowed after the architecture review's F2: the tickable claim is the pre-merge-verifiable part (feat subjects plus the prepared release-note sentence); Step 10a applies and verifies the labels and the PR body, the Step 10b watcher verifies the publish. Two smoke-script defects (import-path precedence, wrong mutation target) were corrected and rerun green; no product change.

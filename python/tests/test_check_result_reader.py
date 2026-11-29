@@ -120,7 +120,7 @@ class TestNestedFindings:
         described = CheckSpec(label="Width", description="The opening's clear width.")
         assert described.model_dump()["description"] == "The opening's clear width."
 
-    @pytest.mark.parametrize("version", ["2.0.0", "2.1.0", "2.2.0"])
+    @pytest.mark.parametrize("version", ["2.0.0", "2.1.0", "2.2.0", "2.3.0"])
     def test_keeps_the_nested_indices_raw_facts_and_exact_limits(self, tmp_path: Path, version: str) -> None:
         body = _body_v2()
         reader = open_check_result(_write_v2(tmp_path, body, version=version))
@@ -134,7 +134,7 @@ class TestNestedFindings:
         assert findings[2].limits_used == ()
         assert reader.header["inputs"] == {"min_width": 900}
 
-    @pytest.mark.parametrize("version", ["2.0.0", "2.1.0", "2.2.0"])
+    @pytest.mark.parametrize("version", ["2.0.0", "2.1.0", "2.2.0", "2.3.0"])
     def test_compact_queries_keep_counts_and_only_verified_identity(self, tmp_path: Path, version: str) -> None:
         reader = open_check_result(_write_v2(tmp_path, _body_v2(), version=version))
         assert reader.overview()["checks"][0]["verdict_counts"] == {"PASS": 0, "WARNING": 0, "FAIL": 1, "NOT_EVALUABLE": 0}
@@ -305,6 +305,37 @@ class TestNestedFindings:
         body["checks"][0]["measurements"][0]["report_visual_refs"] = ["not-in-2-0"]
         with pytest.raises(CheckResultReadError, match="malformed measurement"):
             list(open_check_result(_write_v2(tmp_path, body, version="2.0.0")).iter_findings())
+
+    def test_2_3_multi_element_rows_are_exposed_and_attributed_to_every_member(self, tmp_path: Path) -> None:
+        body = json.loads((SCHEMA_V2 / "examples/nested-2.3.0.json").read_text())
+        reader = open_check_result(_write_v2(tmp_path, body, version="2.3.0"))
+        single, pair, run = (finding.measurement for finding in reader.iter_findings())
+        assert single["element_id"] == GUID and "elements" not in single
+        assert pair["elements"] == body["checks"][1]["measurements"][0]["elements"]
+        assert len(run["elements"]) == 3
+        other = pair["elements"][1]["element_id"]
+        assert [row["subject_id"] for row in reader.element(GUID)["rows"]] == ["basin-1", "basin-pair-1"]
+        assert [row["subject_id"] for row in reader.element(other)["rows"]] == ["basin-pair-1"]
+        [failed] = reader.failures("basin_spacing")["items"]
+        assert failed["global_ids"] == {"ids": [GUID, other], "omitted": 0}
+        assert failed["file_id"] is None
+        assert failed["limits"] == [
+            {"input": "min_spacing_mm", "side": "BELOW", "threshold": 900, "operator": "GTE", "margin": -120}
+        ]
+
+        body["checks"][2]["measurements"][0]["elements"] = [
+            {"element_id": f"{index:022d}", "element_id_type": "ifc_guid"} for index in range(9)
+        ]
+        body["checks"][2]["measurements"][0]["verdict"] = "FAIL"
+        [long_run] = open_check_result(_write_v2(tmp_path, body, version="2.3.0")).failures("cubicle_depth")["items"]
+        assert long_run["global_ids"] == {"ids": [f"{index:022d}" for index in range(8)], "omitted": 1}
+
+    def test_2_3_row_naming_both_identity_forms_is_refused(self, tmp_path: Path) -> None:
+        body = json.loads((SCHEMA_V2 / "examples/nested-2.3.0.json").read_text())
+        pair = body["checks"][1]["measurements"][0]
+        pair.update(element_id=GUID, element_id_type="ifc_guid")
+        with pytest.raises(CheckResultReadError, match="malformed measurement"):
+            list(open_check_result(_write_v2(tmp_path, body, version="2.3.0")).iter_findings())
 
 
 class TestOverview:
