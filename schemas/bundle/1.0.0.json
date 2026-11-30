@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:canvastekk:bundle:1.0.0",
+  "title": "CanvasTEKK file bundle manifest, version 1.0.0",
+  "description": "Manifest of a standard file bundle: one ZIP (stored, not compressed) holding manifest.json plus one member per entry, so a workflow can pass several files and their metadata between nodes as one input. Members are named m-N.ext by the writer; file_name is display metadata only. Each entry's sha256 and size_bytes describe its member and are verified on read. Entry keys: workflow_run:<workflow_run_id> or workflow_definition_file:<workflow_definition_id>/<file_slug>. Limits on entry count and manifest size are checked in code. There is no total-size limit.",
+  "type": "object",
+  "required": ["bundle_version", "scope", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "bundle_version": { "const": "1.0.0" },
+    "scope": {
+      "type": "object",
+      "required": ["project_id", "report_id"],
+      "additionalProperties": false,
+      "properties": {
+        "project_id": { "type": "integer", "minimum": 1 },
+        "report_id": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "entries": {
+      "type": "object",
+      "maxProperties": 10000,
+      "propertyNames": {
+        "pattern": "^(workflow_run:[A-Za-z0-9._~-]{1,128}|workflow_definition_file:[A-Za-z0-9._~-]{1,128}/[A-Za-z0-9._~-]{1,128})$"
+      },
+      "additionalProperties": { "$ref": "#/definitions/entry" }
+    },
+    "metadata": { "type": "object" }
+  },
+  "definitions": {
+    "entry": {
+      "type": "object",
+      "required": ["file", "role", "file_name", "sha256", "size_bytes", "content_type"],
+      "properties": {
+        "file": { "type": "string", "pattern": "^m-[0-9]{1,6}(\\.[a-z0-9]{1,10})?$" },
+        "role": { "type": "string", "pattern": "^[a-z0-9_.-]{1,64}$" },
+        "file_name": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[^/\\\\\\u0000]+$", "not": { "enum": [".", ".."] } },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "size_bytes": { "type": "integer", "minimum": 0 },
+        "content_type": { "type": "string", "minLength": 1, "maxLength": 127 }
+      },
+      "additionalProperties": {
+        "anyOf": [
+          { "type": ["string", "number", "boolean", "null"] },
+          { "type": "array", "items": { "type": "string" } }
+        ]
+      }
+    }
+  }
+}
