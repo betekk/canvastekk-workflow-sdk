@@ -31,11 +31,11 @@
 
 ### Phase 1: The pin check
 
-- [ ] **1.1** Add `scripts/check_action_pins.py`: scan every `*.yml` and `*.yaml` under a workflows directory (default `.github/workflows`), report each `uses:` whose reference is not a full 40-character commit SHA as `file:line: message`, exit 1 when any is found or when the directory holds no workflow file. Local actions (`./path`) are exempt.
+- [ ] **1.1** Add `scripts/check_action_pins.py`: scan every `*.yml` and `*.yaml` under a workflows directory (default `.github/workflows`), find each `uses:` key wherever it sits in a line (block style and flow style alike, so no formatting can slip an action past the scan; whole-line comments are skipped), report each whose reference is not a full 40-character commit SHA as `file:line: message`, exit 1 when any is found or when the directory holds no workflow file. Local actions (`./path`) are exempt.
     — **Why:** Phase 2 calls it, and `actionlint` does not check whether a reference is a real commit (it reports nothing on a truncated or made-up pin).
     — **Done when:** run on the worktree it exits 0; run on a directory holding only the `reusable-release.yml` from commit `42966fb` it exits 1 and names line 197 (AC2); run on an empty directory it exits 1.
     — **Consumers affected:** `.github/workflows/ci-workflows.yml` (2.1); the tests (1.2).
-- [ ] **1.2** Add `python/tests/test_check_action_pins.py` covering: full-SHA pins and local actions pass; a tag, a shortened SHA and a `docker://` reference each fail with the file and line named; the line #318 merged fails and the line #322 fixed passes (both copied from git by code); an empty directory fails.
+- [ ] **1.2** Add `python/tests/test_check_action_pins.py` covering: full-SHA pins and local actions pass; a tag, a shortened SHA and a `docker://` reference each fail with the file and line named; a flow-style step with a full SHA passes and one with a tag fails; the line #318 merged fails and the line #322 fixed passes (both copied from git by code); an empty directory fails.
     — **Why:** locks the rule the ticket requires, and Python CI runs this file on the PR.
     — **Done when:** `poetry run pytest tests/test_check_action_pins.py` passes and `poetry run ruff check tests/test_check_action_pins.py` is clean (AC2, AC3).
     — **Consumers affected:** Python CI.
@@ -58,7 +58,9 @@
 - **SC2034.** With shellcheck present, plain `actionlint` fails on `dev`: three runner-probe scripts loop over an unused counter (`for attempt in 1 2 3`). The ticket scopes out changes to the Release workflow, so the check excludes that one rule. Renaming the loop variable in the three files would remove the exclusion; offered as a follow-up, not done here.
 - **Checkout depth.** The default shallow checkout is enough: both tools read the working tree only.
 - **Output.** The pin script prints `file:line: message` and no workflow commands; inline PR annotations are not added.
-- **Fail closed.** A missing release, a changed tarball or a wrong path fails the check loudly. A workflows directory with no workflow file is an error, not a pass.
+- **Fail closed.** A missing release, a changed tarball or a wrong path fails the check loudly. A workflows directory with no workflow file is an error, not a pass. The scan reads a `uses:` key wherever it sits in a line, because a line-anchored pattern misses YAML flow style (`- {uses: x@v1}`) and lets an unpinned action through.
+- **shellcheck is an implicit dependency.** actionlint runs shellcheck only when it is on `PATH`; if the image ever drops it, shell linting stops without a signal. The image ships 0.9.0 today, so nothing asserts it.
+- **Lessons applied.** `$RUNNER_TEMP`, never a fixed `/tmp` path (`fixed-tmp-paths-on-shared-runner-pool`); the action pin and the tarball hash are copied by code (`hand-typed-action-pin-fails-every-run-at-setup`); neither tool's output is piped through a filter (`pipe-swallows-gate-exit-code`). The hosted runner also sidesteps the self-hosted pool's known failure modes (`selfhosted-exit127-toolcache-triage`).
 - **Tests cannot read old commits.** CI checks out one commit, so the tests carry the #318 and #322 lines as literals copied from git by code; the run against the real commits is step 2.2 and its evidence goes in the PR body.
 
 ## Risks & Mitigation
