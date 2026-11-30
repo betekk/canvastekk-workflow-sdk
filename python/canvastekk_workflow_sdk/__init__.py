@@ -47,6 +47,16 @@ from canvastekk_workflow_sdk.auth.core import (
     TekkAuthUnavailable,
     TekkNodeAuth,
 )
+from canvastekk_workflow_sdk.bundle import (
+    BUNDLE_VERSION,
+    Bundle,
+    BundleFormatError,
+    BundleInput,
+    read_bundle,
+    workflow_definition_file_key,
+    workflow_run_key,
+    write_bundle,
+)
 from canvastekk_workflow_sdk.check_node_base import CheckNodeBase, check_node_conformance_errors
 from canvastekk_workflow_sdk.check_result_reader import (
     CheckFinding,
@@ -159,6 +169,14 @@ from canvastekk_workflow_sdk.workflow_node_registry import (
 )
 
 __all__ = [
+    "BUNDLE_VERSION",
+    "Bundle",
+    "BundleFormatError",
+    "BundleInput",
+    "read_bundle",
+    "workflow_definition_file_key",
+    "workflow_run_key",
+    "write_bundle",
     "VERDICT_MARK",
     "CheckNodeBase",
     "CheckResolution",

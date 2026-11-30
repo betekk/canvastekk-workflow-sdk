@@ -194,6 +194,20 @@ export {
   RESULT_FILE_SCHEMA_1_1_0,
 } from "./result-file.js";
 export {
+  BUNDLE_VERSION,
+  BUNDLE_MAX_ENTRIES,
+  BUNDLE_MANIFEST_MAX_BYTES,
+  BUNDLE_SCHEMA_1_0_0,
+  Bundle,
+  BundleFormatError,
+  buildBundle,
+  readBundle,
+  workflowDefinitionFileKey,
+  workflowRunKey,
+  writeBundle,
+} from "./bundle.js";
+export type { BundleEntry, BundleInput, BundleManifest } from "./bundle.js";
+export {
   VERDICT_MARK,
   CHECK_RESULT_SCHEMA,
   CHECK_RESULT_SCHEMA_VERSION,

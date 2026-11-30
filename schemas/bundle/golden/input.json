@@ -1,0 +1,31 @@
+{
+  "scope": { "project_id": 7, "report_id": 42 },
+  "metadata": {
+    "workflow_runs": [{ "workflow_run_id": "run-b", "verdict": "FAIL" }, { "workflow_run_id": "run-a", "verdict": "PASS" }],
+    "note": "Müller – ü"
+  },
+  "entries": [
+    {
+      "key": "workflow_run:run-b",
+      "file_name": "result.json",
+      "role": "result_file",
+      "content_type": "application/json",
+      "content_utf8": "{\"b\":1}\n"
+    },
+    {
+      "key": "workflow_definition_file:def-1/fig-1",
+      "file_name": "Figure 1.PNG",
+      "role": "guideline_figure",
+      "content_type": "image/png",
+      "content_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
+      "extra": { "label": "Basin plan", "page": 4, "anchor_refs": ["4.2.2(a)", "4.2.3"], "is_cited": true }
+    },
+    {
+      "key": "workflow_run:run-a",
+      "file_name": "notes",
+      "role": "result_file",
+      "content_type": "text/plain",
+      "content_utf8": ""
+    }
+  ]
+}
