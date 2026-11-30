@@ -1,0 +1,71 @@
+# PLAN: Lint workflows and verify action pins on pull requests
+
+**Branch**: feat/325
+**Issue**: https://github.com/betekk/canvastekk-workflow-sdk/issues/325
+**Base**: dev (cut from `f8d2506`)
+
+## Acceptance Criteria
+
+- [ ] AC1 — A pull request that changes any file under `.github/workflows/` runs the check, and its result appears on the pull request. The trigger is proven in Phase 2; the live result is proven by this PR at pipeline Step 10, where the merge is held unless the check is listed and green, and reported, not ticked here.
+- [ ] AC2 — The check fails when an action's reference is not a full 40-character commit SHA, and the message names the file and line.
+- [ ] AC3 — Tested against `reusable-release.yml` as #318 merged it (commit `42966fb`), the check fails on the truncated pin. Tested against the same file as #322 fixed it, it passes.
+- [ ] AC4 — The check passes on every workflow file on `dev`, including its own.
+- [ ] AC5 — It does not run on a pull request that changes no workflow file.
+
+## Dependency & Consumer Map
+
+| Node (file/module) | Depends on (must precede) | Consumers (who depends on this) | Change risk |
+|---|---|---|---|
+| `scripts/check_action_pins.py` (new) | nothing | `python/tests/test_check_action_pins.py`; `.github/workflows/ci-workflows.yml` | low: new file, reads only |
+| `python/tests/test_check_action_pins.py` (new) | the script | Python CI (`ci-python.yml` runs pytest on this PR because `python/**` changes) | low: new file |
+| `.github/workflows/ci-workflows.yml` (new) | the script; the `actions/checkout` pin already on `dev` | GitHub pull requests that change `.github/workflows/**`, including Dependabot's weekly `github-actions` updates; the merge watcher's green-only rule | medium: a broken workflow file fails at job setup, the #319 failure mode, so it is linted by the tools it runs before the PR |
+| `README.md`, `python/README.md`, `typescript/README.md`, `docs/` | — | none: no document lists the repository's CI workflows (`git grep` for the workflow names and "Python CI"/"TypeScript CI" finds nothing), so no edit | n.a. |
+
+## Implementation Phases
+
+### Canonical step format
+- [ ] **N.M** <single atomic action — verb + target + outcome>
+    — **Why:** <what this unblocks / why it must precede others>
+    — **Done when:** <objective, checkable completion signal>
+    — **Consumers affected:** <who depends on this; none if N/A>
+
+### Phase 1: The pin check
+
+- [ ] **1.1** Add `scripts/check_action_pins.py`: scan every `*.yml` and `*.yaml` under a workflows directory (default `.github/workflows`), report each `uses:` whose reference is not a full 40-character commit SHA as `file:line: message`, exit 1 when any is found or when the directory holds no workflow file. Local actions (`./path`) are exempt.
+    — **Why:** Phase 2 calls it, and `actionlint` does not check whether a reference is a real commit (it reports nothing on a truncated or made-up pin).
+    — **Done when:** run on the worktree it exits 0; run on a directory holding only the `reusable-release.yml` from commit `42966fb` it exits 1 and names line 197 (AC2); run on an empty directory it exits 1.
+    — **Consumers affected:** `.github/workflows/ci-workflows.yml` (2.1); the tests (1.2).
+- [ ] **1.2** Add `python/tests/test_check_action_pins.py` covering: full-SHA pins and local actions pass; a tag, a shortened SHA and a `docker://` reference each fail with the file and line named; the line #318 merged fails and the line #322 fixed passes (both copied from git by code); an empty directory fails.
+    — **Why:** locks the rule the ticket requires, and Python CI runs this file on the PR.
+    — **Done when:** `poetry run pytest tests/test_check_action_pins.py` passes and `poetry run ruff check tests/test_check_action_pins.py` is clean (AC2, AC3).
+    — **Consumers affected:** Python CI.
+
+### Phase 2: The pull-request check, verified the way the runner runs it
+
+- [ ] **2.1** Add `.github/workflows/ci-workflows.yml` ("Workflow CI"): `pull_request` to `dev` with `paths: ['.github/workflows/**']` and no other trigger; `permissions: contents: read`; one job on `ubuntu-24.04` with `timeout-minutes: 5` that checks out, installs actionlint 1.7.12 from its release tarball after checking the tarball's sha256 against a value written in the workflow, runs `actionlint -shellcheck "shellcheck -e SC2034"`, then runs the pin script.
+    — **Why:** this is the ticket's deliverable; each choice is reasoned in Technical Notes.
+    — **Done when:** a YAML read-back of the file shows `on` has exactly the key `pull_request` with `branches: [dev]` and `paths: ['.github/workflows/**']` (AC5); its only `uses:` reference is byte-identical to the `actions/checkout` line in `ci-python.yml`; the sha256 in the file equals the linux_amd64 line of the release's `actionlint_1.7.12_checksums.txt`; no line was typed by hand (AC1, AC5).
+    — **Consumers affected:** pull requests that change workflows; Dependabot `github-actions` PRs; the merge watcher.
+- [ ] **2.2** Run the job's three steps in order on a clean copy of the branch, using the hosted image's tool versions (actionlint 1.7.12 from the verified tarball, shellcheck 0.9.0, `python3`), without piping either tool's output, and record the exit codes: both tools pass on all five workflow files (AC4); then run the pin script on the `reusable-release.yml` from commit `42966fb` and on the file as #322 fixed it (AC3).
+    — **Why:** the PR is the first place GitHub runs this file, and the #319 failure showed that a clean local parse is not enough; this is the closest rehearsal of the runner.
+    — **Done when:** actionlint exits 0 and the pin script exits 0 on the five files; the pin script exits 1 naming line 197 on the #318 version and 0 on the #322 version; the outputs are kept for the PR body (AC1, AC3, AC4).
+    — **Consumers affected:** none.
+
+## Technical Notes
+
+- **Runner.** `ubuntu-24.04` directly, as the publish job in `release.yml` does. The job takes seconds and needs only `curl`, `tar` and `python3`, all on that image. The `pick-runner` probe and the "Heal runner workspace" step exist for long jobs on the self-hosted pool and add nothing here.
+- **actionlint is not on the runner image** (checked against the image's software list); shellcheck 0.9.0 and Python 3.12 are. actionlint is downloaded from its GitHub release and checked against a sha256 written in the workflow, the same guarantee as pinning an action to a commit. An upgrade changes the version and the hash together; the hash comes from the release's `actionlint_<version>_checksums.txt`.
+- **SC2034.** With shellcheck present, plain `actionlint` fails on `dev`: three runner-probe scripts loop over an unused counter (`for attempt in 1 2 3`). The ticket scopes out changes to the Release workflow, so the check excludes that one rule. Renaming the loop variable in the three files would remove the exclusion; offered as a follow-up, not done here.
+- **Checkout depth.** The default shallow checkout is enough: both tools read the working tree only.
+- **Output.** The pin script prints `file:line: message` and no workflow commands; inline PR annotations are not added.
+- **Fail closed.** A missing release, a changed tarball or a wrong path fails the check loudly. A workflows directory with no workflow file is an error, not a pass.
+- **Tests cannot read old commits.** CI checks out one commit, so the tests carry the #318 and #322 lines as literals copied from git by code; the run against the real commits is step 2.2 and its evidence goes in the PR body.
+
+## Risks & Mitigation
+
+| Risk | Mitigation |
+|---|---|
+| A mistake in the new workflow fails every run at job setup (#319) | The file is linted by the tools it runs, with shellcheck 0.9.0, before the PR; its action pin is copied by code from `ci-python.yml` and compared on the bytes; the PR itself runs the check. |
+| The check goes red on files nobody touched, blocking workflow PRs | Verified green on the four files on `dev` before the PR (2.2). |
+| Excluding SC2034 hides a future unused variable | The rule is a low-value one and the exclusion is named in the workflow comment; removing it is a three-line rename. |
+| The actionlint download fails in a run | The check fails and says why; it never passes silently. |
