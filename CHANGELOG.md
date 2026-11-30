@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.11.0] - 2026-11-30
+
+### Features
+
+- **bundle**: Standard file bundle format 1.0.0 (Python and TypeScript) (#327)
+
+
+### Bug Fixes
+
+- **release**: Pin github-script to the full commit SHA (#322)
+
+
+### Documentation
+
+- **readme**: Describe the current release flow (#320)
+
+
+### Miscellaneous Tasks
+
+- **release**: Record each release in CHANGELOG.md (#318)
+- **learnings**: Dry-run a github-script step before it ships (#321)
+- **learnings**: A hand-typed action pin fails every run at job setup (#323)
+
+
 ## [1.10.0] - 2026-11-29
 
 ### Features
