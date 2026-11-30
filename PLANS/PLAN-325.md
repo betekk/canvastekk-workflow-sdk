@@ -31,14 +31,16 @@
 
 ### Phase 1: The pin check
 
-- [ ] **1.1** Add `scripts/check_action_pins.py`: scan every `*.yml` and `*.yaml` under a workflows directory (default `.github/workflows`), find each `uses:` key wherever it sits in a line (block style and flow style alike, so no formatting can slip an action past the scan; whole-line comments are skipped), report each whose reference is not a full 40-character commit SHA as `file:line: message`, exit 1 when any is found or when the directory holds no workflow file. Local actions (`./path`) are exempt.
+- [x] **1.1** Add `scripts/check_action_pins.py`: scan every `*.yml` and `*.yaml` under a workflows directory (default `.github/workflows`), find each `uses:` key wherever it sits in a line (block style and flow style alike, so no formatting can slip an action past the scan; whole-line comments are skipped), report each whose reference is not a full 40-character commit SHA as `file:line: message`, exit 1 when any is found or when the directory holds no workflow file. Local actions (`./path`) are exempt.
     — **Why:** Phase 2 calls it, and `actionlint` does not check whether a reference is a real commit (it reports nothing on a truncated or made-up pin).
     — **Done when:** run on the worktree it exits 0; run on a directory holding only the `reusable-release.yml` from commit `42966fb` it exits 1 and names line 197 (AC2); run on an empty directory it exits 1.
     — **Consumers affected:** `.github/workflows/ci-workflows.yml` (2.1); the tests (1.2).
-- [ ] **1.2** Add `python/tests/test_check_action_pins.py` covering: full-SHA pins and local actions pass; a tag, a shortened SHA and a `docker://` reference each fail with the file and line named; a flow-style step with a full SHA passes and one with a tag fails; the line #318 merged fails and the line #322 fixed passes (both copied from git by code); an empty directory fails.
+    — **Done:** `scripts/check_action_pins.py` finds a `uses:` key anywhere in a line and prints `file:line: message` for every reference that is not a full commit SHA; exit 0 on the worktree, exit 1 naming `reusable-release.yml:197` on the `42966fb` version, exit 0 on the `f60e1b6` version, exit 1 on an empty directory; files: scripts/check_action_pins.py; fixes: none
+- [x] **1.2** Add `python/tests/test_check_action_pins.py` covering: full-SHA pins and local actions pass; a tag, a shortened SHA and a `docker://` reference each fail with the file and line named; a flow-style step with a full SHA passes and one with a tag fails; the line #318 merged fails and the line #322 fixed passes (both copied from git by code); an empty directory fails.
     — **Why:** locks the rule the ticket requires, and Python CI runs this file on the PR.
     — **Done when:** `poetry run pytest tests/test_check_action_pins.py` passes and `poetry run ruff check tests/test_check_action_pins.py` is clean (AC2, AC3).
     — **Consumers affected:** Python CI.
+    — **Done:** 8 cases in `python/tests/test_check_action_pins.py` (accept, three refusals naming file and line, flow style, the #318 and #322 lines, empty directory), all passing, ruff clean; files: python/tests/test_check_action_pins.py; fixes: the helper wrote the comment case as a list item (`- # uses:`), which is not a whole-line comment, so the script scanned it; comment lines are now written as given
 
 ### Phase 2: The pull-request check, verified the way the runner runs it
 
@@ -71,3 +73,9 @@
 | The check goes red on files nobody touched, blocking workflow PRs | Verified green on the four files on `dev` before the PR (2.2). |
 | Excluding SC2034 hides a future unused variable | The rule is a low-value one and the exclusion is named in the workflow comment; removing it is a three-line rename. |
 | The actionlint download fails in a run | The check fails and says why; it never passes silently. |
+
+## Trace
+
+LOG Step 7 requirements detection gate: skip. Five ACs each carry a predicate an implementation can pass or fail, no vague quantifier, no conflicting pair, one reviewer selected.
+LOG Step 7 architecture review (inline; skill read from disk with the user's authorization after the loader refused it): every Consumer Map row inspected. Python CI collects the test file (`pyproject.toml` testpaths), Dependabot's weekly `github-actions` update will trigger the check, nothing outside the workflows names a workflow file, the planned names are free on `dev`. F1 Major: a line-anchored scan misses YAML flow style, so steps 1.1 and 1.2 were amended before implementation. F2 Minor: the ticket's Scope now names the script and its tests. F3 Minor: shellcheck's presence on the image is implicit; noted, nothing added. UI/UX review not selected: no frontend signal.
+LOG Phase 1 gate fix 1/3: one test failed on its first run. The test helper wrote the whole-line-comment case as a list item (`- # uses:`), which the script scans by its stated rule. The helper was fixed to write comment lines as given; the script was not changed.
