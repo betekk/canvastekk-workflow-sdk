@@ -6,11 +6,11 @@
 
 ## Acceptance Criteria
 
-- [ ] AC1 — A pull request that changes any file under `.github/workflows/` runs the check, and its result appears on the pull request. The trigger is proven in Phase 2; the live result is proven by this PR at pipeline Step 10, where the merge is held unless the check is listed and green, and reported, not ticked here.
-- [ ] AC2 — The check fails when an action's reference is not a full 40-character commit SHA, and the message names the file and line.
-- [ ] AC3 — Tested against `reusable-release.yml` as #318 merged it (commit `42966fb`), the check fails on the truncated pin. Tested against the same file as #322 fixed it, it passes.
-- [ ] AC4 — The check passes on every workflow file on `dev`, including its own.
-- [ ] AC5 — It does not run on a pull request that changes no workflow file.
+- [x] AC1 — A pull request that changes any file under `.github/workflows/` runs the check, and its result appears on the pull request. The trigger is proven in Phase 2; the live result is proven by this PR at pipeline Step 10, where the merge is held unless the check is listed and green, and reported, not ticked here.
+- [x] AC2 — The check fails when an action's reference is not a full 40-character commit SHA, and the message names the file and line.
+- [x] AC3 — Tested against `reusable-release.yml` as #318 merged it (commit `42966fb`), the check fails on the truncated pin. Tested against the same file as #322 fixed it, it passes.
+- [x] AC4 — The check passes on every workflow file on `dev`, including its own.
+- [x] AC5 — It does not run on a pull request that changes no workflow file.
 
 ## Dependency & Consumer Map
 
@@ -44,14 +44,16 @@
 
 ### Phase 2: The pull-request check, verified the way the runner runs it
 
-- [ ] **2.1** Add `.github/workflows/ci-workflows.yml` ("Workflow CI"): `pull_request` to `dev` with `paths: ['.github/workflows/**']` and no other trigger; `permissions: contents: read`; one job on `ubuntu-24.04` with `timeout-minutes: 5` that checks out, installs actionlint 1.7.12 from its release tarball after checking the tarball's sha256 against a value written in the workflow, runs `actionlint -shellcheck "shellcheck -e SC2034"`, then runs the pin script.
+- [x] **2.1** Add `.github/workflows/ci-workflows.yml` ("Workflow CI"): `pull_request` to `dev` with `paths: ['.github/workflows/**']` and no other trigger; `permissions: contents: read`; one job on `ubuntu-24.04` with `timeout-minutes: 5` that checks out, installs actionlint 1.7.12 from its release tarball after checking the tarball's sha256 against a value written in the workflow, runs `actionlint -shellcheck "shellcheck -e SC2034"`, then runs the pin script.
     — **Why:** this is the ticket's deliverable; each choice is reasoned in Technical Notes.
     — **Done when:** a YAML read-back of the file shows `on` has exactly the key `pull_request` with `branches: [dev]` and `paths: ['.github/workflows/**']` (AC5); its only `uses:` reference is byte-identical to the `actions/checkout` line in `ci-python.yml`; the sha256 in the file equals the linux_amd64 line of the release's `actionlint_1.7.12_checksums.txt`; no line was typed by hand (AC1, AC5).
     — **Consumers affected:** pull requests that change workflows; Dependabot `github-actions` PRs; the merge watcher.
-- [ ] **2.2** Run the job's three steps in order on a clean copy of the branch, using the hosted image's tool versions (actionlint 1.7.12 from the verified tarball, shellcheck 0.9.0, `python3`), without piping either tool's output, and record the exit codes: both tools pass on all five workflow files (AC4); then run the pin script on the `reusable-release.yml` from commit `42966fb` and on the file as #322 fixed it (AC3).
+    — **Done:** `.github/workflows/ci-workflows.yml` ("Workflow CI") runs only on pull requests to `dev` that change `.github/workflows/**`, on `ubuntu-24.04` with `contents: read`; its three steps install actionlint 1.7.12 after a sha256 check, run `actionlint` with shellcheck (SC2034 excluded) and run the pin script. The checkout reference is byte-identical to the sibling CI workflows', the tarball hash equals the release's checksum line, and the file was generated with those two values copied by code; files: .github/workflows/ci-workflows.yml; fixes: none
+- [x] **2.2** Run the job's three steps in order on a clean copy of the branch, using the hosted image's tool versions (actionlint 1.7.12 from the verified tarball, shellcheck 0.9.0, `python3`), without piping either tool's output, and record the exit codes: both tools pass on all five workflow files (AC4); then run the pin script on the `reusable-release.yml` from commit `42966fb` and on the file as #322 fixed it (AC3).
     — **Why:** the PR is the first place GitHub runs this file, and the #319 failure showed that a clean local parse is not enough; this is the closest rehearsal of the runner.
     — **Done when:** actionlint exits 0 and the pin script exits 0 on the five files; the pin script exits 1 naming line 197 on the #318 version and 0 on the #322 version; the outputs are kept for the PR body (AC1, AC3, AC4).
     — **Consumers affected:** none.
+    — **Done:** on a clean export of tree `a0b9508` under `bash -e` with actionlint 1.7.12, shellcheck 0.9.0 and Python 3.12: install exit 0, lint exit 0 ("Found 0 errors in 5 files"), pins exit 0 (5 files). Control with the `42966fb` version of `reusable-release.yml`: lint exit 0, pins exit 1 naming line 197; the `f60e1b6` version exits 0. files: none (logs in the session's scratch directory); fixes: the rehearsal loop dropped its last step, because its step-list file had no trailing newline, so the pin step was run on its own before the gate was called green
 
 ## Technical Notes
 
@@ -79,3 +81,6 @@
 LOG Step 7 requirements detection gate: skip. Five ACs each carry a predicate an implementation can pass or fail, no vague quantifier, no conflicting pair, one reviewer selected.
 LOG Step 7 architecture review (inline; skill read from disk with the user's authorization after the loader refused it): every Consumer Map row inspected. Python CI collects the test file (`pyproject.toml` testpaths), Dependabot's weekly `github-actions` update will trigger the check, nothing outside the workflows names a workflow file, the planned names are free on `dev`. F1 Major: a line-anchored scan misses YAML flow style, so steps 1.1 and 1.2 were amended before implementation. F2 Minor: the ticket's Scope now names the script and its tests. F3 Minor: shellcheck's presence on the image is implicit; noted, nothing added. UI/UX review not selected: no frontend signal.
 LOG Phase 1 gate fix 1/3: one test failed on its first run. The test helper wrote the whole-line-comment case as a list item (`- # uses:`), which the script scans by its stated rule. The helper was fixed to write comment lines as given; the script was not changed.
+GATE 0120fc2 tier=light lint=t typecheck=n.a build=- unit=t e2e=n.a
+LOG Phase 2 full-gate escalation: the phase adds a CI workflow file (critical-area anchor) and is the ticket exit gate.
+LOG Phase 2 rehearsal: the loop that ran the job's steps read their names from a file with no trailing newline and silently dropped the last step. The pin step was run on its own; no gate was called green before all three steps had an exit code.

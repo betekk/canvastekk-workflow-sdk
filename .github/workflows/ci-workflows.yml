@@ -1,0 +1,42 @@
+name: Workflow CI
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - '.github/workflows/**'
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-pins:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # actionlint is not on the runner image. Its tarball is checked against
+      # a hash written here, which gives the same guarantee as pinning an
+      # action to a commit. To upgrade, change the version and the hash
+      # together; the hash is the linux_amd64 line of the release's
+      # actionlint_<version>_checksums.txt.
+      - name: Install actionlint
+        env:
+          ACTIONLINT_VERSION: '1.7.12'
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          tarball="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL --retry 3 -o "$tarball" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  ${tarball}" | sha256sum --check
+          tar -xzf "$tarball" -C "$RUNNER_TEMP" actionlint
+
+      # SC2034 (unused variable) is excluded: three runner-probe scripts on
+      # dev loop over an unused counter.
+      - name: Lint workflow files
+        run: |
+          "$RUNNER_TEMP/actionlint" -shellcheck "shellcheck -e SC2034"
+
+      - name: Verify action pins are full commit SHAs
+        run: python3 scripts/check_action_pins.py
