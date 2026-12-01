@@ -5,9 +5,9 @@
 **Base**: dev
 
 ## Acceptance Criteria
-- [ ] One run retires every active version of a removed slug; the log lists each version.
-- [ ] The loop stops at the bound and reports what remains instead of looping forever.
-- [ ] A slug with no candidates behaves as today (no extra registry calls beyond the re-check).
+- [x] One run retires every active version of a removed slug; the log lists each version.
+- [x] The loop stops at the bound and reports what remains instead of looping forever.
+- [x] A slug with no candidates behaves as today (no extra registry calls beyond the re-check).
 
 ## Dependency & Consumer Map
 
@@ -47,3 +47,5 @@ No schema, manifest or TypeScript change; the SDK's minor bump follows from the 
 ## Trace
 LOG 2026-12-02 Step 7: architecture review selected by the cross-module map (module -> CLI consumers) but `architecture-review-skill` is not installed here; skipped with this note.
 LOG 2026-12-02 Step 9 review (inline, origin/dev...feat/333): 0 Critical, 0 Major, 1 Minor fixed before commit (a hardcoded bound in a test). Direct-caller coverage complete: `converge` is called by `main()` only; `main` by `__main__.py` unchanged; `drain` by `converge` and the tests. PLAN atomicity not checked here.
+GATE f032caa tier=full lint=t typecheck=- build=- unit=t e2e=n.a
+LOG 2026-12-02 Exit gate on f032caa (the ci-python.yml job, run locally): ruff check on canvastekk_workflow_sdk/, tests/ and scripts/ clean; pytest 1509 passed (1504 on dev + 5). typecheck and build: the Python CI job has none. e2e: n.a. TypeScript untouched.
