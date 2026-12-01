@@ -11,11 +11,24 @@ produces the body and validates it before writing.
 | `model_check.check/1.0.0.json` | Model-check body: `checks[]` (verdict, per-subject counts, limits and filters used) and `measurements[]` (one judged row per reading) |
 | `model_check.check/2.0.0.json` | Each check owns its `measurements[]`; the finding can carry a verified IFC target and its drawings independently. |
 | `ifc.consolidation/1.0.0.json` | Which member IFC file each element of a consolidated model came from (`member_files`, `element_sources`, `duplicate_global_ids`). An intermediate node artifact: never the run's result, never the reserved `result_file` output or `__end__` key. Loader: `canvastekk_workflow_sdk.ifc_consolidation` (#300). |
+| `model_check.suggestion/0.2.0.json` | Body of a `model_check.suggestion` 0.2.0 result file as the suggestion validator ships it: `source` (the advised check run), `workflow_definition_version`, `ai{provider, prompt_overridden}` and `checks[{check, suggestions[{text, implication}]}]` (1 to 6 per check, 400 characters per field). No verdict. 0.2.0 does not define what `checks[].check` refers to; shipped files carry a legacy requirement id. Loader: `canvastekk_workflow_sdk.model_check_suggestion` (#330). |
+| `model_check.suggestion/0.3.0.json` | The same body with the meaning of `checks[].check` fixed (a `body.checks[].check` key whose verdict is FAIL in the advised run; a contract the schema cannot check) and the optional `checks[].requirement` added for the legacy requirement id. Additive: every 0.2.0 body is a valid 0.3.0 body. |
 
 Copies: the Python wheel ships them under
 `python/canvastekk_workflow_sdk/data/schemas/result-body/`; the TypeScript
-package embeds them in `typescript/src/check-verdict.ts`. Tests fail when a
-copy drifts. Never edit a released schema in place; add a new version file.
+package embeds them in `typescript/src/check-verdict.ts`
+(`model_check.check`) and `typescript/src/model-check-suggestion.ts`
+(`model_check.suggestion`). Tests fail when a copy drifts. Never edit a
+released schema in place; add a new version file.
+
+`model_check.suggestion` 0.2.0 is today's file, read by the frontend
+result-file parser and the ifc report assembler; the SDK publishes it so a
+reader can validate a file against what the validator writes. Report 431's
+fifteen shipped files validate against it. 0.3.0 exists for the next
+producer: it names the key `check` must carry and moves the legacy
+requirement id to `requirement`, so a reader can tell a check key from a
+requirement id. The real files are never copied into this folder; the
+examples are synthetic.
 
 `model_check.check` 1.0.0 also carries two optional parts the schema already
 allows (SDK 1.3.0, #285): a top-level `extra` object holding the check's
