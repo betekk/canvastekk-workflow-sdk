@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from canvastekk_workflow_sdk import WorkflowNodeBase
+from canvastekk_workflow_sdk.node_execution_request import NodeExecutionRequest
 from canvastekk_workflow_sdk.workflow_node_conformance import verify_node
 from canvastekk_workflow_sdk.workflow_node_manifest import WorkflowNodeManifest
 from canvastekk_workflow_sdk.workflow_node_registry import WorkflowNodeRegistrationError, register_workflow_node
@@ -279,7 +280,22 @@ def test_verify_node_broken_declared_route_fails_at_its_name(monkeypatch) -> Non
 
 DRY_RUN_MANIFEST = {
     **DERIVED_MANIFEST,
-    "contract": {**DERIVED_MANIFEST["contract"], "capabilities": {"dry_run": True}},
+    "input_schema": {
+        "type": "object",
+        "properties": {"message": {"type": "string"}},
+        "required": ["message"],
+    },
+    "contract": {
+        **DERIVED_MANIFEST["contract"],
+        "routes": ["/execute", "/health", "/manifest"],
+        "capabilities": {"dry_run": True},
+    },
+}
+DRY_RUN_RESPONSE = {
+    "execution_id": "dryrun-verify",
+    "status": "pass",
+    "dry_run": True,
+    "token_usage": 0,
 }
 
 
@@ -289,14 +305,19 @@ def _dry_run_handler(request: httpx.Request, dry_status: int = 200) -> httpx.Res
     if request.url.path == "/execute":
         body = request.read()
         if b"dry_run" in body:
-            return httpx.Response(dry_status, json={"status": "pass", "token_cost": 0})
+            payload = NodeExecutionRequest.model_validate_json(body)
+            assert payload.dry_run is True
+            assert isinstance(payload.inputs["message"], str)
+            status = "SUCCEEDED" if request.headers.get("x-node-protocol") == "2" else "pass"
+            return httpx.Response(dry_status, json={**DRY_RUN_RESPONSE, "status": status})
         return httpx.Response(422, json={"detail": "validation failed"})
     return httpx.Response(200, json={})
 
 
-def test_dry_run_positive_probe_fires_when_flagged_and_declared(monkeypatch) -> None:
+@pytest.mark.parametrize("protocol", [1, 2])
+def test_dry_run_positive_probe_fires_when_flagged_and_declared(monkeypatch, protocol) -> None:
     _patch_client(monkeypatch)(_dry_run_handler)
-    report = verify_node("http://node.test", dry_run=True)
+    report = verify_node("http://node.test", dry_run=True, node_protocol=protocol)
     probe = next(c for c in report.checks if c.route == "POST /execute (dry-run)")
     assert probe.ok
     assert report.ok
@@ -310,9 +331,36 @@ def test_dry_run_positive_probe_fails_at_its_name_on_5xx(monkeypatch) -> None:
     assert not report.ok
 
 
+@pytest.mark.parametrize(
+    "response",
+    [
+        {},
+        {**DRY_RUN_RESPONSE, "status": "fail"},
+        {**DRY_RUN_RESPONSE, "status": "SUCCEEDED"},
+        {**DRY_RUN_RESPONSE, "dry_run": False},
+        {**DRY_RUN_RESPONSE, "token_usage": 1},
+        {key: value for key, value in DRY_RUN_RESPONSE.items() if key != "token_usage"},
+    ],
+)
+def test_dry_run_rejects_an_invalid_2xx_result(monkeypatch, response) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/execute" and b"dry_run" in request.read():
+            return httpx.Response(200, json=response)
+        return _dry_run_handler(request)
+
+    _patch_client(monkeypatch)(handler)
+    report = verify_node("http://node.test", dry_run=True)
+    assert not report.ok
+    assert not next(c for c in report.checks if c.route == "POST /execute (dry-run)").ok
+
+
 def test_dry_run_positive_probe_skipped_without_flag(monkeypatch) -> None:
     """Capability declared but no --dry-run -> skipped, never failed."""
-    _patch_client(monkeypatch)(_dry_run_handler)
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert b"dry_run" not in request.read()
+        return _dry_run_handler(request)
+
+    _patch_client(monkeypatch)(handler)
     report = verify_node("http://node.test")
     probe = next(c for c in report.checks if c.route == "POST /execute (dry-run)")
     assert probe.ok
@@ -321,15 +369,18 @@ def test_dry_run_positive_probe_skipped_without_flag(monkeypatch) -> None:
 
 def test_dry_run_positive_probe_skipped_without_capability(monkeypatch) -> None:
     """--dry-run passed but capability absent -> skipped, never failed (#113 AC2)."""
-    _patch_client(monkeypatch)(_derived_handler)
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert b"dry_run" not in request.read()
+        return _derived_handler(request)
+
+    _patch_client(monkeypatch)(handler)
     report = verify_node("http://node.test", dry_run=True)
     probe = next(c for c in report.checks if c.route == "POST /execute (dry-run)")
     assert probe.ok
     assert "skipped" in probe.detail
 
 
-def test_cli_verify_dry_run_flag_threads_through(monkeypatch, capsys) -> None:
-    """--dry-run reaches verify_node as dry_run=True (#113 AC3)."""
+def test_cli_verify_dry_run_and_protocol_flags_thread_through(monkeypatch) -> None:
     captured: dict = {}
 
     def fake_verify(url, **kw):
@@ -349,11 +400,34 @@ def test_cli_verify_dry_run_flag_threads_through(monkeypatch, capsys) -> None:
     monkeypatch.setattr(conf, "verify_node", fake_verify)
     from canvastekk_workflow_sdk.__main__ import main
 
-    monkeypatch.setattr("sys.argv", ["canvastekk_workflow_sdk", "verify", "http://node.test", "--dry-run"])
+    monkeypatch.setattr(
+        "sys.argv",
+        ["canvastekk_workflow_sdk", "verify", "http://node.test", "--dry-run", "--protocol", "2"],
+    )
     with pytest.raises(SystemExit) as exc:
         main()
     assert exc.value.code == 0
     assert captured.get("dry_run") is True
+    assert captured.get("node_protocol") == 2
+
+
+@pytest.mark.parametrize("protocol", [1, 2])
+def test_verify_opted_in_dry_run_against_fastapi(monkeypatch, protocol) -> None:
+    class DryRunNode(WorkflowNodeBase):
+        manifest = WorkflowNodeManifest.model_validate(DRY_RUN_MANIFEST)
+
+        def execute(self, inputs: dict, context: Any) -> dict:
+            pytest.fail("dry-run executed the node handler")
+
+    app = DryRunNode().create_app()
+
+    def fake_client(**kw: Any) -> TestClient:
+        return TestClient(app, base_url=kw["base_url"], headers=kw["headers"])
+
+    monkeypatch.setattr(httpx, "Client", fake_client)
+
+    report = verify_node("http://node.test", dry_run=True, node_protocol=protocol)
+    assert report.ok, report.summary()
 
 
 class _CentralEchoNode(WorkflowNodeBase):

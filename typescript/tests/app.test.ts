@@ -409,14 +409,21 @@ describe("manifest code_digest (DA-2603)", () => {
 });
 
 describe("dry-run upload guard (D10 #111)", () => {
-  it("never uploads on a dry-run pass even with output_upload_url", async () => {
+  it.each([
+    ["1", "pass"],
+    ["2", "SUCCEEDED"],
+  ])("validates inputs without uploading on protocol %s", async (protocol, expectedStatus) => {
     class DryFileNode extends WorkflowNodeBase {
       manifest: WorkflowNodeManifest = {
         slug: "dry-file-node",
         version: "1.0.0",
         name: "Dry File Node",
         description: "Declares dry_run; writes a file output when really executed",
-        input_schema: { type: "object" },
+        input_schema: {
+          type: "object",
+          properties: { message: { type: "string" } },
+          required: ["message"],
+        },
         output_schema: {
           type: "object",
           properties: { out_file: { type: "string", format: "file" } },
@@ -454,18 +461,22 @@ describe("dry-run upload guard (D10 #111)", () => {
     try {
       const resp = await fetch(`http://127.0.0.1:${port}/execute`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Node-Protocol": protocol },
         body: JSON.stringify({
           run_id: "r-dry",
           node_id: "n1",
-          inputs: {},
+          inputs: { message: "" },
           dry_run: true,
           output_upload_url: { out_file: "https://s3.example.com/put" },
         }),
       });
-      const data = (await resp.json()) as { status: string; dry_run?: boolean };
-      expect(data.status).toBe("pass");
-      expect(data.dry_run).toBe(true);
+      expect(resp.status).toBe(200);
+      expect(await resp.json()).toMatchObject({
+        status: expectedStatus,
+        dry_run: true,
+        execution_id: expect.stringMatching(/^dryrun-.+/),
+        token_usage: 0,
+      });
       expect(putCalls).toBe(0);
     } finally {
       globalThis.fetch = originalFetch;
