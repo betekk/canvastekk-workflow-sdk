@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.12.0] - 2026-12-01
+
+### Features
+
+- **model-check**: Publish model_check.suggestion 0.2.0/0.3.0 schemas for frontend, ifc validator/assembler, CWE
+
+
+### Miscellaneous Tasks
+
+- **workflows**: Check workflow files and action pins on pull requests (#329)
+
+
 ## [1.11.0] - 2026-11-30
 
 ### Features
