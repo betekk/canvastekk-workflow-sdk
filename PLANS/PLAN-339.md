@@ -70,10 +70,10 @@ Out of scope (parent/other lanes): `workflow_node_conformance.py` +
 
 ### Phase 2: Harness library (pure logic)
 
-- [ ] **2.1** Implement `release-verify/contract_fixtures.py` — dataclasses,
+- [x] **2.1** Implement `release-verify/contract_fixtures.py` — dataclasses,
   fixture loading, request templating (`$VAR` substitution), expectation
 
-- [ ] **2.1** Implement `release-verify/contract_fixtures.py` — dataclasses,
+- [x] **2.1** Implement `release-verify/contract_fixtures.py` — dataclasses,
   fixture loading, request templating (`$VAR` substitution), expectation
   evaluation (status, body subset, body keys, headers, receiver assertions),
   observed-evidence capture.
@@ -82,7 +82,8 @@ Out of scope (parent/other lanes): `workflow_node_conformance.py` +
     — **Done when:** `evaluate_case(case, http_result, ctx)` returns
       pass/fail + reasons + captured observation; 4.2 covers it.
     — **Consumers affected:** `runner.py`, `compare.py`, tests.
-- [ ] **2.2** Implement `release-verify/compare.py` — leg-result records;
+    — **Done:** evaluator with $VAR templating, per-language overlay merge, token pins (SEMVER/PREFIX) recorded as wildcards, receiver assertions, pinned-observation capture; files: release-verify/contract_fixtures.py; fixes: none
+- [x] **2.2** Implement `release-verify/compare.py` — leg-result records;
   candidate-vs-baseline per case (regression = fail, improvement = record);
   known-exception drift = fail (update exceptions file with the tracker);
   cross-language divergence stability (stable → warning, changed → fail);
@@ -92,7 +93,8 @@ Out of scope (parent/other lanes): `workflow_node_conformance.py` +
     — **Done when:** 4.3 proves: synthetic incompatible change → verdict
       fail; known-exception drift → fail; pinned exception match → info.
     — **Consumers affected:** `runner.py`, `report.py`, tests.
-- [ ] **2.3** Implement `release-verify/report.py` — JSON + Markdown release
+    — **Done:** REGRESSION/EXPECTATION_UNMET/KNOWN_EXCEPTION_DRIFT/CONTRACT_CHANGE/NEW|STABLE|CHANGED_DIVERGENCE/LEG_UNAVAILABLE findings with verdict aggregation, wildcard-stripped comparison scope, exception-index classification; files: release-verify/compare.py; fixes: none
+- [x] **2.3** Implement `release-verify/report.py` — JSON + Markdown release
   report: assets table (file, sha256, source, version, tag), per-case
   evidence matrix, findings with severities + tracker links, intentional
   language differences, Python-only scope section.
@@ -100,6 +102,7 @@ Out of scope (parent/other lanes): `workflow_node_conformance.py` +
     — **Done when:** renders both formats from a comparison result; 4.5
       asserts asset table, evidence and the #3745 reference appear.
     — **Consumers affected:** `runner.py`, CI summary, humans.
+    — **Done:** JSON + Markdown renderers with asset table (sha256 + module origin), findings, known exceptions with tracker links, intentional-differences section, python-only scope section, evidence matrix; files: release-verify/report.py; fixes: none
 
 ## Trace
 
@@ -265,3 +268,4 @@ GATE 694821c tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
   use gh in CI); curl fallback covers local runs without gh.
 - **TS/Express 5 subtleties** (no auto-405, body-parse error shape): pinned
   as per-language expectations once observed stable in both versions.
+GATE fd293f6 tier=light lint=t(ruff scoped) typecheck=n.a build=- unit=n.a e2e=n.a
