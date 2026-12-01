@@ -1,0 +1,30 @@
+{
+  "source": {
+    "project_id": 7,
+    "report_id": 12,
+    "check_workflow_run_id": "3b2cfd18-0000-4000-8000-000000000330",
+    "check_workflow_definition_id": "model-checker-rule-sanitary-cubicles-v1.4.0"
+  },
+  "workflow_definition_version": "1.4.0",
+  "ai": { "provider": "cls", "prompt_overridden": false },
+  "checks": [
+    {
+      "check": "cubicle_width_min_900mm",
+      "suggestions": [
+        {
+          "text": "Widen the failing cubicles to at least 900 mm internal width, then re-run the check on each one.",
+          "implication": "Partitions may shift, which can affect the fixtures next to them."
+        }
+      ]
+    },
+    {
+      "check": "cubicle_depth_min_1600mm",
+      "suggestions": [
+        {
+          "text": "Deepen the failing cubicles to at least 1600 mm clear depth and confirm the door swing still clears.",
+          "implication": "Deeper cubicles take space from the corridor in front of them."
+        }
+      ]
+    }
+  ]
+}
