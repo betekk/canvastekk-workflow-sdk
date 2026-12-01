@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.13.0] - 2026-12-01
+
+### Features
+
+- **convergence**: Drain every version of a removed slug (#333) (#334)
+
+
 ## [1.12.0] - 2026-12-01
 
 ### Features
