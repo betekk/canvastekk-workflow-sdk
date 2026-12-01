@@ -230,6 +230,13 @@ export {
   MODEL_CHECK_CHECK_BODY_SCHEMA_2_3_0,
 } from "./check-verdict.js";
 export { MODEL_CHECK_FLOOR_GROUP_TEST_VECTORS } from "./model-check-floor-group-vectors.js";
+export {
+  MODEL_CHECK_SUGGESTION_SCHEMA,
+  MODEL_CHECK_SUGGESTION_SCHEMA_VERSION_0_2_0,
+  MODEL_CHECK_SUGGESTION_SCHEMA_VERSION_0_3_0,
+  MODEL_CHECK_SUGGESTION_BODY_SCHEMA_0_2_0,
+  MODEL_CHECK_SUGGESTION_BODY_SCHEMA_0_3_0,
+} from "./model-check-suggestion.js";
 export type { TekkCheckRole, TekkCheckOperator, TekkWorkflowRunVerdict, CheckSpec } from "./check-verdict.js";
 export type {
   ResultFileHeader,

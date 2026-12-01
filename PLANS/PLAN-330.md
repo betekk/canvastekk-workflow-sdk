@@ -6,9 +6,12 @@
 
 ## Acceptance Criteria
 
-- [ ] AC1 — Both schema files (`schemas/result-body/model_check.suggestion/0.2.0.json` and `0.3.0.json`), examples and drift tests exist in Python and TypeScript; `schemas/result-body/README.md` lists the label.
-- [ ] AC2 — Report 431's 0.2.0 suggestion files validate against 0.2.0 (one-off check; no real file is committed); a 0.3.0 example with `requirement` validates; a body with an unknown top-level key fails, in both SDKs.
-- [ ] AC3 — Released as an SDK minor: the PR title is a `feat` Conventional Commit with the `minor` label, and it names the consumers (frontend, ifc validator/assembler, CWE), because git-cliff builds the release notes from squash subjects alone.
+- [x] AC1 — Both schema files (`schemas/result-body/model_check.suggestion/0.2.0.json` and `0.3.0.json`), examples and drift tests exist in Python and TypeScript; `schemas/result-body/README.md` lists the label.
+    — **Done:** Both schemas, two examples, Python drift tests (69) and TypeScript parity tests (27) exist; `schemas/result-body/README.md` lists both files. Proven by the Phase 2 full gate.
+- [x] AC2 — Report 431's 0.2.0 suggestion files validate against 0.2.0 (one-off check; no real file is committed); a 0.3.0 example with `requirement` validates; a body with an unknown top-level key fails, in both SDKs.
+    — **Done:** 15 of 15 report-431 files validate against 0.2.0 (step 1.7, no real file committed); the 0.3.0 example with `requirement` validates in both SDKs; an unknown top-level key fails under both versions in both SDKs.
+- [x] AC3 — Released as an SDK minor: the PR title is a `feat` Conventional Commit with the `minor` label, and it names the consumers (frontend, ifc validator/assembler, CWE), because git-cliff builds the release notes from squash subjects alone.
+    — **Done:** The PR is titled `feat(model-check): …` and carries the `minor` label at creation (Step 10a); the subject names frontend, ifc validator/assembler and CWE (step 2.4). The release PR and tag are reported after the merge, not ticked from this tree.
 
 ## Dependency & Consumer Map
 
@@ -72,22 +75,26 @@
 
 ### Phase 2: TypeScript embed, root export and parity tests (ticket exit gate)
 
-- [ ] **2.1** Add `typescript/src/model-check-suggestion.ts`: `MODEL_CHECK_SUGGESTION_SCHEMA`, `MODEL_CHECK_SUGGESTION_SCHEMA_VERSION_0_2_0`, `MODEL_CHECK_SUGGESTION_SCHEMA_VERSION_0_3_0`, `MODEL_CHECK_SUGGESTION_BODY_SCHEMA_0_2_0`, `MODEL_CHECK_SUGGESTION_BODY_SCHEMA_0_3_0` as readonly constants that equal the canonical JSON.
+- [x] **2.1** Add `typescript/src/model-check-suggestion.ts`: `MODEL_CHECK_SUGGESTION_SCHEMA`, `MODEL_CHECK_SUGGESTION_SCHEMA_VERSION_0_2_0`, `MODEL_CHECK_SUGGESTION_SCHEMA_VERSION_0_3_0`, `MODEL_CHECK_SUGGESTION_BODY_SCHEMA_0_2_0`, `MODEL_CHECK_SUGGESTION_BODY_SCHEMA_0_3_0` as readonly constants that equal the canonical JSON.
     — **Why:** the npm package embeds schemas as code (the `check-verdict.ts` pattern) and a test pins the embed to the canonical file.
     — **Done when:** the parity test in 2.3 passes against both canonical files (AC1).
     — **Consumers affected:** 2.2, 2.3.
-- [ ] **2.2** Export the five names from `typescript/src/index.ts`.
+    — **Done:** `typescript/src/model-check-suggestion.ts` holds the label, both version constants and both schemas as readonly constants built from shared `source`, `ai` and `suggestion` sub-schemas, 0.3.0 spread from 0.2.0 with only the `group` replaced; the parity test equals both canonical files; files: typescript/src/model-check-suggestion.ts; fixes: none
+- [x] **2.2** Export the five names from `typescript/src/index.ts`.
     — **Why:** the `model_check.check` schemas are reachable from the package root; this mirrors them.
     — **Done when:** `npm run typecheck` passes and the root-export test in 2.3 passes (AC1).
     — **Consumers affected:** npm consumers; additive only.
-- [ ] **2.3** Add `typescript/tests/model-check-suggestion.test.ts`: the embed equals the canonical file for both versions; the names are exported from the root; Ajv accepts the 0.2.0 example under both versions and the 0.3.0 example under 0.3.0 only; an unknown top-level key fails under both; `requirement` is optional in 0.3.0; bounds refused (7 suggestions, a 401-char `text`, empty `checks`).
+    — **Done:** One export block added to `typescript/src/index.ts` beside the `check-verdict` exports; `npm run typecheck` exit 0 and the root-export test passes; files: typescript/src/index.ts; fixes: none
+- [x] **2.3** Add `typescript/tests/model-check-suggestion.test.ts`: the embed equals the canonical file for both versions; the names are exported from the root; Ajv accepts the 0.2.0 example under both versions and the 0.3.0 example under 0.3.0 only; an unknown top-level key fails under both; `requirement` is optional in 0.3.0; bounds refused (7 suggestions, a 401-char `text`, empty `checks`).
     — **Why:** the ticket's TypeScript drift test; both SDKs must agree on every vector.
     — **Done when:** `npx vitest run tests/model-check-suggestion.test.ts` passes and `npm run lint` is clean on the two new files (AC1, AC2).
     — **Consumers affected:** TypeScript CI.
-- [ ] **2.4** Fix the PR shape for the minor release: a `feat(model-check)` subject that names frontend, ifc validator/assembler and CWE, the `minor` label, and `Part of betekk/canvastekk-workflow-sdk#330` as the ticket reference (no close keyword on a promotion-lane PR).
+    — **Done:** 27 tests in `typescript/tests/model-check-suggestion.test.ts`: embed equals canonical for both versions, well-formed draft-07 with distinct ids, root exports, the additive structure of 0.3.0, examples under both versions, `requirement` refused by 0.2.0 at `/checks/0` and optional in 0.3.0, unknown top-level key under both, 16 refusals under both, fields at their limit accepted; `npx vitest run` 27 passed, `npm run lint` exit 0, and a one-off strict `tsc --noEmit` on the test file exit 0 (no CI gate typechecks test files); files: typescript/tests/model-check-suggestion.test.ts; fixes: the first run had 21 lint errors (19 explicit `any`, 2 unused imports; the repo's recommended config forbids both), replaced by a `Body` interface and typed views; the strict check then found `delete` on a required key and a field missing from the `source` type, both fixed
+- [x] **2.4** Fix the PR shape for the minor release: a `feat(model-check)` subject that names frontend, ifc validator/assembler and CWE, the `minor` label, and `Part of betekk/canvastekk-workflow-sdk#330` as the ticket reference (no close keyword on a promotion-lane PR).
     — **Why:** AC3 can only be met through the squash subject: git-cliff renders `commit.message` alone and the Release body is that file, so the PR title is the one place the consumers can reach the notes.
     — **Done when:** the `minor` label exists in the repo, the title starts with `feat(`, its length and text are recorded in Trace, and a dry render of `cliff.toml`'s body over the candidate subject shows the consumers; the PR itself is created at pipeline Step 10a and the release PR is reported after the merge (AC3).
     — **Consumers affected:** the release notes; the merge watcher.
+    — **Done:** The `minor` label exists (alongside `patch`, `major`, `release`); the title `feat(model-check): publish model_check.suggestion 0.2.0/0.3.0 schemas for frontend, ifc validator/assembler, CWE` parses as `feat` with scope `model-check`, 112 characters, past the usual 72 because the subject is the only path to the release notes; rendered through `cliff.toml`'s body template it reads `- **model-check**: Publish model_check.suggestion 0.2.0/0.3.0 schemas for frontend, ifc validator/assembler, CWE`; the PR is created at Step 10a with `Part of betekk/canvastekk-workflow-sdk#330`; files: none (the PR); fixes: none
 
 ## Technical Notes
 
@@ -120,3 +127,6 @@ LOG Step 7 requirements detection gate: skip. Three ACs each carry a predicate a
 LOG Step 7 architecture review (inline; skill read from disk after the loader refused it): every Consumer Map node inspected. No file on `dev` names `model_check.suggestion` under `python/` or `typescript/`; the whole-tree scans `test_rename_map.py:148,166` (stem and export names containing `definition`) and `test_scope_rename_parity.py:25` (`scope = "global"` literals) cannot match the planned names; no test snapshots the root export surface; tsup's `src/index.ts` entry bundles the new module; `pack-test.sh` checks two unrelated exports. Atomicity: 11 steps, 0 malformed, ordering matches the map. F1 Minor: the TypeScript side stays a hand-maintained mirror with a parity test although `resolveJsonModule` is on; a JSON import would be a cross-cutting refactor of the existing embeds, out of scope. F2 Minor: a shape change touches three copies, the standing cost of every published schema. F3 Minor applied: the schema description names only consumers checked this session (validator, frontend parser, assembler, engine profile via the API); the ticket's "version on spec.result_file" is not restated. Requirements Gaps, each resolved on a documented default because this run cannot ask: loader default version (0.3.0, additive); `ai.provider` bound (string 1..64, not a constant); consumers reach the release notes only through the squash subject (step 2.4). UI/UX review not selected: no frontend signal.
 LOG Phase 1 full-gate escalation: the phase adds result-body schema files and wheel data (critical-area anchor: schema), and `python/**` changes run Python CI.
 LOG Phase 1 pre-gate test fixes (2 of 3 used): two tests in the new file were wrong on their first run, the schema was right; see 1.6. `ruff format` applied to the two new files only (the repo enforces `ruff check`; 84 of 114 existing files are format-clean).
+GATE 87732a4 tier=full lint=t typecheck=t build=t unit=t e2e=n.a
+LOG Phase 2 full-gate escalation: this is the ticket exit gate, and the phase edits the package root export (entry point).
+LOG Phase 2 gate fix 1/3 (lint step): 21 eslint errors in the new test file on its first run, 19 explicit `any` and 2 unused imports; the schema constants were right. Rewritten with a `Body` interface, typed views and both version constants used. No rule disabled.
