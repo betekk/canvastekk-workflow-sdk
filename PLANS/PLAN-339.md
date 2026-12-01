@@ -113,7 +113,11 @@ Out of scope (parent/other lanes): `workflow_node_conformance.py` +
     — **Why:** AC1 — nodes built from installed wheel contents over real
       loopback HTTP with safe synthetic inputs/auth.
     — **Done when:** `python python_handler.py --port-file <f> --kind echo`
-      serves and writes the bound port; no imports from the source tree.
+      serves and writes the bound port; the boot handshake asserts
+      `canvastekk_workflow_sdk.__file__` resolves inside the venv
+      (site-packages) and reports the resolved path — LEARNINGS
+      `artefact-smoke-from-source-dir-tests-the-source-tree` (#303): no
+      source-tree imports, proven not assumed.
     — **Consumers affected:** `runner.py` Python legs.
 - [ ] **3.2** Author `release-verify/nodes/ts_handler.mjs` — same six node
   kinds importing only `@betekk/canvastekk-workflow-sdk` (+ `/express`
@@ -121,7 +125,10 @@ Out of scope (parent/other lanes): `workflow_node_conformance.py` +
   `TekkNodeAuth.apiKey()`.
     — **Why:** AC1 — TypeScript leg parity of 3.1.
     — **Done when:** `node ts_handler.mjs --port-file <f> --kind echo`
-      serves and writes the bound port; no source-tree imports.
+      serves and writes the bound port; the boot handshake asserts the
+      resolved `@betekk/canvastekk-workflow-sdk` module URL is inside the
+      isolated `node_modules` install directory (mirrors the Python
+      origin-proof from #303's anti-pattern).
     — **Consumers affected:** `runner.py` TS legs.
 - [ ] **3.3** Implement `release-verify/runner.py` — CLI orchestration:
   build candidate wheel (`poetry build`) + tarball (`npm ci && npm run build
@@ -213,6 +220,16 @@ Out of scope (parent/other lanes): `workflow_node_conformance.py` +
   subprocess) plus the `gh` CLI for baseline download (curl fallback with
   `GH_TOKEN`); no new runtime dependencies in `python/pyproject.toml` or
   `typescript/package.json`.
+- **Artifact-origin proof (LEARNINGS #303 class):** every leg's boot
+  handshake reports the resolved SDK module path; the runner fails the leg
+  unless the Python module resolves inside the verification venv and the TS
+  module inside the isolated `node_modules`. The report records the resolved
+  origin per leg, tying each asset to the code actually exercised.
+- **Comparison scope:** within- and cross-language comparisons use only
+  expectation-relevant fields (status, pinned body fields, header values) —
+  never unpinned fields like `duration_ms` or `execution_id`.
+- Subprocess and npm invocations use absolute paths and explicit `cwd=`
+  (LEARNINGS `pwd-evaluated-inside-cd-subshell`).
 - Loopback file downloads need `CANVASTEKK_DEV_MODE=1` (URL policy tolerates
   http only in dev mode); auth fixtures run in a separate guarded config
   because dev mode bypasses authentication. The policy-block fixture runs
