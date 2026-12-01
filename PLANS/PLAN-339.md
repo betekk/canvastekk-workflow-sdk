@@ -1,0 +1,249 @@
+# PLAN: Compare built Python and TypeScript packages on HTTP (#339)
+
+**Branch**: feat/339
+**Issue**: https://github.com/betekk/canvastekk-workflow-sdk/issues/339
+**Base**: dev
+
+## Acceptance Criteria
+
+- [ ] AC1: Shared HTTP fixtures cover declared routes, valid and invalid
+  execution, auth, supported protocol vocabularies, dry-run, response/error
+  envelopes, and applicable file/callback behavior; the runner executes them
+  against nodes built from release-candidate wheel/tarball contents and
+  supported baseline artifacts (v1.13.0 wheel + tgz) over real loopback HTTP
+  with safe synthetic inputs and auth. A known incompatible change makes the
+  check fail.
+- [ ] AC2: Fixtures include nodes with and without hook overrides; the known
+  default TypeScript `/hook` 501 (advertised-but-stubbed) is tracked
+  explicitly via betekk/canvastekk-tracker#3745 — pinned as a known baseline
+  exception whose drift fails the check, so it cannot hide a new regression
+  and is not fixed here.
+- [ ] AC3: The release report distinguishes shared wire contracts from
+  Python-only authoring features (`CheckNodeBase`, streaming check-result
+  reader); deployment cleanup is explicitly not ported to TypeScript.
+- [ ] AC4: A narrowly scoped workflow/docs change ships the harness; it never
+  cuts a release, publishes to existing releases, dispatches releases,
+  deploys, or promotes.
+
+## Dependency & Consumer Map
+
+| Node (file/module) | Depends on (must precede) | Consumers (who depends on this) | Change risk |
+|---|---|---|---|
+| `release-verify/fixtures/http-contract-cases.json` | — | `contract_fixtures.py`, `runner.py`, `tests` | Low (data) |
+| `release-verify/known_exceptions.json` | fixture case ids | `compare.py`, `report.py`, `tests` | Medium (fail-closed drift) |
+| `release-verify/contract_fixtures.py` | fixtures schema | `runner.py`, `compare.py`, `tests` | Low |
+| `release-verify/compare.py` | result records from `contract_fixtures.py` | `runner.py`, `report.py`, `tests` | High (verdict logic) |
+| `release-verify/report.py` | `compare.py` outputs | `runner.py`, CI summary, humans | Low |
+| `release-verify/nodes/python_handler.py` | installed candidate/baseline wheel | `runner.py` (Python legs) | Medium |
+| `release-verify/nodes/ts_handler.mjs` | installed candidate/baseline tarball | `runner.py` (TS legs) | Medium |
+| `release-verify/runner.py` | all above | CI workflow, operators | High |
+| `python/tests/test_release_verify.py` | fixtures/compare/report modules | Python CI | Low |
+| `.github/workflows/release-verify.yml` | `runner.py` | PR gating on dev | Medium (must never trigger releases) |
+| `release-verify/README.md`, root README pointer | runner usage | Humans | Low |
+| `release-verify/reports/` snapshot | full local run | release evidence trail | Low |
+
+Out of scope (parent/other lanes): `workflow_node_conformance.py` +
+`test_conformance.py` (#337), `workflow_node_manifest_diff.py` + diff tests
+(#338), `typescript/tests/app.test.ts`. Point Cloud untouched.
+
+## Implementation Phases
+
+### Phase 1: Shared fixture data
+
+- [ ] **1.1** Author `release-verify/fixtures/http-contract-cases.json` —
+  language-neutral fixture suite (guarded + devmode configs; cases for
+  routes, auth, execute success/failure/validation envelopes, protocol
+  vocabularies, dry-run supported/unsupported, hook with/without override,
+  unknown route, method mismatch, file-input policy block, file download,
+  callback progress ping, manifest mode/sdk_version/routes).
+    — **Why:** AC1 — one fixture suite shared by all four legs
+      (py/ts × candidate/baseline) is the comparison substrate.
+    — **Done when:** JSON loads, every case has id/request/expect, ids
+      unique, per-language and per-config expectation overrides well-formed
+      (checked by 4.1).
+    — **Consumers affected:** `contract_fixtures.py`, `runner.py`, unit tests.
+- [ ] **1.2** Author `release-verify/known_exceptions.json` — TS `/hook`
+  501 + `/manifest` route-declaration divergence pinned to
+  betekk/canvastekk-tracker#3745, plus the Python-only authoring feature list
+  (CheckNodeBase, streaming check-result reader, deployment cleanup — not
+  ported to TS).
+    — **Why:** AC2/AC3 — explicit, reviewable tracking of the known baseline
+      exception and the language scope split.
+    — **Done when:** every entry references fixture case ids that exist and
+      carries a tracker link; the python-only list names the three features
+      (checked by 4.4).
+    — **Consumers affected:** `compare.py`, `report.py`, unit tests.
+
+### Phase 2: Harness library (pure logic)
+
+- [ ] **2.1** Implement `release-verify/contract_fixtures.py` — dataclasses,
+  fixture loading, request templating (`$VAR` substitution), expectation
+  evaluation (status, body subset, body keys, headers, receiver assertions),
+  observed-evidence capture.
+    — **Why:** AC1 — the evaluator both legs share; pure so it is unit
+      testable without network.
+    — **Done when:** `evaluate_case(case, http_result, ctx)` returns
+      pass/fail + reasons + captured observation; 4.2 covers it.
+    — **Consumers affected:** `runner.py`, `compare.py`, tests.
+- [ ] **2.2** Implement `release-verify/compare.py` — leg-result records;
+  candidate-vs-baseline per case (regression = fail, improvement = record);
+  known-exception drift = fail (update exceptions file with the tracker);
+  cross-language divergence stability (stable → warning, changed → fail);
+  verdict aggregation.
+    — **Why:** AC1/AC2 — the gate that makes a known incompatible change fail
+      while pinned exceptions cannot hide new regressions.
+    — **Done when:** 4.3 proves: synthetic incompatible change → verdict
+      fail; known-exception drift → fail; pinned exception match → info.
+    — **Consumers affected:** `runner.py`, `report.py`, tests.
+- [ ] **2.3** Implement `release-verify/report.py` — JSON + Markdown release
+  report: assets table (file, sha256, source, version, tag), per-case
+  evidence matrix, findings with severities + tracker links, intentional
+  language differences, Python-only scope section.
+    — **Why:** AC3 — the report ties exact assets to evidence.
+    — **Done when:** renders both formats from a comparison result; 4.5
+      asserts asset table, evidence and the #3745 reference appear.
+    — **Consumers affected:** `runner.py`, CI summary, humans.
+
+### Phase 3: Runner + synthetic nodes
+
+- [ ] **3.1** Author `release-verify/nodes/python_handler.py` — synthetic
+  node module (kinds: echo, dryrun, failing, hooked, filecat, progress) that
+  imports only the installed SDK, boots uvicorn on an ephemeral port,
+  supports auth=api-key and dev-mode configs via env.
+    — **Why:** AC1 — nodes built from installed wheel contents over real
+      loopback HTTP with safe synthetic inputs/auth.
+    — **Done when:** `python python_handler.py --port-file <f> --kind echo`
+      serves and writes the bound port; no imports from the source tree.
+    — **Consumers affected:** `runner.py` Python legs.
+- [ ] **3.2** Author `release-verify/nodes/ts_handler.mjs` — same six node
+  kinds importing only `@betekk/canvastekk-workflow-sdk` (+ `/express`
+  subpath) from the installed tarball, ephemeral port, auth middleware via
+  `TekkNodeAuth.apiKey()`.
+    — **Why:** AC1 — TypeScript leg parity of 3.1.
+    — **Done when:** `node ts_handler.mjs --port-file <f> --kind echo`
+      serves and writes the bound port; no source-tree imports.
+    — **Consumers affected:** `runner.py` TS legs.
+- [ ] **3.3** Implement `release-verify/runner.py` — CLI orchestration:
+  build candidate wheel (`poetry build`) + tarball (`npm ci && npm run build
+  && npm pack`), fetch baseline assets from the published release tag
+  (sha256-verify the wheel), install each into isolated venvs/npm dirs, boot
+  leg servers, run fixtures (stdlib HTTP client; loopback file server +
+  callback receiver threads), evaluate, compare, render report, exit
+  non-zero on fail verdict.
+    — **Why:** AC1 — the release verification runner that ties exact assets
+      to evidence.
+    — **Done when:** a full local run over v1.13.0 vs built dev artifacts
+      produces `release-verify/reports/release-report.{json,md}` with asset
+      SHA256s and per-case evidence, and a forced incompatibility
+      (self-check flag) flips the exit code to 1.
+    — **Consumers affected:** CI workflow, operators.
+
+### Phase 4: Unit tests
+
+- [ ] **4.1** Add `python/tests/test_release_verify.py` — fixture-suite
+  structural validation (schema, unique ids, referenced case ids exist,
+  per-language overrides well-formed).
+    — **Why:** fixtures are data; structural drift must be a red test.
+    — **Done when:** pytest passes; malformed fixture fixtures (in-test
+      dicts) are rejected.
+    — **Consumers affected:** Python CI.
+- [ ] **4.2** Expectation-evaluator tests (subset match, keys, headers,
+  receiver assertion, evidence capture).
+    — **Why:** the shared evaluator is the comparison substrate.
+    — **Done when:** pass/fail cases with reasons asserted.
+    — **Consumers affected:** Python CI.
+- [ ] **4.3** Comparator tests — regression → fail; improvement → recorded
+  non-fatal; known-exception drift → fail; pinned match → info; stable
+  cross-language divergence → warning, changed → fail; verdict aggregation.
+    — **Why:** AC1/AC2 — proves a known incompatible change fails the check
+      and the #3745 exception cannot hide a new regression.
+    — **Done when:** each behavior asserted with synthetic leg results.
+    — **Consumers affected:** Python CI.
+- [ ] **4.4** known-exceptions contract test — #3745 pinned values present,
+  tracker reference resolvable text, python-only feature list includes
+  CheckNodeBase/streaming reader/deployment cleanup.
+    — **Why:** AC2/AC3 — explicit tracking requirement.
+    — **Done when:** assertions on the shipped JSON pass.
+    — **Consumers affected:** Python CI.
+- [ ] **4.5** Report-renderer tests (asset table, evidence matrix, tracker
+  link, python-only section present in Markdown).
+    — **Why:** AC3 — report shape is a contract.
+    — **Done when:** rendered Markdown contains the required sections.
+    — **Consumers affected:** Python CI.
+
+### Phase 5: Workflow + docs
+
+- [ ] **5.1** Add `.github/workflows/release-verify.yml` — PR-gated
+  (paths: `python/**`, `typescript/**`, `release-verify/**`, the workflow
+  file) + manual dispatch with baseline-tag input; runs the runner, uploads
+  the report as a workflow-run artifact, writes the job summary; pinned
+  action SHAs only; no release triggers, no release-asset writes, no
+  dispatches, no deployments.
+    — **Why:** AC4 — narrowly scoped workflow that ships the check without
+      release powers.
+    — **Done when:** actionlint + `check_action_pins.py` pass; workflow
+      contains no `gh release`, publish, or dispatch steps.
+    — **Consumers affected:** PR gating on dev.
+- [ ] **5.2** Write `release-verify/README.md` + a short root-README pointer
+  — usage, report format, known-exception policy (fail-closed drift), how
+  the report accompanies a release, Python-only scope note.
+    — **Why:** AC4 — docs for operators and release cutters.
+    — **Done when:** docs describe runner invocation and the report
+      contract; root README links the section.
+    — **Consumers affected:** humans.
+
+### Phase 6: Verification run + evidence
+
+- [ ] **6.1** Run the full comparison locally in the worktree: build
+  candidate wheel+tarball, download v1.13.0 baseline assets, execute all
+  legs over loopback HTTP, calibrate per-language expectations ONLY where
+  divergence is stable across both versions (never calibrating away a
+  candidate-vs-baseline regression), re-run to green, commit the report
+  snapshot under `release-verify/reports/`.
+    — **Why:** AC1/AC3 — the release report that ties exact assets to
+      evidence; calibration rule keeps the gate honest.
+    — **Done when:** runner exit 0; report contains both asset sha256s and
+      per-case evidence; #3745 appears as a pinned known exception; the
+      committed snapshot matches the final run.
+    — **Consumers affected:** PR reviewers, release process.
+
+## Technical Notes
+
+- The runner uses only the Python stdlib (urllib, http.server, venv,
+  subprocess) plus the `gh` CLI for baseline download (curl fallback with
+  `GH_TOKEN`); no new runtime dependencies in `python/pyproject.toml` or
+  `typescript/package.json`.
+- Loopback file downloads need `CANVASTEKK_DEV_MODE=1` (URL policy tolerates
+  http only in dev mode); auth fixtures run in a separate guarded config
+  because dev mode bypasses authentication. The policy-block fixture runs
+  guarded (plain http file URL must fail).
+- Progress pings are fire-and-forget daemon threads; the runner's receiver
+  asserts with a bounded wait.
+- Python CI lint scope (`python/`) does not cover `release-verify/`; ruff is
+  run over the new Python files locally in the gate (same rules as
+  `python/pyproject.toml`).
+- The wheel `[fastapi]` extra + uvicorn are installed into the throwaway
+  verification venvs, never into the repo environment.
+
+## Dependencies
+
+- Baseline assets exist: GitHub release v1.13.0
+  (`canvastekk_workflow_sdk-1.13.0-py3-none-any.whl` + `.sha256`,
+  `canvastekk-workflow-sdk-1.13.0.tgz`) — verified present.
+- Local toolchain: poetry, node ≥ 24, npm, gh — verified present.
+
+## Risks & Mitigation
+
+- **Fixture calibration drift** (expectations bent to pass): mitigated by
+  the calibration rule (only stable cross-version divergences become
+  per-language pins) and comparator unit tests that fail on synthetic
+  incompatibilities.
+- **CI runner variance** (self-hosted pool): workflow degrades gracefully
+  like existing pick-runner jobs are not needed here — the job is
+  ubuntu-only, hermetic, and network-bound (npm registry + release assets),
+  matching existing release lanes.
+- **Baseline asset unavailability** (gh auth in PR context): GH_TOKEN is
+  available to pull_request workflows in this repo (release lanes already
+  use gh in CI); curl fallback covers local runs without gh.
+- **TS/Express 5 subtleties** (no auto-405, body-parse error shape): pinned
+  as per-language expectations once observed stable in both versions.
