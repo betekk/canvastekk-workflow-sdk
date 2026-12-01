@@ -16,6 +16,12 @@ Single source: node-slugs.txt (repo root). At deploy time this script:
        service-token identity cannot discriminate repos by owner, so the
        invoke_url clause is what makes draining safe (a CWN-registered twin
        carries a different function URL and is never touched).
+   The drain runs in rounds until the registry lists no candidate: the list
+   endpoint returns only each node's latest revision and the engine's by-name
+   retire soft-deletes that one version and promotes the next active one, so
+   a slug with several active versions takes one round per version (at most
+   ``DRAIN_ROUNDS``; a run that still sees a candidate then exits non-zero
+   and names it). A dry run makes a single pass.
 3. Asserts the branch-resolved staged set (``$NODE_SLUGS``) is present in
    the registry — presence-only (``staged ⊆ actives``), never equality: the
    registry legitimately hosts other repos' nodes.
@@ -37,6 +43,8 @@ from pathlib import Path
 from canvastekk_workflow_sdk.workflow_node_registry import registry_auth_header
 
 PAGE_SIZE = 100
+#: Rounds of list-and-drain before the run gives up and names what remains.
+DRAIN_ROUNDS = 25
 
 
 def load_declared(path: str | Path) -> list[str]:
@@ -146,12 +154,65 @@ def drain(registry_base: str, token: str, records: list[dict], dry_run: bool) ->
     base = registry_base.rstrip("/")
     for node in records:
         ident = node.get("name") or node.get("slug")
+        version = node.get("version")
+        label = f"{ident} {version}" if version else str(ident)
         if dry_run:
-            print(f"[dry-run] would soft-retire: {ident}")
+            print(f"[dry-run] would soft-retire: {label}")
             continue
         url = f"{base}/api/workflows/nodes/by-name/{urllib.parse.quote(str(ident), safe='')}"
         _delete(url, token)
-        print(f"drained: {ident}")
+        print(f"drained: {label}")
+
+
+def converge(
+    registry_base: str,
+    token: str,
+    history: set[str],
+    declared: set[str],
+    invoke_base: str,
+    dry_run: bool,
+) -> tuple[list[dict], list[dict]]:
+    """Drain round by round until the registry lists no drain candidate.
+
+    Parameters
+    ----------
+    registry_base, token, invoke_base : str
+        As for :func:`fetch_actives` and :func:`drain`.
+    history, declared : set[str]
+        As for :func:`compute_drain`.
+    dry_run : bool
+        Print what would be retired, make one pass, delete nothing.
+
+    Returns
+    -------
+    tuple[list[dict], list[dict]]
+        The last active snapshot, which holds no candidate, and every record
+        drained.
+
+    Raises
+    ------
+    SystemExit
+        When a candidate is still listed after ``DRAIN_ROUNDS`` rounds. The
+        message names what remains.
+    """
+    drained: list[dict] = []
+    for _ in range(DRAIN_ROUNDS):
+        actives = fetch_actives(registry_base, token)
+        candidates = compute_drain(actives, history, declared, invoke_base)
+        print(
+            f"registry actives: {len(actives)}; declared: {len(declared)}; "
+            f"history: {len(history)}; drain candidates: {len(candidates)}"
+        )
+        if not candidates:
+            return actives, drained
+        drain(registry_base, token, candidates, dry_run)
+        drained.extend(candidates)
+        if dry_run:
+            return actives, drained
+    remaining = compute_drain(fetch_actives(registry_base, token), history, declared, invoke_base)
+    names = " ".join(sorted(str(node.get("name") or node.get("slug")) for node in remaining))
+    print(f"::error::drain did not converge in {DRAIN_ROUNDS} rounds; still active: {names}")
+    raise SystemExit(1)
 
 
 def assert_staged(
@@ -222,16 +283,12 @@ def main(argv: list[str] | None = None) -> int:
     staged = args.staged.split() if args.staged is not None else declared_list
     declared = set(declared_list)
     history = history_slugs(args.slugs_file)
-    actives = fetch_actives(args.registry_base, token)
 
-    candidates = compute_drain(actives, history, declared, args.invoke_base)
-    print(
-        f"registry actives: {len(actives)}; declared: {len(declared)}; "
-        f"history: {len(history)}; drain candidates: {len(candidates)}"
+    actives, drained = converge(
+        args.registry_base, token, history, declared, args.invoke_base, args.dry_run
     )
-    drain(args.registry_base, token, candidates, args.dry_run)
 
-    drained_names = {node.get("name") for node in candidates}
+    drained_names = {node.get("name") for node in drained}
     assert_staged(
         staged,
         [node for node in actives if node.get("name") not in drained_names],
