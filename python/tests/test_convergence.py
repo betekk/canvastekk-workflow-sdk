@@ -19,17 +19,21 @@ from pathlib import Path
 import pytest
 
 from canvastekk_workflow_sdk.workflow_node_registry_convergence import (
+    DRAIN_ROUNDS,
     _delete,
     assert_staged,
     canonical_from_invoke_url,
     compute_drain,
+    converge,
     drain,
     fetch_actives,
     history_slugs,
     load_declared,
+    main,
 )
 
 INVOKE_BASE = "https://nodes.lambda-url.ap-southeast-1.on.aws"
+TOKEN = "ctk_" + "t" * 43
 
 
 def _node(slug: str, invoke_base: str | None = INVOKE_BASE) -> dict:
@@ -273,3 +277,107 @@ class TestDrain:
         monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
         drain("https://cwe.example", "ctk_" + "t" * 43, [{"name": "legacy-old-lambda"}], dry_run=True)
         assert "would soft-retire" in capsys.readouterr().out
+
+
+class _Registry:
+    """The engine's node endpoints over ``{name: active versions, newest first}``.
+
+    The list endpoint answers with each node's latest revision only; a by-name
+    DELETE soft-deletes that revision and promotes the next active one.
+    """
+
+    def __init__(self, slugs: dict[str, list[str]], retire: bool = True) -> None:
+        self.versions = {f"{slug}-lambda": list(v) for slug, v in slugs.items()}
+        self.retire = retire
+        self.deletes: list[str] = []
+        self.lists = 0
+
+    def __call__(self, req, timeout=0):
+        if req.get_method() == "DELETE":
+            name = req.full_url.rsplit("/", 1)[-1]
+            self.deletes.append(name)
+            if self.retire:
+                self.versions[name].pop(0)
+            return _FakeResponse({})
+        self.lists += 1
+        content = [
+            {**_node(name.removesuffix("-lambda")), "version": versions[0]}
+            for name, versions in self.versions.items()
+            if versions
+        ]
+        return _FakeResponse(_page(content, 0, 1))
+
+
+class TestConverge:
+    """#333: one run drains every active version of a removed slug."""
+
+    def _converge(self, monkeypatch, registry, history, declared, dry_run=False):
+        monkeypatch.setattr(urllib.request, "urlopen", registry)
+        return converge("https://cwe.example", TOKEN, history, declared, INVOKE_BASE, dry_run)
+
+    def test_a_slug_with_several_active_versions_is_drained_in_one_run(self, monkeypatch, capsys):
+        registry = _Registry({"old": ["1.1.6", "1.1.5", "1.1.4"], "kept": ["2.0.0"]})
+
+        actives, drained = self._converge(monkeypatch, registry, {"old", "kept"}, {"kept"})
+
+        assert registry.deletes == ["old-lambda"] * 3
+        assert [n["name"] for n in actives] == ["kept-lambda"]
+        assert [n["version"] for n in drained] == ["1.1.6", "1.1.5", "1.1.4"]
+        lines = capsys.readouterr().out.splitlines()
+        assert [line for line in lines if line.startswith("drained: ")] == [
+            "drained: old-lambda 1.1.6",
+            "drained: old-lambda 1.1.5",
+            "drained: old-lambda 1.1.4",
+        ]
+        assert lines[-1].endswith("drain candidates: 0")
+
+    def test_no_candidate_reads_the_registry_once_and_deletes_nothing(self, monkeypatch, capsys):
+        registry = _Registry({"kept": ["2.0.0"]})
+
+        actives, drained = self._converge(monkeypatch, registry, {"kept"}, {"kept"})
+
+        assert (registry.lists, registry.deletes, drained) == (1, [], [])
+        assert [n["name"] for n in actives] == ["kept-lambda"]
+        assert capsys.readouterr().out.count("drain candidates:") == 1
+
+    def test_dry_run_makes_one_pass_and_deletes_nothing(self, monkeypatch, capsys):
+        registry = _Registry({"old": ["1.1.6", "1.1.5"]})
+
+        self._converge(monkeypatch, registry, {"old"}, set(), dry_run=True)
+
+        assert (registry.lists, registry.deletes) == (1, [])
+        assert "[dry-run] would soft-retire: old-lambda 1.1.6" in capsys.readouterr().out
+
+    def test_a_retire_that_never_takes_effect_stops_at_the_bound_and_names_the_slug(self, monkeypatch, capsys):
+        registry = _Registry({"old": ["1.1.6"]}, retire=False)
+
+        with pytest.raises(SystemExit) as exc:
+            self._converge(monkeypatch, registry, {"old"}, set())
+
+        assert exc.value.code == 1
+        assert len(registry.deletes) == DRAIN_ROUNDS
+        assert f"::error::drain did not converge in {DRAIN_ROUNDS} rounds; still active: old-lambda" in capsys.readouterr().out
+
+
+class TestMain:
+    def test_drains_every_version_then_asserts_the_staged_set(self, monkeypatch, tmp_path, capsys):
+        _init_git_repo(tmp_path, ["old\nkept\n", "kept\n"])
+        registry = _Registry({"old": ["1.1.6", "1.1.5"], "kept": ["2.0.0"]})
+        monkeypatch.setattr(urllib.request, "urlopen", registry)
+
+        code = main(
+            [
+                "--registry-base",
+                "https://cwe.example",
+                "--invoke-base",
+                INVOKE_BASE,
+                "--slugs-file",
+                str(tmp_path / "node-slugs.txt"),
+                "--token",
+                TOKEN,
+            ]
+        )
+
+        assert code == 0
+        assert registry.deletes == ["old-lambda"] * 2
+        assert capsys.readouterr().out.splitlines()[-1] == "convergence OK — staged 1/1 present in registry"
