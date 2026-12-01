@@ -1,18 +1,12 @@
 """Breaking-change classification for workflow node manifests.
 
-Compares two manifest dictionaries (as exported by ``export_workflow_node_manifest`` or the
-``/manifest`` endpoint) and classifies the differences using the same rules the
-CanvasTEKK Workflow Engine applies at registration time:
+Previously accepted requests must remain valid; new results must still fit
+the old output contract. Keep the engine's original signals (new required
+inputs and removed outputs) and check existing fields recursively.
 
-- a newly **required** input property is breaking;
-- a **removed** output property is breaking;
-- anything else (new optional input, new output, metadata changes) is
-  non-breaking.
-
-The classifier intentionally mirrors the engine's ``detect_breaking_changes``
-implementation (``fastapi_app/services/workflow_definition_service.py``) signal
-for signal and deliberately does not resolve ``allOf``/nested schema tricks —
-keeping the two implementations drift-free matters more than cleverness.
+This is a pre-deploy check, not a JSON Schema subsumption solver. Changes to
+unmodeled validation keywords, including references and schema combinators,
+are treated as breaking because compatibility cannot be established here.
 """
 
 from __future__ import annotations
@@ -23,7 +17,23 @@ from typing import Any
 VERSION_BUMPS = ("major", "minor", "patch")
 
 _SCHEMA_KEYS = ("input_schema", "output_schema")
-_HANDLED_KEYS = _SCHEMA_KEYS + ("slug", "version", "id")
+_HANDLED_KEYS = _SCHEMA_KEYS + ("slug", "version", "id", "sdk_version")
+_JSON_TYPES = frozenset({"array", "boolean", "integer", "null", "number", "object", "string"})
+_BOUNDS = {
+    "minimum": (1, float("-inf")),
+    "maximum": (-1, float("inf")),
+    "minLength": (1, 0),
+    "maxLength": (-1, float("inf")),
+    "minItems": (1, 0),
+    "maxItems": (-1, float("inf")),
+    "minProperties": (1, 0),
+    "maxProperties": (-1, float("inf")),
+}
+_SCHEMA_FIELDS = {
+    "type", "properties", "required", "items", "additionalProperties", "enum", "const",
+    "exclusiveMinimum", "exclusiveMaximum", *_BOUNDS,
+}
+_ANNOTATIONS = {"title", "description", "default", "examples", "deprecated", "readOnly", "writeOnly", "$comment"}
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -65,9 +75,58 @@ def _classify_bump(old_version: str, new_version: str) -> str | None:
     return "patch"
 
 
-def _schema_block(manifest: dict[str, Any], key: str) -> dict[str, Any]:
-    block = manifest.get(key)
-    return block if isinstance(block, dict) else {}
+def _object(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _strings(value: Any) -> set[str]:
+    return {item for item in value if isinstance(item, str)} if isinstance(value, list) else set()
+
+
+def _types(schema: dict[str, Any]) -> set[str] | frozenset[str]:
+    kind = schema.get("type")
+    if kind is None:
+        return _JSON_TYPES
+    allowed = {kind} if isinstance(kind, str) else _strings(kind)
+    if "number" in allowed:
+        allowed.add("integer")
+    return allowed
+
+
+def _json_equal(left: Any, right: Any) -> bool:
+    if isinstance(left, bool) or isinstance(right, bool):
+        return left is right
+    if isinstance(left, list) and isinstance(right, list):
+        return len(left) == len(right) and all(_json_equal(a, b) for a, b in zip(left, right))
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(_json_equal(value, right[key]) for key, value in left.items())
+    return left == right
+
+
+def _choices(schema: dict[str, Any]) -> list[Any] | None:
+    values = schema.get("enum")
+    options = values if isinstance(values, list) else None
+    if "const" not in schema:
+        return options
+    value = schema["const"]
+    return [value] if options is None or any(_json_equal(value, option) for option in options) else []
+
+
+def _choices_within(values: list[Any] | None, allowed: list[Any] | None) -> bool:
+    return allowed is None or (
+        values is not None and all(any(_json_equal(value, option) for option in allowed) for value in values)
+    )
+
+
+def _bound(schema: dict[str, Any], key: str, sign: int, fallback: float) -> tuple[float, bool]:
+    """Normalize both ends so the greater tuple is always more restrictive."""
+    raw = schema.get(key)
+    inclusive = raw if type(raw) in (int, float) else fallback
+    if key in ("minimum", "maximum"):
+        exclusive = schema.get(f"exclusive{key.capitalize()}")
+        if type(exclusive) in (int, float):
+            return max((sign * inclusive, False), (sign * exclusive, True))
+    return (sign * inclusive, False)
 
 
 @dataclass
@@ -93,6 +152,91 @@ class WorkflowNodeManifestDiff:
     old_version: str | None = None
     new_version: str | None = None
     version_bump: str | None = None
+
+
+def _compare_properties(
+    old: dict[str, Any], new: dict[str, Any], diff: WorkflowNodeManifestDiff, side: str, path: str
+) -> None:
+    old_props, new_props = _object(old.get("properties")), _object(new.get("properties"))
+    old_required, new_required = _strings(old.get("required")), _strings(new.get("required"))
+
+    def child(name: str) -> str:
+        return f"{path}.{name}" if path else name
+
+    if side == "input":
+        for name in sorted(new_required - old_required):
+            diff.breaking_changes.append(f"new required input '{child(name)}'")
+        for name in sorted((old_required - new_required) & new_props.keys()):
+            diff.non_breaking_changes.append(f"optional input '{child(name)}'")
+    else:
+        for name in sorted((old_required - new_required) - (old_props.keys() - new_props.keys())):
+            diff.breaking_changes.append(f"output '{child(name)}' is no longer required")
+        for name in sorted((new_required - old_required) & old_props.keys()):
+            diff.non_breaking_changes.append(f"required output '{child(name)}'")
+
+    for name in sorted(old_props.keys() - new_props.keys()):
+        diff.breaking_changes.append(f"removed {side} '{child(name)}'")
+    additional = old.get("additionalProperties", True)
+    for name in sorted(new_props.keys() - old_props.keys()):
+        # An explicit additional-properties schema already defines a contract
+        # for the new name. An old required name can also lack a property schema.
+        if isinstance(additional, dict) or (side == "output" and additional is False) or name in old_required:
+            breaking_before = len(diff.breaking_changes)
+            _compare_schema(additional, new_props[name], diff, side, child(name))
+            if len(diff.breaking_changes) != breaking_before:
+                continue
+        if side == "output" or name not in new_required:
+            label = "optional input" if side == "input" else "output"
+            diff.non_breaking_changes.append(f"new {label} '{child(name)}'")
+    for name in sorted(old_props.keys() & new_props.keys()):
+        _compare_schema(old_props[name], new_props[name], diff, side, child(name))
+
+
+def _compare_schema(old: Any, new: Any, diff: WorkflowNodeManifestDiff, side: str, path: str = "") -> None:
+    def record(keyword: str, breaking: bool) -> None:
+        changes = diff.breaking_changes if breaking else diff.non_breaking_changes
+        changes.append(f"{side} '{path or '$'}': {keyword} changed")
+
+    if old is new:
+        return
+    old = {} if old is True else old
+    new = {} if new is True else new
+    source, target = (old, new) if side == "input" else (new, old)
+    if source is False or target is False:
+        record("schema", target is False)
+        return
+    if not isinstance(old, dict) or not isinstance(new, dict):
+        if not _json_equal(old, new):
+            record("unsupported schema", True)
+        return
+
+    source_types, target_types = _types(source), _types(target)
+    if source_types != target_types:
+        record("type", not source_types <= target_types)
+
+    source_choices, target_choices = _choices(source), _choices(target)
+    choices_breaking = not _choices_within(source_choices, target_choices)
+    if choices_breaking or not _choices_within(target_choices, source_choices):
+        record("enum or const", choices_breaking)
+
+    for key, (sign, fallback) in _BOUNDS.items():
+        before, after = _bound(source, key, sign, fallback), _bound(target, key, sign, fallback)
+        if before != after:
+            record(key, after > before)
+
+    for key in sorted((old.keys() | new.keys()) - _SCHEMA_FIELDS):
+        if (key in old) != (key in new) or not _json_equal(old.get(key), new.get(key)):
+            record(key, key not in _ANNOTATIONS)
+
+    _compare_properties(old, new, diff, side, path)
+    _compare_schema(old.get("items", True), new.get("items", True), diff, side, f"{path or '$'}[]")
+    _compare_schema(
+        old.get("additionalProperties", True),
+        new.get("additionalProperties", True),
+        diff,
+        side,
+        f"{path or '$'}.*",
+    )
 
 
 def diff_workflow_node_manifests(old: dict[str, Any], new: dict[str, Any]) -> WorkflowNodeManifestDiff:
@@ -140,27 +284,12 @@ def diff_workflow_node_manifests(old: dict[str, Any], new: dict[str, Any]) -> Wo
                     f"version downgrade: '{diff.old_version}' -> '{diff.new_version}' (publish a higher semver)"
                 )
 
-    old_required = set(_schema_block(old, "input_schema").get("required") or [])
-    new_required = set(_schema_block(new, "input_schema").get("required") or [])
-    new_mandatory = sorted(new_required - old_required)
-    for prop in new_mandatory:
-        diff.breaking_changes.append(f"new required input '{prop}'")
-
-    old_props = set(_schema_block(old, "input_schema").get("properties") or {})
-    new_props = set(_schema_block(new, "input_schema").get("properties") or {})
-    for prop in sorted(new_props - old_props - set(new_mandatory)):
-        diff.non_breaking_changes.append(f"new optional input '{prop}'")
-
-    old_out = set(_schema_block(old, "output_schema").get("properties") or {})
-    new_out = set(_schema_block(new, "output_schema").get("properties") or {})
-    for prop in sorted(old_out - new_out):
-        diff.breaking_changes.append(f"removed output '{prop}'")
-    for prop in sorted(new_out - old_out):
-        diff.non_breaking_changes.append(f"new output '{prop}'")
+    _compare_schema(old.get("input_schema", {}), new.get("input_schema", {}), diff, "input")
+    _compare_schema(old.get("output_schema", {}), new.get("output_schema", {}), diff, "output")
 
     metadata_keys = sorted({k for k in old if k not in _HANDLED_KEYS} | {k for k in new if k not in _HANDLED_KEYS})
     for key in metadata_keys:
-        if old.get(key) != new.get(key):
+        if not _json_equal(old.get(key), new.get(key)):
             diff.non_breaking_changes.append(f"metadata '{key}' changed")
 
     diff.breaking = bool(diff.breaking_changes)
