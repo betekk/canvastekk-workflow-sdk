@@ -697,9 +697,9 @@ def main() -> None:
         print("  diff <old.json> <new.json> [--json]   Classify breaking changes between manifests")
         print("  init [--agents-md] [--force]          Scaffold AI agent skills into your project")
         print(
-            "  verify <url> [--api-key KEY] [--timeout S] [--dry-run]"
-            "  Probe a node's HTTP contract; --dry-run opts in to the positive"
-            "  execute probe when the node declares the capability"
+            "  verify <url> [--api-key KEY] [--timeout S] [--dry-run] [--protocol VERSION]\n"
+            "                                        Probe a node's HTTP contract; "
+            "--dry-run opts in when supported"
         )
         print()
         print("Options:")
@@ -717,10 +717,15 @@ def main() -> None:
         sys.exit(0)
 
     if args[0] == "verify":
+        from canvastekk_workflow_sdk.node_call_protocol import NODE_CALL_PROTOCOL_VERSION
+        from canvastekk_workflow_sdk.workflow_node_conformance import verify_node
+
         url: str | None = None
         v_api_key: str | None = None
         v_timeout = 10.0
         v_dry_run = False
+        v_protocol = 1
+        protocols = {str(version) for version in range(1, NODE_CALL_PROTOCOL_VERSION + 1)}
         v_rest = args[1:]
         i = 0
         while i < len(v_rest):
@@ -733,6 +738,12 @@ def main() -> None:
             elif v_rest[i] == "--dry-run":
                 v_dry_run = True
                 i += 1
+            elif v_rest[i] == "--protocol":
+                if i + 1 == len(v_rest) or v_rest[i + 1] not in protocols:
+                    print(f"--protocol expects one of: {', '.join(sorted(protocols))}", file=sys.stderr)
+                    sys.exit(2)
+                v_protocol = int(v_rest[i + 1])
+                i += 2
             elif not url:
                 url = v_rest[i]
                 i += 1
@@ -740,13 +751,12 @@ def main() -> None:
                 i += 1
         if not url:
             print(
-                "Usage: python -m canvastekk_workflow_sdk verify <url> [--api-key KEY] [--timeout S] [--dry-run]",
+                "Usage: python -m canvastekk_workflow_sdk verify <url> "
+                "[--api-key KEY] [--timeout S] [--dry-run] [--protocol VERSION]",
                 file=sys.stderr,
             )
             sys.exit(2)
-        from canvastekk_workflow_sdk.workflow_node_conformance import verify_node
-
-        report = verify_node(url, timeout=v_timeout, api_key=v_api_key, dry_run=v_dry_run)
+        report = verify_node(url, timeout=v_timeout, api_key=v_api_key, dry_run=v_dry_run, node_protocol=v_protocol)
         print(report.summary())
         sys.exit(0 if report.ok else 1)
 

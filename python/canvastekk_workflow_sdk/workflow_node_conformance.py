@@ -22,14 +22,19 @@ protected. The X-API-Key header is sent on every probe when provided.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from uuid import uuid4
 
 import httpx
+from pydantic import ValidationError
 
+from canvastekk_workflow_sdk.node_call_protocol import NODE_CALL_PROTOCOL_HEADER, node_call_outcome_for_protocol
+from canvastekk_workflow_sdk.node_execution_response import NodeExecutionResponse
 from canvastekk_workflow_sdk.workflow_node_manifest import WorkflowNodeManifest
 
 __all__ = ["RouteCheck", "VerifyReport", "verify_node"]
 
 _POST_ROUTES = frozenset({"/execute", "/hook"})
+_DRY_RUN_ROUTE = "POST /execute (dry-run)"
 
 
 def _presence_ok(status: int) -> bool:
@@ -71,6 +76,7 @@ def verify_node(
     timeout: float = 10.0,
     api_key: str | None = None,
     dry_run: bool = False,
+    node_protocol: int = 1,
 ) -> VerifyReport:
     """Probe a deployed node's HTTP contract and report conformance.
 
@@ -85,6 +91,8 @@ def verify_node(
             skipped (never a failure). Registration-time verification keeps
             the default (``False``) so unattended verifies stay passive
             against production nodes.
+        node_protocol: Node call protocol to request for the dry-run probe.
+            Defaults to protocol 1 (no protocol header).
 
     Returns:
         A :class:`VerifyReport` with one :class:`RouteCheck` per probed
@@ -125,19 +133,12 @@ def verify_node(
                 except httpx.HTTPError as e:
                     checks.append(RouteCheck("POST /execute", False, f"unreachable: {e}"))
 
-                name = "POST /execute (dry-run)"
                 capability = manifest.effective_contract.capabilities.dry_run
                 if not dry_run or not capability:
                     why = "capability not declared" if not capability else "--dry-run not passed"
-                    checks.append(RouteCheck(name, True, f"skipped: {why}"))
-                    continue
-                payload = {"dry_run": True, "inputs": _seed_inputs(manifest)}
-                try:
-                    r = client.post("/execute", json=payload)
-                    ok = 200 <= r.status_code < 300
-                    checks.append(RouteCheck(name, ok, f"status {r.status_code} for dry-run payload"))
-                except httpx.HTTPError as e:
-                    checks.append(RouteCheck(name, False, f"unreachable: {e}"))
+                    checks.append(RouteCheck(_DRY_RUN_ROUTE, True, f"skipped: {why}"))
+                else:
+                    checks.append(_verify_dry_run(client, manifest, node_protocol))
                 continue
 
             method = "POST" if route in _POST_ROUTES else "GET"
@@ -152,6 +153,40 @@ def verify_node(
                 checks.append(RouteCheck(f"{method} {route}", False, f"unreachable: {e}"))
 
     return VerifyReport(base_url=base, checks=checks)
+
+
+def _verify_dry_run(
+    client: httpx.Client, manifest: WorkflowNodeManifest, protocol: int
+) -> RouteCheck:
+    payload = {
+        "run_id": f"verify-{uuid4().hex}",
+        "node_id": "verify",
+        "dry_run": True,
+        "inputs": _seed_inputs(manifest),
+    }
+    headers = {NODE_CALL_PROTOCOL_HEADER: str(protocol)} if protocol != 1 else None
+    try:
+        reply = client.post("/execute", json=payload, headers=headers)
+    except httpx.HTTPError as e:
+        return RouteCheck(_DRY_RUN_ROUTE, False, f"unreachable: {e}")
+
+    if not reply.is_success:
+        return RouteCheck(_DRY_RUN_ROUTE, False, f"status {reply.status_code} for dry-run payload")
+    try:
+        result = NodeExecutionResponse.model_validate_json(reply.content, strict=True)
+    except ValidationError:
+        return RouteCheck(_DRY_RUN_ROUTE, False, "invalid execution response")
+
+    expected = node_call_outcome_for_protocol("pass", protocol)
+    if result.status != expected:
+        return RouteCheck(_DRY_RUN_ROUTE, False, f"execution status {result.status}; expected {expected}")
+    if not result.dry_run or not result.execution_id.startswith("dryrun-") or result.execution_id == "dryrun-":
+        return RouteCheck(_DRY_RUN_ROUTE, False, "missing dry-run marker or execution ID")
+    if "token_usage" not in result.model_fields_set or result.token_usage != 0:
+        return RouteCheck(_DRY_RUN_ROUTE, False, "dry-run must report zero token usage")
+    if any(error is not None for error in (result.error, result.error_type, result.error_code)):
+        return RouteCheck(_DRY_RUN_ROUTE, False, "dry-run success contains error fields")
+    return RouteCheck(_DRY_RUN_ROUTE, True, f"{result.status}; dry-run confirmed with zero token usage")
 
 
 def _seed_inputs(manifest: WorkflowNodeManifest) -> dict:
