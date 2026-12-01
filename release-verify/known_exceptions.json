@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "description": "Known baseline exceptions and language-scope declarations for the release verification harness (#339). Exception entries annotate fixture cases whose current behavior is a known, tracked issue: the case pins remain the single source of truth for observed behavior, and a leg failing an exception-referenced case is classified as known-exception drift (fails the check) so the exception and its tracker stay honest. Fixing a tracked issue requires updating the fixture pins and this file in the same change.",
+  "known_exceptions": [
+    {
+      "id": "ts-hook-declared-but-501",
+      "tracker": "betekk/canvastekk-tracker#3745",
+      "languages": ["typescript"],
+      "case_ids": ["hook-no-override", "manifest-plain-routes"],
+      "description": "The default TypeScript node advertises /hook in the served contract (SDK_SERVED_CONTRACT_ROUTES) while the default hook() serves 501 Not Implemented, so the engine's registration presence gate (every declared route answers non-5xx) rejects SDK-served TypeScript nodes without a hook() override. Python filters /hook from the declared contract for nodes without an override (since 0.67.0) but still mounts the route; both languages answer 501 on POST /hook when the override is absent.",
+      "follow_up": "Tracked in betekk/canvastekk-tracker#3745: stamp /hook into the served contract only when the node class overrides BaseNode.hook(). When that lands, manifest-plain-routes pins and this entry must be updated in the same change; until then the pinned values keep the divergence visible in every release report and any drift beyond the pinned values fails the check."
+    }
+  ],
+  "python_only_authoring_features": [
+    {
+      "feature": "CheckNodeBase",
+      "reason": "Python-only authoring base class for check-style nodes; an authoring surface, not a wire contract. Not ported to TypeScript."
+    },
+    {
+      "feature": "streaming check-result reader",
+      "reason": "Python-only authoring/reader API for streaming check results; not part of the HTTP node contract compared by this suite."
+    },
+    {
+      "feature": "deployment cleanup command",
+      "reason": "Python-only deployment cleanup; explicitly not ported to TypeScript to satisfy parity (issue #339 acceptance criterion)."
+    }
+  ]
+}

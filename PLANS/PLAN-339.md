@@ -50,7 +50,7 @@ Out of scope (parent/other lanes): `workflow_node_conformance.py` +
 
 ### Phase 1: Shared fixture data
 
-- [ ] **1.1** Author `release-verify/fixtures/http-contract-cases.json` —
+- [x] **1.1** Author `release-verify/fixtures/http-contract-cases.json` —
   language-neutral fixture suite (guarded + devmode configs; cases for
   routes, auth, execute success/failure/validation envelopes, protocol
   vocabularies, dry-run supported/unsupported, hook with/without override,
@@ -58,23 +58,20 @@ Out of scope (parent/other lanes): `workflow_node_conformance.py` +
   callback progress ping, manifest mode/sdk_version/routes).
     — **Why:** AC1 — one fixture suite shared by all four legs
       (py/ts × candidate/baseline) is the comparison substrate.
-    — **Done when:** JSON loads, every case has id/request/expect, ids
-      unique, per-language and per-config expectation overrides well-formed
-      (checked by 4.1).
-    — **Consumers affected:** `contract_fixtures.py`, `runner.py`, unit tests.
-- [ ] **1.2** Author `release-verify/known_exceptions.json` — TS `/hook`
+    — **Done:** 28-case language-neutral suite (guarded + devmode configs) covering routes, auth, execute success/failure/validation envelopes, protocol vocabularies, dry-run both ways, hook with/without override, unknown route, method mismatch, file policy block, file download, callback ping, manifest mode/routes; files: release-verify/fixtures/http-contract-cases.json; fixes: none
+- [x] **1.2** Author `release-verify/known_exceptions.json` — TS `/hook`
   501 + `/manifest` route-declaration divergence pinned to
   betekk/canvastekk-tracker#3745, plus the Python-only authoring feature list
   (CheckNodeBase, streaming check-result reader, deployment cleanup — not
   ported to TS).
     — **Why:** AC2/AC3 — explicit, reviewable tracking of the known baseline
       exception and the language scope split.
-    — **Done when:** every entry references fixture case ids that exist and
-      carries a tracker link; the python-only list names the three features
-      (checked by 4.4).
-    — **Consumers affected:** `compare.py`, `report.py`, unit tests.
+    — **Done:** TS /hook 501 + route-declaration divergence pinned to tracker #3745 (case ids hook-no-override, manifest-plain-routes) plus the Python-only authoring feature list; files: release-verify/known_exceptions.json; fixes: none
 
 ### Phase 2: Harness library (pure logic)
+
+- [ ] **2.1** Implement `release-verify/contract_fixtures.py` — dataclasses,
+  fixture loading, request templating (`$VAR` substitution), expectation
 
 - [ ] **2.1** Implement `release-verify/contract_fixtures.py` — dataclasses,
   fixture loading, request templating (`$VAR` substitution), expectation
@@ -103,6 +100,10 @@ Out of scope (parent/other lanes): `workflow_node_conformance.py` +
     — **Done when:** renders both formats from a comparison result; 4.5
       asserts asset table, evidence and the #3745 reference appear.
     — **Consumers affected:** `runner.py`, CI summary, humans.
+
+## Trace
+
+GATE 694821c tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
 
 ### Phase 3: Runner + synthetic nodes
 
