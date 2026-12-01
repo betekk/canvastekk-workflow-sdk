@@ -1,17 +1,16 @@
-"""Tests for canvastekk-workflow-sdk manifest diff (DA-1955).
-
-Pins the classification contract mirrored from the engine's
-detect_breaking_changes (fastapi_app/services/workflow_definition_service.py):
-new required input and removed output are the only breaking signals.
-
-diff_workflow_node_manifests is pure stdlib (no SDK model imports needed here).
-"""
+"""Tests for node manifest compatibility and version enforcement."""
 
 from __future__ import annotations
+
+import json
+from pathlib import Path
 
 import pytest
 
 from canvastekk_workflow_sdk.workflow_node_manifest_diff import WorkflowNodeManifestDiff, diff_workflow_node_manifests
+
+_VECTORS = Path(__file__).resolve().parents[2] / "schemas/node-manifest/vectors/compatibility.json"
+_CASES = json.loads(_VECTORS.read_text(encoding="utf-8"))
 
 
 def _manifest(**overrides: object) -> dict:
@@ -24,6 +23,19 @@ def _manifest(**overrides: object) -> dict:
     }
     base.update(overrides)
     return base
+
+
+@pytest.mark.parametrize("case", _CASES, ids=[case["name"] for case in _CASES])
+def test_shared_compatibility_cases(case: dict) -> None:
+    diff = diff_workflow_node_manifests(_manifest(**case["old"]), _manifest(**case["new"]))
+
+    assert diff.breaking is case["breaking"]
+    assert bool(diff.errors) is case["version_error"]
+    if "path" in case:
+        changes = diff.breaking_changes if diff.breaking else diff.non_breaking_changes
+        assert any(case["path"] in change for change in changes)
+    else:
+        assert diff.non_breaking_changes == []
 
 
 class TestBreakingClassification:

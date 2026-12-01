@@ -1,0 +1,129 @@
+[
+  {
+    "name": "existing string input becomes integer without a version bump",
+    "old": {"input_schema": {"properties": {"message": {"type": "string"}}, "required": ["message"]}},
+    "new": {"input_schema": {"properties": {"message": {"type": "integer"}}, "required": ["message"]}},
+    "breaking": true,
+    "version_error": true,
+    "path": "message"
+  },
+  {
+    "name": "number input also accepts the previously valid integers",
+    "old": {"input_schema": {"properties": {"count": {"type": "integer"}}}},
+    "new": {"version": "1.1.0", "input_schema": {"properties": {"count": {"type": "number"}}}},
+    "breaking": false,
+    "version_error": false,
+    "path": "count"
+  },
+  {
+    "name": "nested minimum tightens",
+    "old": {"input_schema": {"properties": {"settings": {"properties": {"offset": {"minimum": 0}}}}}},
+    "new": {"version": "1.1.0", "input_schema": {"properties": {"settings": {"properties": {"offset": {"minimum": 1}}}}}},
+    "breaking": true,
+    "version_error": true,
+    "path": "settings.offset"
+  },
+  {
+    "name": "exclusive upper bound rejects a formerly valid endpoint",
+    "old": {"input_schema": {"properties": {"threshold": {"maximum": 10}}}},
+    "new": {"version": "1.1.0", "input_schema": {"properties": {"threshold": {"exclusiveMaximum": 10}}}},
+    "breaking": true,
+    "version_error": true,
+    "path": "threshold"
+  },
+  {
+    "name": "larger exclusive upper bound widens the input",
+    "old": {"input_schema": {"properties": {"threshold": {"maximum": 10}}}},
+    "new": {"version": "1.1.0", "input_schema": {"properties": {"threshold": {"exclusiveMaximum": 11}}}},
+    "breaking": false,
+    "version_error": false,
+    "path": "threshold"
+  },
+  {
+    "name": "input enum loses a value",
+    "old": {"input_schema": {"properties": {"mode": {"enum": ["fast", "full"]}}}},
+    "new": {"version": "2.0.0", "input_schema": {"properties": {"mode": {"enum": ["fast"]}}}},
+    "breaking": true,
+    "version_error": false,
+    "path": "mode"
+  },
+  {
+    "name": "boolean enum value differs from a number",
+    "old": {"input_schema": {"properties": {"mode": {"enum": [true]}}}},
+    "new": {"version": "2.0.0", "input_schema": {"properties": {"mode": {"enum": [1]}}}},
+    "breaking": true,
+    "version_error": false,
+    "path": "mode"
+  },
+  {
+    "name": "output enum allows a new value that old consumers cannot read",
+    "old": {"output_schema": {"properties": {"status": {"enum": ["done"]}}}},
+    "new": {"version": "1.1.0", "output_schema": {"properties": {"status": {"enum": ["done", "partial"]}}}},
+    "breaking": true,
+    "version_error": true,
+    "path": "status"
+  },
+  {
+    "name": "output integer fits the existing number contract",
+    "old": {"output_schema": {"properties": {"count": {"type": "number"}}}},
+    "new": {"version": "1.1.0", "output_schema": {"properties": {"count": {"type": "integer"}}}},
+    "breaking": false,
+    "version_error": false,
+    "path": "count"
+  },
+  {
+    "name": "array item output field changes type",
+    "old": {"output_schema": {"properties": {"rows": {"items": {"properties": {"id": {"type": "string"}}}}}}},
+    "new": {"version": "1.1.0", "output_schema": {"properties": {"rows": {"items": {"properties": {"id": {"type": "integer"}}}}}}},
+    "breaking": true,
+    "version_error": true,
+    "path": "rows[].id"
+  },
+  {
+    "name": "existing output may disappear when made optional",
+    "old": {"output_schema": {"properties": {"result": {"type": "string"}}, "required": ["result"]}},
+    "new": {"version": "1.1.0", "output_schema": {"properties": {"result": {"type": "string"}}}},
+    "breaking": true,
+    "version_error": true,
+    "path": "result"
+  },
+  {
+    "name": "adding an optional input keeps existing calls valid",
+    "old": {"input_schema": {"properties": {"message": {"type": "string"}}}},
+    "new": {"version": "1.1.0", "input_schema": {"properties": {"message": {"type": "string"}, "annotation": {"type": "string"}}}},
+    "breaking": false,
+    "version_error": false,
+    "path": "annotation"
+  },
+  {
+    "name": "tighter output length preserves the old promise",
+    "old": {"output_schema": {"properties": {"message": {"maxLength": 100}}}},
+    "new": {"version": "1.1.0", "output_schema": {"properties": {"message": {"maxLength": 80}}}},
+    "breaking": false,
+    "version_error": false,
+    "path": "message"
+  },
+  {
+    "name": "new named input conflicts with the old additional property type",
+    "old": {"input_schema": {"additionalProperties": {"type": "integer"}}},
+    "new": {"version": "1.1.0", "input_schema": {"properties": {"extra": {"type": "string"}}, "additionalProperties": {"type": "integer"}}},
+    "breaking": true,
+    "version_error": true,
+    "path": "extra"
+  },
+  {
+    "name": "an old closed output schema rejects a new property",
+    "old": {"output_schema": {"additionalProperties": false}},
+    "new": {"version": "1.1.0", "output_schema": {"properties": {"extra": {"type": "string"}}, "additionalProperties": false}},
+    "breaking": true,
+    "version_error": true,
+    "path": "extra"
+  },
+  {
+    "name": "SDK provenance does not change the node version",
+    "old": {"sdk_version": "1.12.0"},
+    "new": {"sdk_version": "1.13.0"},
+    "breaking": false,
+    "version_error": false
+  }
+]

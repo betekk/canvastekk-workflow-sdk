@@ -1,5 +1,6 @@
 /** Tests for manifest diff classification (DA-1955). */
 
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { diffWorkflowNodeManifests } from "../src/workflow-node-manifest-diff.js";
@@ -13,6 +14,31 @@ function manifest(overrides: Record<string, unknown> = {}): Record<string, unkno
     ...overrides,
   };
 }
+
+interface CompatibilityCase {
+  name: string;
+  old: Record<string, unknown>;
+  new: Record<string, unknown>;
+  breaking: boolean;
+  version_error: boolean;
+  path?: string;
+}
+
+const cases = JSON.parse(
+  readFileSync(new URL("../../schemas/node-manifest/vectors/compatibility.json", import.meta.url), "utf8"),
+) as CompatibilityCase[];
+
+it.each(cases)("$name", (scenario) => {
+  const diff = diffWorkflowNodeManifests(manifest(scenario.old), manifest(scenario.new));
+  expect(diff.breaking).toBe(scenario.breaking);
+  expect(diff.errors.length > 0).toBe(scenario.version_error);
+  if (scenario.path) {
+    const changes = diff.breaking ? diff.breakingChanges : diff.nonBreakingChanges;
+    expect(changes.join("\n")).toContain(scenario.path);
+  } else {
+    expect(diff.nonBreakingChanges).toEqual([]);
+  }
+});
 
 describe("breaking classification", () => {
   it("removed output is breaking", () => {
