@@ -209,7 +209,11 @@ def converge(
         drained.extend(candidates)
         if dry_run:
             return actives, drained
-    remaining = compute_drain(fetch_actives(registry_base, token), history, declared, invoke_base)
+    actives = fetch_actives(registry_base, token)
+    remaining = compute_drain(actives, history, declared, invoke_base)
+    if not remaining:
+        return actives, drained
+
     names = " ".join(sorted(str(node.get("name") or node.get("slug")) for node in remaining))
     print(f"::error::drain did not converge in {DRAIN_ROUNDS} rounds; still active: {names}")
     raise SystemExit(1)

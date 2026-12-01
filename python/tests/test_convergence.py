@@ -331,6 +331,31 @@ class TestConverge:
         ]
         assert lines[-1].endswith("drain candidates: 0")
 
+    @pytest.mark.parametrize("rounds", [DRAIN_ROUNDS - 1, DRAIN_ROUNDS])
+    def test_success_when_all_revisions_retire_within_the_bound(self, monkeypatch, rounds):
+        versions = [f"1.0.{i}" for i in range(rounds, 0, -1)]
+        registry = _Registry({"old": versions, "kept": ["2.0.0"]})
+
+        actives, drained = self._converge(monkeypatch, registry, {"old", "kept"}, {"kept"})
+
+        assert [node["name"] for node in actives] == ["kept-lambda"]
+        assert [node["version"] for node in drained] == versions
+        assert len(registry.deletes) == rounds
+        assert registry.lists == rounds + 1
+
+    def test_revisions_above_the_bound_report_the_remaining_slug(self, monkeypatch, capsys):
+        versions = [f"1.0.{i}" for i in range(DRAIN_ROUNDS, -1, -1)]
+        registry = _Registry({"old": versions})
+
+        with pytest.raises(SystemExit) as exc:
+            self._converge(monkeypatch, registry, {"old"}, set())
+
+        assert exc.value.code == 1
+        assert len(registry.deletes) == DRAIN_ROUNDS
+        assert registry.lists == DRAIN_ROUNDS + 1
+        assert registry.versions["old-lambda"] == ["1.0.0"]
+        assert capsys.readouterr().out.splitlines()[-1].endswith("still active: old-lambda")
+
     def test_no_candidate_reads_the_registry_once_and_deletes_nothing(self, monkeypatch, capsys):
         registry = _Registry({"kept": ["2.0.0"]})
 
