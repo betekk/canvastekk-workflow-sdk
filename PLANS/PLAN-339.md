@@ -154,32 +154,32 @@ GATE 694821c tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
 
 ### Phase 4: Unit tests
 
-- [ ] **4.1** Add `python/tests/test_release_verify.py` — fixture-suite
+- [x] **4.1** Add `python/tests/test_release_verify.py` — fixture-suite
   structural validation (schema, unique ids, referenced case ids exist,
   per-language overrides well-formed).
     — **Why:** fixtures are data; structural drift must be a red test.
     — **Done when:** pytest passes; malformed fixture fixtures (in-test
       dicts) are rejected.
     — **Consumers affected:** Python CI.
-- [ ] **4.2** Expectation-evaluator tests (subset match, keys, headers,
+- [x] **4.2** Expectation-evaluator tests (subset match, keys, headers,
   receiver assertion, evidence capture).
     — **Why:** the shared evaluator is the comparison substrate.
     — **Done when:** pass/fail cases with reasons asserted.
     — **Consumers affected:** Python CI.
-- [ ] **4.3** Comparator tests — regression → fail; improvement → recorded
+- [x] **4.3** Comparator tests — regression → fail; improvement → recorded
   non-fatal; known-exception drift → fail; pinned match → info; stable
   cross-language divergence → warning, changed → fail; verdict aggregation.
     — **Why:** AC1/AC2 — proves a known incompatible change fails the check
       and the #3745 exception cannot hide a new regression.
     — **Done when:** each behavior asserted with synthetic leg results.
     — **Consumers affected:** Python CI.
-- [ ] **4.4** known-exceptions contract test — #3745 pinned values present,
+- [x] **4.4** known-exceptions contract test — #3745 pinned values present,
   tracker reference resolvable text, python-only feature list includes
   CheckNodeBase/streaming reader/deployment cleanup.
     — **Why:** AC2/AC3 — explicit tracking requirement.
     — **Done when:** assertions on the shipped JSON pass.
     — **Consumers affected:** Python CI.
-- [ ] **4.5** Report-renderer tests (asset table, evidence matrix, tracker
+- [x] **4.5** Report-renderer tests (asset table, evidence matrix, tracker
   link, python-only section present in Markdown).
     — **Why:** AC3 — report shape is a contract.
     — **Done when:** rendered Markdown contains the required sections.
@@ -274,3 +274,4 @@ GATE 694821c tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
 GATE fd293f6 tier=light lint=t(ruff scoped) typecheck=n.a build=- unit=n.a e2e=n.a
 GATE 601dfa0 tier=light lint=t(ruff scoped) typecheck=n.a build=t(poetry build + npm pack via runner) unit=n.a e2e=n.a — full 4-leg loopback run: 112/112 executed, 112 pins passed, verdict PASS, self-check OK
 LOG 6.1-early calibration: execute-account-id-malformed restructured (shared pin conflicted with overlay) and TS file-policy-block error_code pinned to IO_ERROR — both stable across baseline v1.13.0 and candidate (observed in runs 3-5); no candidate-vs-baseline regression was calibrated away
+GATE 787376d tier=light lint=t(ruff tests) typecheck=n.a build=- unit=t(35 passed, poetry env) e2e=n.a
