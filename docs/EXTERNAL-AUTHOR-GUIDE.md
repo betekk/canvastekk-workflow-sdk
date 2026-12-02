@@ -540,6 +540,34 @@ curl -X POST https://engine.example.com/api/workflows/nodes/ \
   -d "$(echo "$MANIFEST" | jq '. + {invoke_url: "https://my-node.example.com", invoke_type: "http"}')"
 ```
 
+### Replace deployment cleanup with explicit publication and retirement
+
+If a deploy script runs `registry-convergence`, keep the publication step and
+remove the cleanup call once your deployment lanes have migrated. Choose which
+nodes to publish in each environment. Verify the candidate's served contract,
+then register only those nodes. Omitting a node from the selection leaves its
+existing registry versions in place. Installing, importing, or starting the SDK
+does not change the registry.
+
+To retire a version, use the registry in the target environment:
+
+1. List versions with `GET /api/workflows/nodes/{slug}/versions` and select the
+   exact registry UUIDs to retire.
+2. Preview those IDs with `POST /api/workflows/nodes/retire-preview`, sending
+   `{"node_ids":["<registry UUID>"]}` with a registry credential. The preview
+   reports eligibility without changing state. Migrate live workflow references
+   before trying to retire a referenced version.
+3. After a separate approval, call `DELETE /api/workflows/nodes/{node_id}` for
+   each approved UUID. The engine checks references again and can return `409`
+   if the version became referenced after the preview. Handle that conflict
+   without undoing any successful publication.
+
+Authors can use the registry API or the optional SDK registration helpers.
+Betekk repositories that opt into the shared GitHub Actions workflows can
+use `publish-nodes` for explicit publication and `retire-nodes` separately
+for preview and apply. The released Python 1.x `registry-convergence` command
+continues to work during its support window.
+
 ---
 
 ## Required Secrets
