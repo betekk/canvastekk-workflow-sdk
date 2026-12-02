@@ -6,22 +6,22 @@
 
 ## Acceptance Criteria
 
-- [ ] AC1: Shared HTTP fixtures cover declared routes, valid and invalid
+- [x] AC1: Shared HTTP fixtures cover declared routes, valid and invalid
   execution, auth, supported protocol vocabularies, dry-run, response/error
   envelopes, and applicable file/callback behavior; the runner executes them
   against nodes built from release-candidate wheel/tarball contents and
   supported baseline artifacts (v1.13.0 wheel + tgz) over real loopback HTTP
   with safe synthetic inputs and auth. A known incompatible change makes the
   check fail.
-- [ ] AC2: Fixtures include nodes with and without hook overrides; the known
+- [x] AC2: Fixtures include nodes with and without hook overrides; the known
   default TypeScript `/hook` 501 (advertised-but-stubbed) is tracked
   explicitly via betekk/canvastekk-tracker#3745 — pinned as a known baseline
   exception whose drift fails the check, so it cannot hide a new regression
   and is not fixed here.
-- [ ] AC3: The release report distinguishes shared wire contracts from
+- [x] AC3: The release report distinguishes shared wire contracts from
   Python-only authoring features (`CheckNodeBase`, streaming check-result
   reader); deployment cleanup is explicitly not ported to TypeScript.
-- [ ] AC4: A narrowly scoped workflow/docs change ships the harness; it never
+- [x] AC4: A narrowly scoped workflow/docs change ships the harness; it never
   cuts a release, publishes to existing releases, dispatches releases,
   deploys, or promotes.
 
