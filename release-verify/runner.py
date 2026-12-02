@@ -234,8 +234,10 @@ class _FileServer:
 
         class _Handler(BaseHTTPRequestHandler):
             def do_GET(self) -> None:  # noqa: N802
-                target = directory / self.path.lstrip("/")
-                if not target.is_file():
+                # Confined to the synthetic-payload scratch directory: a
+                # traversal attempt must 404, never serve outside the dir.
+                target = (directory / self.path.lstrip("/")).resolve()
+                if not target.is_file() or not target.is_relative_to(directory.resolve()):
                     self.send_error(404)
                     return
                 payload = target.read_bytes()

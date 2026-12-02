@@ -1,7 +1,7 @@
 # SDK release verification report — PASS
 
 - Verdict: **PASS**
-- Candidate: `dev worktree (built from source)` @ `0e31ed5`
+- Candidate: `dev worktree (built from source)` @ `f894938`
 - Baseline: release `v1.13.0` (supported stable assets)
 - Fixture cases: 28 x 2 languages x 2 versions over real loopback HTTP
 
@@ -9,10 +9,10 @@
 
 | Asset | File | sha256 | Version | Source | Module origin (served from) |
 |---|---|---|---|---|---|
-| candidate/python | `canvastekk_workflow_sdk-0.54.0-py3-none-any.whl` | `f91611aa098d81ca…` | 0.54.0 | built-from-source (dev worktree) | `/tmp/opencode/rv-339-final/venv-py-candidate/lib/python3.12/site-packages/canvastekk_workflow_sdk/__init__.py` |
-| baseline/python | `canvastekk_workflow_sdk-1.13.0-py3-none-any.whl` | `ad2d0e958af4cc46…` | 1.13.0 | release v1.13.0 | `/tmp/opencode/rv-339-final/venv-py-baseline/lib/python3.12/site-packages/canvastekk_workflow_sdk/__init__.py` |
-| candidate/typescript | `betekk-canvastekk-workflow-sdk-0.54.0.tgz` | `fec240c9bc81b0b1…` | 0.54.0 | built-from-source (dev worktree) | `file:///tmp/opencode/rv-339-final/ts-candidate/node_modules/@betekk/canvastekk-workflow-sdk/dist/express.js` |
-| baseline/typescript | `canvastekk-workflow-sdk-1.13.0.tgz` | `409f50eb41ee1fb1…` | 1.13.0 | release v1.13.0 | `file:///tmp/opencode/rv-339-final/ts-baseline/node_modules/@betekk/canvastekk-workflow-sdk/dist/express.js` |
+| candidate/python | `canvastekk_workflow_sdk-0.54.0-py3-none-any.whl` | `f91611aa098d81ca…` | 0.54.0 | built-from-source (dev worktree) | `/tmp/opencode/rv-339-final2/venv-py-candidate/lib/python3.12/site-packages/canvastekk_workflow_sdk/__init__.py` |
+| baseline/python | `canvastekk_workflow_sdk-1.13.0-py3-none-any.whl` | `ad2d0e958af4cc46…` | 1.13.0 | release v1.13.0 | `/tmp/opencode/rv-339-final2/venv-py-baseline/lib/python3.12/site-packages/canvastekk_workflow_sdk/__init__.py` |
+| candidate/typescript | `betekk-canvastekk-workflow-sdk-0.54.0.tgz` | `fec240c9bc81b0b1…` | 0.54.0 | built-from-source (dev worktree) | `file:///tmp/opencode/rv-339-final2/ts-candidate/node_modules/@betekk/canvastekk-workflow-sdk/dist/express.js` |
+| baseline/typescript | `canvastekk-workflow-sdk-1.13.0.tgz` | `409f50eb41ee1fb1…` | 1.13.0 | release v1.13.0 | `file:///tmp/opencode/rv-339-final2/ts-baseline/node_modules/@betekk/canvastekk-workflow-sdk/dist/express.js` |
 
 ## Findings
 
