@@ -13,8 +13,9 @@ permissions:
 
 jobs:
   release:
-    uses: ./.github/workflows/reusable-release.yml
+    uses: betekk/betekk-gha/.github/workflows/reusable-release.yml@29185a0f5a07305c884f17836335853078b0ee7b # v1.32.5
     with:
+      release_label_on_dev: true
       tag_prefix: v
       cliff_config: cliff.toml
       runner_pool: auto
