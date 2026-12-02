@@ -226,7 +226,15 @@ The payload sent to `POST /execute`:
 | `inputs` | `object` | No | Input values (validated against `input_schema`) |
 | `callback_url` | `string` | No | URL to POST result to (for async execution) |
 | `output_upload_url` | `Record<string, string>` | No | Mapping of output field name to pre-signed S3 PUT URL |
-| `limits` | `object \| undefined` | No | Limits the engine states: `node_output_max_bytes` in bytes. Carried for parity with the Python SDK; this package does not enforce it |
+| `limits` | `object \| undefined` | No | The engine may supply `node_output_max_bytes`; an absent or null limit leaves execution unchanged |
+
+**Output-size limits after SDK 1.13.0 (unreleased):** TypeScript 1.13.0 reads
+the limit but leaves enforcement to the engine. This change adds the same early
+check as the Python SDK, after output validation and before file upload. A result
+that exceeds the supplied limit returns HTTP 200 with `error_type: "NodeOutputTooLarge"`,
+`error_code: "OUTPUT_TOO_LARGE"` and `status: "fail"` (protocol 2: `"FAILED"`).
+The message names the largest fields; move large payloads to file outputs.
+Dry-runs skip output work. The engine still checks the final result.
 
 ### NodeExecutionResponse
 

@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 from unittest.mock import patch
+
+import pytest
 
 from canvastekk_workflow_sdk import (
     NodeExecutionContext,
@@ -19,6 +22,9 @@ from canvastekk_workflow_sdk.workflow_node_base import _wire_error_type
 
 OVER = 1_100_000  # "x" characters; with the JSON quotes the field is over 1.1 MB
 UNDER = 900_000
+
+_VECTORS = Path(__file__).resolve().parents[2] / "schemas/node-manifest/vectors/output-size.json"
+_CASES = json.loads(_VECTORS.read_text(encoding="utf-8"))
 
 
 def wire_bytes(value: Any) -> int:
@@ -50,6 +56,29 @@ def run_sized(size: int, **request_kwargs: Any) -> Any:
     """Run SizedNode for a blob of ``size`` characters under the given request keys."""
     request = NodeExecutionRequest(run_id="run-1", node_id="sized-1", inputs={"size": size}, **request_kwargs)
     return SizedNode().run(request)
+
+
+@pytest.mark.parametrize("case", _CASES, ids=[case["name"] for case in _CASES])
+@pytest.mark.parametrize("limit_offset", [None, 1, 0, -1])
+def test_shared_output_size_boundaries(case: dict, limit_offset: int | None) -> None:
+    class FixtureNode(SizedNode):
+        def execute(self, inputs: dict[str, Any], context: NodeExecutionContext) -> dict[str, Any]:
+            return case["outputs"]
+
+    assert wire_bytes(case["outputs"]) == case["wire_bytes"]
+    request = NodeExecutionRequest(run_id="fixture", node_id="sized", inputs={"size": 0})
+    if limit_offset is not None:
+        request = NodeExecutionRequest(
+            run_id="fixture", node_id="sized", inputs={"size": 0},
+            limits={"node_output_max_bytes": case["wire_bytes"] + limit_offset},
+        )
+    result = FixtureNode().run(request)
+    if limit_offset == -1:
+        assert (result.status, result.error_type, result.error_code, result.outputs) == (
+            "fail", "NodeOutputTooLarge", "OUTPUT_TOO_LARGE", None,
+        )
+    else:
+        assert (result.status, result.outputs) == ("pass", case["outputs"])
 
 
 class TestStatedLimit:

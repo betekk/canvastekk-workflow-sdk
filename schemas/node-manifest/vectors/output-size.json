@@ -1,0 +1,17 @@
+[
+  {
+    "name": "ASCII keys, strings and arrays",
+    "outputs": {"message": "plain", "values": [1, true]},
+    "wire_bytes": 41
+  },
+  {
+    "name": "Unicode keys, astral characters, punctuation and escapes",
+    "outputs": {"résumé": "café 🌳, \"quote\":\t\\\u007f", "value": {"parts": [false, null, "à"]}},
+    "wire_bytes": 113
+  },
+  {
+    "name": "numbers with scientific notation on the engine",
+    "outputs": {"fraction": 0.000019, "large": 1e21, "tiny": 1.25e-9},
+    "wire_bytes": 55
+  }
+]

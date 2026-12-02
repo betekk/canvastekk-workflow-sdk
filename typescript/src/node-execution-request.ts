@@ -16,8 +16,8 @@ const slugField = z
 
 /**
  * Limits the engine states with a request (sender: CWE#1629). An engine that
- * states none omits the key. Mirrors the Python request model; this package
- * does not enforce the limit.
+ * states none omits the key. Like Python, the SDK checks the limit only when
+ * explicitly supplied.
  */
 export const NodeExecutionLimitsSchema = z.object({
   node_output_max_bytes: z.number().int().nullable().optional(),
