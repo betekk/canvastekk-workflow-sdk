@@ -102,21 +102,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Determine pre-release suffix
-        id: prerelease
-        run: |
-          BRANCH="${GITHUB_REF_NAME}"
-          case "$BRANCH" in
-            dev)  SUFFIX="dev"  ;;
-            uat)  SUFFIX="uat"  ;;
-            beta) SUFFIX="beta" ;;
-            *)    SUFFIX="$BRANCH" ;;
-          esac
-          echo "suffix=$SUFFIX" >> "$GITHUB_OUTPUT"
-          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
-          # Release intent no longer derives from branch name — it lives in
-          # the release_intent step below (merged-PR label lookup).
-
       - name: Determine release intent and bump from merged PR labels
         id: release_intent
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
@@ -132,12 +117,16 @@ jobs:
             let labels = [];
             let lookupFailed = false;
             try {
-              const result = await github.rest.repos.listPullRequestsAssociatedWithCommit({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                commit_sha: context.sha,
-              });
-              labels = result.data[0]?.labels?.map((l) => l.name) || [];
+              if (context.ref === "refs/heads/dev") {
+                const result = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                  ...context.repo,
+                  commit_sha: context.sha,
+                });
+                const merged = result.data.find((pr) =>
+                  pr.merged_at && pr.base.ref === "dev" && pr.merge_commit_sha === context.sha
+                );
+                labels = merged?.labels?.map((label) => label.name) ?? [];
+              }
             } catch (e) {
               lookupFailed = true;
               core.warning(`Release-intent label lookup failed (${e.message}) — failing closed, no release this push`);
@@ -244,18 +233,6 @@ jobs:
               content: Buffer.from(updated, "utf8").toString("base64"),
             });
             core.notice(`Recorded ${process.env.NEW_TAG} at the top of ${path} on ${branch}`);
-
-      - name: Create GitHub prerelease (beta only)
-        if: steps.prerelease.outputs.branch == 'beta' && steps.tag_version.outputs.new_tag != ''
-        uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1.21.0
-        with:
-          tag: ${{ steps.tag_version.outputs.new_tag }}
-          name: ${{ steps.tag_version.outputs.new_tag }}
-          body: "Prerelease from the `beta` channel (external preview). Full changelog ships with the next final release."
-          makeLatest: false
-          prerelease: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   notify-failure:
     name: Notify on failure
