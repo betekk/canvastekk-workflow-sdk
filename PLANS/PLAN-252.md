@@ -22,10 +22,11 @@
 ## Implementation Phases
 
 ### Phase 1: Shared release mode
-- [ ] **1.1** Add an opt-in single-lane mode to the shared workflow.
+- [x] **1.1** Add an opt-in single-lane mode to the shared workflow.
     — **Why:** The current shared workflow tags ordinary `dev` pushes as prereleases.
     — **Done when:** Shared CI proves opt-in and default behavior and the merged workflow has a verified release tag.
     — **Consumers affected:** Shared workflow callers and the SDK publisher.
+    — **Done:** [betekk-gha #288](https://github.com/betekk/betekk-gha/pull/288) merged and [v1.32.5 was tagged](https://github.com/betekk/betekk-gha/actions/runs/46868897345). The opt-in lookup has 10 passing cases; the flag defaults to false for existing callers.
 
 ### Phase 2: SDK adoption
 - [ ] **2.1** Pin the released shared mode and delete the local reusable.
@@ -38,3 +39,8 @@
     — **Why:** Only a real release proves access to the publication channels.
     — **Done when:** The wheel, tarball and compatibility report attach successfully and no consumer deployment or node mutation is dispatched.
     — **Consumers affected:** Python and TypeScript package users.
+
+## Trace
+
+- GATE pre-commit-tree tier=full lint=t typecheck=t build=t unit=t e2e=t
+  — Workflow lint and full SHA pins passed; verified the released caller contract and unchanged publisher. Python: 1,539 passed, 2 skipped. TypeScript: 665 passed. Fresh wheel and tarball against `v1.13.0`: 112/112 HTTP checks passed and an injected incompatibility failed as expected.
