@@ -4,7 +4,7 @@
       "filename": "canvastekk_workflow_sdk-0.54.0-py3-none-any.whl",
       "label": "candidate",
       "language": "python",
-      "module_origin": "/tmp/opencode/rv-339-run5/venv-py-candidate/lib/python3.12/site-packages/canvastekk_workflow_sdk/__init__.py",
+      "module_origin": "/tmp/opencode/rv-339-final/venv-py-candidate/lib/python3.12/site-packages/canvastekk_workflow_sdk/__init__.py",
       "sha256": "f91611aa098d81caf975b64eda87ecb805c0c3d85129258ed8230af7228c4af6",
       "source": "built-from-source (dev worktree)",
       "version": "0.54.0"
@@ -13,7 +13,7 @@
       "filename": "canvastekk_workflow_sdk-1.13.0-py3-none-any.whl",
       "label": "baseline",
       "language": "python",
-      "module_origin": "/tmp/opencode/rv-339-run5/venv-py-baseline/lib/python3.12/site-packages/canvastekk_workflow_sdk/__init__.py",
+      "module_origin": "/tmp/opencode/rv-339-final/venv-py-baseline/lib/python3.12/site-packages/canvastekk_workflow_sdk/__init__.py",
       "sha256": "ad2d0e958af4cc469f889a4a62e6c5c2d58329bdf9bbeb7491e4d4e71f1dfa81",
       "source": "release v1.13.0",
       "version": "1.13.0"
@@ -22,7 +22,7 @@
       "filename": "betekk-canvastekk-workflow-sdk-0.54.0.tgz",
       "label": "candidate",
       "language": "typescript",
-      "module_origin": "file:///tmp/opencode/rv-339-run5/ts-candidate/node_modules/@betekk/canvastekk-workflow-sdk/dist/express.js",
+      "module_origin": "file:///tmp/opencode/rv-339-final/ts-candidate/node_modules/@betekk/canvastekk-workflow-sdk/dist/express.js",
       "sha256": "fec240c9bc81b0b139edf83840d34c136bd8db3d36e40123d624e02d434d17fb",
       "source": "built-from-source (dev worktree)",
       "version": "0.54.0"
@@ -31,7 +31,7 @@
       "filename": "canvastekk-workflow-sdk-1.13.0.tgz",
       "label": "baseline",
       "language": "typescript",
-      "module_origin": "file:///tmp/opencode/rv-339-run5/ts-baseline/node_modules/@betekk/canvastekk-workflow-sdk/dist/express.js",
+      "module_origin": "file:///tmp/opencode/rv-339-final/ts-baseline/node_modules/@betekk/canvastekk-workflow-sdk/dist/express.js",
       "sha256": "409f50eb41ee1fb1dd97961ef154096b6c60051007c97112b4fb7d4c380aa290",
       "source": "release v1.13.0",
       "version": "1.13.0"
@@ -342,7 +342,7 @@
             "dry_run": true,
             "execution_id": {
               "$wildcard": "PREFIX:dryrun-",
-              "value": "dryrun-0b515319-a7f5-499c-993e-8a3e56c94899"
+              "value": "dryrun-b060e3d9-8de7-4c0c-9949-089ebd86e565"
             },
             "status": "pass",
             "token_usage": 0.0
@@ -363,7 +363,7 @@
             "dry_run": true,
             "execution_id": {
               "$wildcard": "PREFIX:dryrun-",
-              "value": "dryrun-b1b206ed-b76b-43d9-bbe9-32b88c49f029"
+              "value": "dryrun-f6d785d1-125d-4212-9d7c-b5614099866d"
             },
             "status": "pass",
             "token_usage": 0.0
@@ -384,7 +384,7 @@
             "dry_run": true,
             "execution_id": {
               "$wildcard": "PREFIX:dryrun-",
-              "value": "dryrun-3662f8ba-03c6-4760-b27e-2cb8b361b479"
+              "value": "dryrun-ebd41fa4-738f-47fc-aa4e-ad2071c19a30"
             },
             "status": "pass",
             "token_usage": 0
@@ -405,7 +405,7 @@
             "dry_run": true,
             "execution_id": {
               "$wildcard": "PREFIX:dryrun-",
-              "value": "dryrun-54ec9a7c-50de-4a4c-8edb-a6e48fbfe747"
+              "value": "dryrun-3054b00d-eb44-40cb-87c9-32e264e02c17"
             },
             "status": "pass",
             "token_usage": 0
@@ -2201,7 +2201,7 @@
       "tracker": "betekk/canvastekk-tracker#3745"
     }
   ],
-  "generated_at": "2026-12-02T00:14:32.623602+00:00",
+  "generated_at": "2026-12-02T00:24:08.696831+00:00",
   "known_exceptions": {
     "description": "Known baseline exceptions and language-scope declarations for the release verification harness (#339). Exception entries annotate fixture cases whose current behavior is a known, tracked issue: the case pins remain the single source of truth for observed behavior, and a leg failing an exception-referenced case is classified as known-exception drift (fails the check) so the exception and its tracker stay honest. Fixing a tracked issue requires updating the fixture pins and this file in the same change.",
     "known_exceptions": [
@@ -2271,7 +2271,7 @@
       ],
       "schema_version": 1
     },
-    "repo_commit": "afd9f2b"
+    "repo_commit": "0e31ed5"
   },
   "verdict": "pass"
 }

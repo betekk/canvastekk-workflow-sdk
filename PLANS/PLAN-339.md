@@ -210,7 +210,7 @@ GATE 694821c tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
 
 ### Phase 6: Verification run + evidence
 
-- [ ] **6.1** Run the full comparison locally in the worktree: build
+- [x] **6.1** Run the full comparison locally in the worktree: build
   candidate wheel+tarball, download v1.13.0 baseline assets, execute all
   legs over loopback HTTP, calibrate per-language expectations ONLY where
   divergence is stable across both versions (never calibrating away a
@@ -278,3 +278,5 @@ GATE 601dfa0 tier=light lint=t(ruff scoped) typecheck=n.a build=t(poetry build +
 LOG 6.1-early calibration: execute-account-id-malformed restructured (shared pin conflicted with overlay) and TS file-policy-block error_code pinned to IO_ERROR — both stable across baseline v1.13.0 and candidate (observed in runs 3-5); no candidate-vs-baseline regression was calibrated away
 GATE 787376d tier=light lint=t(ruff tests) typecheck=n.a build=- unit=t(35 passed, poetry env) e2e=n.a
 GATE e9370fa tier=full lint=t(ruff+actionlint-via-CI-workflow-gate) typecheck=n.a build=- unit=t(35 release-verify + full suite pending on CI) e2e=n.a — full tier: CI-config file touched (critical-area anchor)
+GATE 982e1bb tier=full lint=t(ruff scoped + eslint full) typecheck=t(tsc + tsc tests) build=t(tsup + poetry build) unit=t(py 1547 + ts 633) e2e=n.a — exit gate; release verification PASS 112/112 with self-check OK on this tree
+LOG commit-grouping deviation: Phase 3 commit carried Phase 4/5 files (pathspec-less git add -A staged the tree); content and PLAN ticks are correct, squash merge collapses the grouping — noted, not rewritten (no force-push)
