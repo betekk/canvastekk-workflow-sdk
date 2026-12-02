@@ -44,3 +44,5 @@
 
 - GATE pre-commit-tree tier=full lint=t typecheck=t build=t unit=t e2e=t
   — Workflow lint and full SHA pins passed; verified the released caller contract and unchanged publisher. Python: 1,539 passed, 2 skipped. TypeScript: 665 passed. Fresh wheel and tarball against `v1.13.0`: 112/112 HTTP checks passed and an injected incompatibility failed as expected.
+
+- SDK [PR #349](https://github.com/betekk/canvastekk-workflow-sdk/pull/349) passed PR CI, but the [post-merge run](https://github.com/betekk/canvastekk-workflow-sdk/actions/runs/46869926843) failed before starting any jobs. GitHub only lets public repositories call public or same-repository reusable workflows. The SDK is public and `betekk-gha` is private. Restore the previously proven local workflow byte-for-byte. Steps 2.1 and 3.1 stay open pending an approved public-compatible implementation and authorized release.
