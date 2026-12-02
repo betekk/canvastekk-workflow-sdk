@@ -21,6 +21,7 @@ import { LoggingMiddleware } from "./middleware.js";
 import { NodeExecutionMetricsCollector, createNodeExecutionMetric } from "./observability.js";
 import type { NodeExecutionRequest } from "./node-execution-request.js";
 import { NodeExecutionResponseFactory, type NodeExecutionResponse } from "./node-execution-response.js";
+import { assertOutputSize } from "./node-output-size.js";
 import {
   NodeExecutionError,
   NodeInputValidationError,
@@ -700,6 +701,7 @@ export abstract class WorkflowNodeBase {
         const outputs = await this.execute(inputs, context);
 
         this.validateOutputs(outputs);
+        assertOutputSize(outputs, request.limits?.node_output_max_bytes);
 
         const durationMs = Math.round(performance.now() - startTime);
         logger.info(`execution slug=${def.slug} status=pass duration_ms=${durationMs}`);
