@@ -187,7 +187,7 @@ GATE 694821c tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
 
 ### Phase 5: Workflow + docs
 
-- [ ] **5.1** Add `.github/workflows/release-verify.yml` — PR-gated
+- [x] **5.1** Add `.github/workflows/release-verify.yml` — PR-gated
   (paths: `python/**`, `typescript/**`, `release-verify/**`, the workflow
   file) + manual dispatch with baseline-tag input; runs the runner, uploads
   the report as a workflow-run artifact, writes the job summary; pinned
@@ -198,13 +198,15 @@ GATE 694821c tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
     — **Done when:** actionlint + `check_action_pins.py` pass; workflow
       contains no `gh release`, publish, or dispatch steps.
     — **Consumers affected:** PR gating on dev.
-- [ ] **5.2** Write `release-verify/README.md` + a short root-README pointer
+    — **Done:** pull_request (paths: python/typescript/release-verify/workflow) + workflow_dispatch with baseline_tag; runs the runner with GH_TOKEN, uploads the report as a workflow-run artifact, writes the job summary; pinned action SHAs only, permissions contents:read, no release/dispatch/deploy steps; action pins check green (6 workflows); files: .github/workflows/release-verify.yml; fixes: none
+- [x] **5.2** Write `release-verify/README.md` + a short root-README pointer
   — usage, report format, known-exception policy (fail-closed drift), how
   the report accompanies a release, Python-only scope note.
     — **Why:** AC4 — docs for operators and release cutters.
     — **Done when:** docs describe runner invocation and the report
       contract; root README links the section.
     — **Consumers affected:** humans.
+    — **Done:** harness README (what it does, report contract, failure classes, #3745 exception policy, #340 scope boundary, usage, CI powers note) + root README pointer under Utilities; files: release-verify/README.md, README.md; fixes: none
 
 ### Phase 6: Verification run + evidence
 
@@ -275,3 +277,4 @@ GATE fd293f6 tier=light lint=t(ruff scoped) typecheck=n.a build=- unit=n.a e2e=n
 GATE 601dfa0 tier=light lint=t(ruff scoped) typecheck=n.a build=t(poetry build + npm pack via runner) unit=n.a e2e=n.a — full 4-leg loopback run: 112/112 executed, 112 pins passed, verdict PASS, self-check OK
 LOG 6.1-early calibration: execute-account-id-malformed restructured (shared pin conflicted with overlay) and TS file-policy-block error_code pinned to IO_ERROR — both stable across baseline v1.13.0 and candidate (observed in runs 3-5); no candidate-vs-baseline regression was calibrated away
 GATE 787376d tier=light lint=t(ruff tests) typecheck=n.a build=- unit=t(35 passed, poetry env) e2e=n.a
+GATE e9370fa tier=full lint=t(ruff+actionlint-via-CI-workflow-gate) typecheck=n.a build=- unit=t(35 release-verify + full suite pending on CI) e2e=n.a — full tier: CI-config file touched (critical-area anchor)
