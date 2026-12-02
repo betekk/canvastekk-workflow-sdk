@@ -98,18 +98,32 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _latest_release_tag() -> str:
-    """The latest published release tag (supported stable baseline)."""
+def _latest_release_tag(exclude_tag: str | None = None) -> str:
+    """The latest published release tag (supported stable baseline).
+
+    Args:
+        exclude_tag: A tag to skip during resolution (the release lane passes
+            the tag it is about to publish so the baseline resolves to the
+            previously supported release, whose assets already exist).
+
+    Returns:
+        The resolved release tag.
+
+    Raises:
+        LegError: When no release resolves or gh is unavailable.
+    """
     completed = subprocess.run(
-        ["gh", "release", "view", "--repo", REPO_URL, "--json", "tagName"],
+        ["gh", "release", "list", "--repo", REPO_URL, "--limit", "10", "--json", "tagName"],
         capture_output=True,
         text=True,
         check=False,
     )
     if completed.returncode == 0:
-        tag = json.loads(completed.stdout).get("tagName")
-        if tag:
-            return tag
+        tags = [entry["tagName"] for entry in json.loads(completed.stdout)]
+        if exclude_tag:
+            tags = [tag for tag in tags if tag != exclude_tag]
+        if tags:
+            return tags[0]
     raise LegError("could not resolve the latest release tag via gh (is gh authenticated?)")
 
 
@@ -534,6 +548,7 @@ def run_suite(
     legs: dict[str, dict[str, Any]],
     repo_commit: str,
     baseline_tag: str,
+    candidate_source: str,
     work_dir: Path,
     logs: Path,
 ) -> tuple[dict[tuple[str, str, str], CaseOutcome], dict[str, str], dict[str, Any]]:
@@ -547,6 +562,8 @@ def run_suite(
             per-asset install roots in ``assets``.
         repo_commit: Current repository commit.
         baseline_tag: The baseline release tag.
+        candidate_source: Description of the candidate provenance (built from
+            source, or exact release artifacts provided).
         work_dir: Scratch directory.
         logs: Log directory.
 
@@ -586,7 +603,7 @@ def run_suite(
         "repo_commit": repo_commit,
         "baseline_tag": baseline_tag,
         "known_exceptions": known_exceptions,
-        "candidate_source": "dev worktree (built from source)",
+        "candidate_source": candidate_source,
     }
     return outcomes, origins, meta
 
@@ -647,6 +664,21 @@ def main() -> int:
     """Run the release verification; exit 0 only on a passing verdict."""
     parser = argparse.ArgumentParser(description="SDK release verification runner (#339)")
     parser.add_argument("--baseline-tag", default=None, help="baseline release tag (default: latest)")
+    parser.add_argument(
+        "--exclude-tag",
+        default=None,
+        help="skip this tag during latest-baseline resolution (the release lane passes the tag it is publishing)",
+    )
+    parser.add_argument(
+        "--candidate-wheel",
+        default=None,
+        help="path to a pre-built candidate wheel — verify these EXACT artifacts instead of building from source",
+    )
+    parser.add_argument(
+        "--candidate-tarball",
+        default=None,
+        help="path to a pre-built candidate tarball — verify these EXACT artifacts instead of building from source",
+    )
     parser.add_argument("--repo-root", default=str(REPO), help="repository root")
     parser.add_argument("--work-dir", default=None, help="scratch directory (default: temp)")
     parser.add_argument("--report-dir", default=str(REPO / "release-verify" / "reports"), help="report output directory")
@@ -665,7 +697,8 @@ def main() -> int:
     report_dir = Path(args.report_dir).resolve()
     report_dir.mkdir(parents=True, exist_ok=True)
 
-    baseline_tag = args.baseline_tag or _latest_release_tag()
+    candidate_source = "dev worktree (built from source)"
+    baseline_tag = args.baseline_tag or _latest_release_tag(exclude_tag=args.exclude_tag)
     print(f"[rv] baseline tag: {baseline_tag}")
     print(f"[rv] work dir: {work_dir}")
 
@@ -673,10 +706,24 @@ def main() -> int:
         suite = load_suite(HERE / "fixtures" / "http-contract-cases.json")
         known_exceptions = load_known_exceptions(HERE / "known_exceptions.json")
 
-        print("[rv] building candidate artifacts (poetry build, npm build + pack)...")
-        candidate_wheel, candidate_tgz = build_candidate_assets(work_dir, repo, logs)
-        print(f"[rv] candidate wheel: {candidate_wheel.name}")
-        print(f"[rv] candidate tarball: {candidate_tgz.name}")
+        if args.candidate_wheel or args.candidate_tarball:
+            if not (args.candidate_wheel and args.candidate_tarball):
+                raise LegError("--candidate-wheel and --candidate-tarball must be provided together")
+            candidate_dir = work_dir / "assets" / "candidate"
+            candidate_dir.mkdir(parents=True, exist_ok=True)
+            candidate_wheel = candidate_dir / Path(args.candidate_wheel).name
+            candidate_tgz = candidate_dir / Path(args.candidate_tarball).name
+            shutil.copy2(Path(args.candidate_wheel).resolve(), candidate_wheel)
+            shutil.copy2(Path(args.candidate_tarball).resolve(), candidate_tgz)
+            print("[rv] candidate artifacts provided (exact release artifacts; no source build)")
+            print(f"[rv] candidate wheel: {candidate_wheel.name}")
+            print(f"[rv] candidate tarball: {candidate_tgz.name}")
+            candidate_source = "release candidate artifacts (provided; not rebuilt from source)"
+        else:
+            print("[rv] building candidate artifacts (poetry build, npm build + pack)...")
+            candidate_wheel, candidate_tgz = build_candidate_assets(work_dir, repo, logs)
+            print(f"[rv] candidate wheel: {candidate_wheel.name}")
+            print(f"[rv] candidate tarball: {candidate_tgz.name}")
 
         print(f"[rv] downloading baseline assets for {baseline_tag}...")
         baseline_wheel, baseline_tgz = download_baseline_assets(baseline_tag, work_dir, logs)
@@ -718,7 +765,9 @@ def main() -> int:
         }
 
         print("[rv] running fixture suite across 4 legs x 2 configs...")
-        outcomes, origins, meta = run_suite(suite, known_exceptions, legs, _repo_commit(repo), baseline_tag, work_dir, logs)
+        outcomes, origins, meta = run_suite(
+            suite, known_exceptions, legs, _repo_commit(repo), baseline_tag, candidate_source, work_dir, logs
+        )
         ran = sum(1 for o in outcomes.values() if o.error is None)
         passed = sum(1 for o in outcomes.values() if o.passed)
         print(f"[rv] case runs: {ran}/{len(suite['cases']) * 4} executed, {passed} passed pins")
@@ -736,7 +785,7 @@ def main() -> int:
                 candidate_wheel.name,
                 _sha256(candidate_wheel),
                 _asset_version(candidate_wheel.name),
-                "built-from-source (dev worktree)",
+                candidate_source,
                 origins.get("python/candidate"),
             ),
             report.AssetRecord(
@@ -754,7 +803,7 @@ def main() -> int:
                 candidate_tgz.name,
                 _sha256(candidate_tgz),
                 _asset_version(candidate_tgz.name),
-                "built-from-source (dev worktree)",
+                candidate_source,
                 origins.get("typescript/candidate"),
             ),
             report.AssetRecord(

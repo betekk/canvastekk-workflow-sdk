@@ -45,13 +45,22 @@ The known #3745 exception cannot hide a new regression: its pinned values are or
 python3 release-verify/runner.py                       # latest release as baseline
 python3 release-verify/runner.py --baseline-tag v1.13.0
 python3 release-verify/runner.py --self-check-incompatibility   # also prove the gate fails on an injected incompatibility
+# exact pre-built artifacts (the release-lane path — no source build):
+python3 release-verify/runner.py \
+  --candidate-wheel python/dist/canvastekk_workflow_sdk-<v>-py3-none-any.whl \
+  --candidate-tarball typescript/canvastekk-workflow-sdk-<v>.tgz \
+  --exclude-tag v<v>   # baseline = previous supported release
 ```
 
 Requirements: Python 3.12+, Node 24+, `poetry`, `npm`, and `gh` (authenticated) for the baseline download. Exit code `0` only when the verdict is `pass`. Scratch directories are temporary; `--keep-work-dir` preserves logs for debugging.
 
 ## CI
 
-`.github/workflows/release-verify.yml` runs the comparison on pull requests to `dev` that touch `python/**`, `typescript/**`, `release-verify/**`, or the workflow itself, and on manual dispatch with a `baseline_tag` input. It publishes the report as a **workflow-run artifact plus the job summary — never as a release asset**; it cuts no releases, dispatches nothing, deploys and promotes nothing. Attaching the report to the actual release (per the ticket's "publish the results with the release") is the release lane's job when it cuts the release.
+Two lanes run the harness, with different candidate provenance:
+
+1. **PR gate** — `.github/workflows/release-verify.yml` runs the comparison on pull requests to `dev` that touch `python/**`, `typescript/**`, `release-verify/**`, or the workflow itself, and on manual dispatch with a `baseline_tag` input. The candidate is built from the PR's source tree. The report lands as a **workflow-run artifact plus the job summary — never as a release asset**.
+
+2. **Release lane** — `.github/workflows/release.yml` (publish job) runs the harness on the **exact candidate wheel and tarball the release is about to publish**: both artifacts are built first, the compatibility gate runs before any asset upload or registry publish, and a failing verdict stops the job — an incompatible candidate cannot reach the release. When the gate passes, the verified `release-report.md` and `release-report.json` are attached to **the same release** alongside the package assets they vouch for, so the results and the intentional language differences ship with the release (#339 acceptance criterion). The baseline resolves to the previously supported release (the tag being published is excluded from latest-release resolution). The attach steps additionally assert the report files exist (`test -f`) before uploading anything — the order guarantee is checkable, not just implied.
 
 ## Files
 

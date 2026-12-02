@@ -104,6 +104,33 @@ Out of scope (parent/other lanes): `workflow_node_conformance.py` +
     — **Consumers affected:** `runner.py`, CI summary, humans.
     — **Done:** JSON + Markdown renderers with asset table (sha256 + module origin), findings, known exceptions with tracker links, intentional-differences section, python-only scope section, evidence matrix; files: release-verify/report.py; fixes: none
 
+### Phase 7: Release-lane integration (requirements-gap fix on PR #346)
+
+- [x] **7.1** Extend the runner to verify exact pre-built release artifacts
+  (`--candidate-wheel` / `--candidate-tarball`, no source build) and to
+  resolve the baseline excluding the tag being published
+  (`--exclude-tag`).
+    — **Why:** The release lane must gate on the byte-exact artifacts it is
+      about to publish, against the previously supported release (the new
+      release already exists when the publish job runs).
+    — **Done when:** a provided-artifact run verifies sha256-identical
+      bytes (proven: f91611aa… matches the provided wheel) and
+      `--exclude-tag v1.13.0` resolves v1.12.0; both exercised locally.
+    — **Consumers affected:** release workflow publish job.
+- [x] **7.2** Fold the harness into `.github/workflows/release.yml`: build
+  the candidate wheel and tarball first, run the compatibility gate before
+  ANY asset upload or registry publish (a failing verdict blocks candidate
+  asset publication), then attach the verified JSON/Markdown report to the
+  same release with the package assets; attach steps assert the report
+  files exist (order guarantee); dispatch steps untouched.
+    — **Why:** PR-review gap — the ticket requires the results and
+      intentional language differences to ship WITH the package release;
+      a PR-run artifact or a static local snapshot does not satisfy that.
+    — **Done when:** the publish job's step order is build → gate →
+      attach → publish, action pins green, YAML valid, repository-dispatch
+      behavior unchanged.
+    — **Consumers affected:** every future SDK release.
+
 ## Trace
 
 GATE 694821c tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
@@ -281,3 +308,4 @@ GATE e9370fa tier=full lint=t(ruff+actionlint-via-CI-workflow-gate) typecheck=n.
 GATE 982e1bb tier=full lint=t(ruff scoped + eslint full) typecheck=t(tsc + tsc tests) build=t(tsup + poetry build) unit=t(py 1547 + ts 633) e2e=n.a — exit gate; release verification PASS 112/112 with self-check OK on this tree
 LOG commit-grouping deviation: Phase 3 commit carried Phase 4/5 files (pathspec-less git add -A staged the tree); content and PLAN ticks are correct, squash merge collapses the grouping — noted, not rewritten (no force-push)
 GATE 8d9987d tier=full lint=t(ruff+eslint) typecheck=t(tsc) build=t(runner builds) unit=t(py 1547 + ts 633 + rv 35) e2e=n.a — review-fix re-gate: loopback file-server path confinement (Minor); release verification re-run PASS 112/112 + self-check OK
+GATE ed5b3a3 tier=full lint=t(ruff+eslint) typecheck=t(tsc) build=t(runner builds + provided-artifact path) unit=t(py 1547 + ts 633 + rv 35) e2e=n.a — Phase 7 re-gate: release-lane integration; from-source run PASS 112/112, provided-artifact run PASS with sha-identical candidate, self-check OK
