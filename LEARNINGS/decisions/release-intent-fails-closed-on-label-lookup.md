@@ -33,3 +33,6 @@ accidental release is an incident.
 
 Evidence: `reusable-release.yml` release_intent step (fail-closed branch +
 warning), PLAN-261 1.2; simulation proof in PLAN-261 Trace (4.2).
+
+SDK #252 moved this policy to `betekk-gha` v1.32.5. The caller must set `release_label_on_dev: true`; the shared default still creates prereleases on ordinary `dev` pushes.
+The shared resolver also verifies the merged PR's target and exact merge SHA before trusting its labels.
