@@ -467,7 +467,8 @@ def http_exchange(base_url: str, request: dict[str, Any], timeout_s: float = HTT
 
 def _finish_exchange(status: int, headers: list[tuple[str, str]] | dict[str, str], body_bytes: bytes) -> HttpResult:
     """Normalize a completed exchange into an :class:`HttpResult`."""
-    lowered = {str(k).lower(): str(v) for k, v in headers}
+    items = headers.items() if isinstance(headers, dict) else headers
+    lowered = {str(k).lower(): str(v) for k, v in items}
     body_text = body_bytes.decode("utf-8", errors="replace")[:2048]
     body: Any = None
     if "application/json" in lowered.get("content-type", ""):

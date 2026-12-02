@@ -408,6 +408,10 @@ Each language SDK follows the same pattern:
 
 ## Utilities
 
+### Release Verification
+
+Before a release, the SDK's HTTP contracts are compared between the release-candidate artifacts and the supported baseline release over real loopback HTTP — same fixtures, both languages, installed artifacts only. See [`release-verify/README.md`](./release-verify/README.md); the report from each run lands as a workflow-run artifact and job summary on pull requests to `dev`.
+
 ### CLI Manifest Validation
 
 Node authors can validate their node definition offline without starting the server:

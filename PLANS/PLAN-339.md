@@ -110,7 +110,7 @@ GATE 694821c tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
 
 ### Phase 3: Runner + synthetic nodes
 
-- [ ] **3.1** Author `release-verify/nodes/python_handler.py` — synthetic
+- [x] **3.1** Author `release-verify/nodes/python_handler.py` — synthetic
   node module (kinds: echo, dryrun, failing, hooked, filecat, progress) that
   imports only the installed SDK, boots uvicorn on an ephemeral port,
   supports auth=api-key and dev-mode configs via env.
@@ -123,7 +123,8 @@ GATE 694821c tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
       `artefact-smoke-from-source-dir-tests-the-source-tree` (#303): no
       source-tree imports, proven not assumed.
     — **Consumers affected:** `runner.py` Python legs.
-- [ ] **3.2** Author `release-verify/nodes/ts_handler.mjs` — same six node
+    — **Done:** six node kinds as class-attribute manifests, uvicorn boot on ephemeral port with venv module-origin handshake; files: release-verify/nodes/python_handler.py; fixes: manifest must be a class attribute (__init_subclass__ validation)
+- [x] **3.2** Author `release-verify/nodes/ts_handler.mjs` — same six node
   kinds importing only `@betekk/canvastekk-workflow-sdk` (+ `/express`
   subpath) from the installed tarball, ephemeral port, auth middleware via
   `TekkNodeAuth.apiKey()`.
@@ -134,7 +135,8 @@ GATE 694821c tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
       isolated `node_modules` install directory (mirrors the Python
       origin-proof from #303's anti-pattern).
     — **Consumers affected:** `runner.py` TS legs.
-- [ ] **3.3** Implement `release-verify/runner.py` — CLI orchestration:
+    — **Done:** mirrored six kinds, Express boot on ephemeral port with node_modules origin handshake (RV_EXPECTED_NODE_MODULES_PREFIX); files: release-verify/nodes/ts_handler.mjs; fixes: ESM fs imports, boot from the isolated install copy not the repo copy
+- [x] **3.3** Implement `release-verify/runner.py` — CLI orchestration:
   build candidate wheel (`poetry build`) + tarball (`npm ci && npm run build
   && npm pack`), fetch baseline assets from the published release tag
   (sha256-verify the wheel), install each into isolated venvs/npm dirs, boot
@@ -148,6 +150,7 @@ GATE 694821c tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
       SHA256s and per-case evidence, and a forced incompatibility
       (self-check flag) flips the exit code to 1.
     — **Consumers affected:** CI workflow, operators.
+    — **Done:** full CLI runner: poetry build + npm pack candidate, gh baseline download with wheel sha256 verify, isolated venvs/npm installs, 4 legs x 2 configs, loopback file server + callback receiver, comparator + report + self-check flag; full local run 112/112 executed, 112 passed pins, verdict PASS, self-check OK; files: release-verify/runner.py, release-verify/contract_fixtures.py (header-dict fix), fixtures calibration (2 stable-divergence pins); fixes: origin ordering KeyError, dict header iteration, TS handler path, file-server directory, manifest class-attribute requirement
 
 ### Phase 4: Unit tests
 
@@ -269,3 +272,5 @@ GATE 694821c tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
 - **TS/Express 5 subtleties** (no auto-405, body-parse error shape): pinned
   as per-language expectations once observed stable in both versions.
 GATE fd293f6 tier=light lint=t(ruff scoped) typecheck=n.a build=- unit=n.a e2e=n.a
+GATE 601dfa0 tier=light lint=t(ruff scoped) typecheck=n.a build=t(poetry build + npm pack via runner) unit=n.a e2e=n.a — full 4-leg loopback run: 112/112 executed, 112 pins passed, verdict PASS, self-check OK
+LOG 6.1-early calibration: execute-account-id-malformed restructured (shared pin conflicted with overlay) and TS file-policy-block error_code pinned to IO_ERROR — both stable across baseline v1.13.0 and candidate (observed in runs 3-5); no candidate-vs-baseline regression was calibrated away

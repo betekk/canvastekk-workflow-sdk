@@ -281,8 +281,11 @@
         "headers": {"content-type": "application/json", "x-api-key": "$SYNTH_API_KEY", "x-account-id": "abc"},
         "body": {"run_id": "rv-run-1", "node_id": "rv-node-1", "inputs": {"message": "synthetic-42"}}
       },
-      "expect": {"status": 200, "body": {"status": "pass"}},
-      "expect_by_language": {"python": {"status": 400, "body_keys": ["detail"]}},
+      "expect": {"body_keys": ["detail"]},
+      "expect_by_language": {
+        "python": {"status": 400},
+        "typescript": {"status": 200, "body": {"status": "pass"}, "body_keys": ["status", "outputs"]}
+      },
       "known_divergence": {
         "description": "X-Account-Id parsing exists only in the Python adapter (DA-2242 adoption); the TypeScript adapter ignores the header. Engine callers send a valid numeric header, so the wire difference only surfaces on malformed input.",
         "tracker": null
@@ -386,10 +389,10 @@
       "expect": {"status": 200, "body": {"status": "fail"}},
       "expect_by_language": {
         "python": {"body_keys": ["error", "error_type"]},
-        "typescript": {"body": {"error_code": "NODE_IO_ERROR"}, "body_keys": ["error", "error_type", "error_code"]}
+        "typescript": {"body": {"error_code": "IO_ERROR"}, "body_keys": ["error", "error_type", "error_code"]}
       },
       "known_divergence": {
-        "description": "Python surfaces the URL-policy violation as a generic execution failure (raw ValueError from the policy guard); TypeScript wraps it as NodeIOError with error_code NODE_IO_ERROR and a URL_POLICY_BLOCKED sub_code detail. Both fail closed; the envelope detail differs.",
+        "description": "Python surfaces the URL-policy violation as a generic execution failure (raw ValueError from the policy guard); TypeScript wraps it as NodeIOError with error_code IO_ERROR and a URL_POLICY_BLOCKED sub_code detail. Both fail closed; the envelope detail differs. Pinned from observed baseline v1.13.0 and candidate behavior (stable across both).",
         "tracker": null
       }
     },
