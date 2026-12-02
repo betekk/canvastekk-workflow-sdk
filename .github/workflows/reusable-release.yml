@@ -1,0 +1,280 @@
+name: reusable-release
+
+on:
+  workflow_call:
+    inputs:
+      tag_prefix:
+        description: Version tag prefix
+        type: string
+        default: v
+      cliff_config:
+        description: Repo-relative path to the git-cliff config used for the release changelog
+        type: string
+        default: cliff.toml
+      runner_pool:
+        description: "'auto' = org runner probe (requires GH_APP_ID/GH_APP_PRIVATE_KEY vars); any other value is used as the literal runs-on label"
+        type: string
+        default: auto
+    outputs:
+      new_tag:
+        description: Minted version tag incl. prefix (e.g. v1.2.3, v1.2.3-dev.4); empty when no tag was minted
+        value: ${{ jobs.release.outputs.new_tag }}
+      new_version:
+        description: Minted version without the tag prefix (bare semver, e.g. 1.2.3, 1.2.3-dev.4)
+        value: ${{ jobs.release.outputs.new_version }}
+      is_release:
+        description: True when the pushed commit's merged PR carried the `release` label (release-PR merge); false on lookup failure — fail closed
+        value: ${{ jobs.release.outputs.is_release }}
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  pick-runner:
+    if: inputs.runner_pool == 'auto'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      labels: ${{ steps.pick.outputs.labels }}
+    steps:
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        id: app-token
+        continue-on-error: true
+        with:
+          client-id: ${{ vars.GH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: betekk
+      - id: pick
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          probe() {
+            gh api orgs/betekk/actions/runners --paginate \
+              --jq '[.runners[] | select(.labels[].name=="local") | select(.status=="online" and .busy==false)] | length' 2>/dev/null
+          }
+          # Retry: a transient API failure must not cost us the runner pool
+          # when runners are actually idle. --paginate applies the jq filter
+          # PER PAGE (one count line per page) — never capture that raw into
+          # a shell variable; awk sums the pages into one scalar. The
+          # `if pages=$(probe)` form keeps Actions' default `bash -e` from
+          # errexit-ing the retry/degrade machinery on a hard API failure.
+          idle=""
+          for attempt in 1 2 3; do
+            if pages=$(probe); then
+              idle=$(printf '%s\n' "$pages" | awk 'NR>0 { s+=$1 } END { print s+0 }')
+              if [ "$idle" -gt 0 ]; then break; fi
+            fi
+            sleep 2
+          done
+          if [ -n "$idle" ] && [ "$idle" -gt 0 ]; then
+            echo "Runner pool: $idle idle runner(s) — routing to self-hosted."
+            echo 'labels=["self-hosted","local"]' >> "$GITHUB_OUTPUT"
+          elif [ -z "$idle" ]; then
+            # Probe failed 3x: distinguish from a genuinely busy pool so the
+            # degradation is visible instead of silent.
+            echo "::warning::Runner probe failed after 3 attempts — degrading to ubuntu-24.04. Check GH_APP_ID / GH_APP_PRIVATE_KEY."
+            echo 'labels=["ubuntu-24.04"]' >> "$GITHUB_OUTPUT"
+          else
+            echo "Runner pool busy (0 idle) — routing to ubuntu-24.04."
+            echo 'labels=["ubuntu-24.04"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    name: Release
+    needs: [pick-runner]
+    if: ${{ always() && (needs.pick-runner.result == 'success' || needs.pick-runner.result == 'skipped') }}
+    runs-on: ${{ inputs.runner_pool == 'auto' && fromJSON(needs.pick-runner.outputs.labels) || inputs.runner_pool }}
+    timeout-minutes: 15
+    outputs:
+      new_tag: ${{ steps.tag_version.outputs.new_tag }}
+      new_version: ${{ steps.tag_version.outputs.new_version }}
+      is_release: ${{ steps.release_intent.outputs.is_release }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Determine pre-release suffix
+        id: prerelease
+        run: |
+          BRANCH="${GITHUB_REF_NAME}"
+          case "$BRANCH" in
+            dev)  SUFFIX="dev"  ;;
+            uat)  SUFFIX="uat"  ;;
+            beta) SUFFIX="beta" ;;
+            *)    SUFFIX="$BRANCH" ;;
+          esac
+          echo "suffix=$SUFFIX" >> "$GITHUB_OUTPUT"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          # Release intent no longer derives from branch name — it lives in
+          # the release_intent step below (merged-PR label lookup).
+
+      - name: Determine release intent and bump from merged PR labels
+        id: release_intent
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            // One lookup decides both WHETHER this push is a release merge
+            // and the bump size. Provenance: #172's resilient lookup pattern,
+            // semantics INVERTED — #172 could safely fall back to "patch" for
+            // bump SIZE, but release INTENT must FAIL CLOSED: a lookup
+            // failure or a PR-less push means "not a release", never a guess.
+            // An accidental release publishes unreviewed code; a missed
+            // release is a retry.
+            let labels = [];
+            let lookupFailed = false;
+            try {
+              const result = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                commit_sha: context.sha,
+              });
+              labels = result.data[0]?.labels?.map((l) => l.name) || [];
+            } catch (e) {
+              lookupFailed = true;
+              core.warning(`Release-intent label lookup failed (${e.message}) — failing closed, no release this push`);
+            }
+            core.info(`Merged-PR labels: ${JSON.stringify(labels)}`);
+            const isRelease = !lookupFailed && labels.includes("release");
+            let type = "patch";
+            if (labels.includes("major")) type = "major";
+            else if (labels.includes("minor")) type = "minor";
+            core.setOutput("is_release", isRelease);
+            core.setOutput("type", type);
+
+      - name: Bump version and push tag (release merges only)
+        id: tag_version
+        if: steps.release_intent.outputs.is_release == 'true'
+        uses: mathieudutour/github-tag-action@af99e60ce8132224b8e6ebab5023449fe256ed46 # v7.0.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          fetch_all_tags: true
+          # v6.2 renamed the inputs: `pre_release_suffix` no longer exists
+          # dev is the only lane; the step-level if means the action only
+          # ever runs on gated release-PR merges, so dev ∈ release_branches
+          # mints bare finals (ordinary pushes never reach this step).
+          release_branches: dev
+          tag_prefix: ${{ inputs.tag_prefix }}
+          default_bump: ${{ steps.release_intent.outputs.type || 'patch' }}
+
+      - name: Generate changelog (release merges only)
+        if: steps.release_intent.outputs.is_release == 'true' && steps.tag_version.outputs.new_tag != ''
+        id: changelog
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4
+        with:
+          config: ${{ inputs.cliff_config }}
+          # The checkout above predates the tag this run just pushed, so `--latest`
+          # resolves to the previous release. Name the range and the tag instead; this
+          # holds whether or not the new tag is visible in the workspace.
+          args: ${{ steps.tag_version.outputs.previous_tag }}..HEAD --tag "${{ steps.tag_version.outputs.new_tag }}" --strip header
+        env:
+          OUTPUT: cliff-changelog.md
+
+      - name: Create GitHub Release (release merges only)
+        if: steps.release_intent.outputs.is_release == 'true' && steps.tag_version.outputs.new_tag != ''
+        uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1.21.0
+        with:
+          tag: ${{ steps.tag_version.outputs.new_tag }}
+          name: ${{ steps.tag_version.outputs.new_tag }}
+          bodyFile: cliff-changelog.md
+          makeLatest: true
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Record the release in CHANGELOG.md (release merges only)
+        if: steps.release_intent.outputs.is_release == 'true' && steps.tag_version.outputs.new_tag != ''
+        # Best effort: the Release already exists and the publish must never depend on this file.
+        continue-on-error: true
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          CHANGELOG_FILE: CHANGELOG.md
+          SECTION_FILE: cliff-changelog.md
+          NEW_TAG: ${{ steps.tag_version.outputs.new_tag }}
+          NEW_VERSION: ${{ steps.tag_version.outputs.new_version }}
+          PREVIOUS_VERSION: ${{ steps.tag_version.outputs.previous_version }}
+        with:
+          script: |
+            const fs = require("fs");
+
+            const footer = "<!-- generated by git-cliff -->";
+            const { owner, repo } = context.repo;
+            const branch = context.ref.replace(/^refs\/heads\//, "");
+            const path = process.env.CHANGELOG_FILE;
+
+            // The section the changelog step just published on the Release.
+            const generated = fs.readFileSync(process.env.SECTION_FILE, "utf8");
+            if (!generated.includes(footer)) throw new Error(`${process.env.SECTION_FILE} has no git-cliff footer`);
+            const section = generated.slice(0, generated.lastIndexOf(footer)).replace(/\s+$/, "");
+
+            // The file as it is on the branch now, not the workspace copy, which may be older.
+            const { data: file } = await github.rest.repos.getContent({ owner, repo, path, ref: branch });
+            if (!file || file.type !== "file") throw new Error(`${path} is not a file on ${branch}`);
+            const current = Buffer.from(file.content, "base64").toString("utf8");
+
+            const first = current.match(/^## \[([^\]]+)\]/m);
+            if (!first) throw new Error(`${path} has no '## [version]' heading to insert above`);
+            if (first[1] === process.env.NEW_VERSION) {
+              core.info(`${path} already starts at [${first[1]}]; nothing to record`);
+              return;
+            }
+            if (first[1] !== process.env.PREVIOUS_VERSION) {
+              throw new Error(
+                `${path} starts at [${first[1]}] but ${process.env.NEW_TAG} follows v${process.env.PREVIOUS_VERSION}; record it by hand`,
+              );
+            }
+
+            // Insert above the first heading; every existing line stays byte for byte.
+            const updated = current.slice(0, first.index) + section + "\n\n\n" + current.slice(first.index);
+            await github.rest.repos.createOrUpdateFileContents({
+              owner,
+              repo,
+              path,
+              branch,
+              sha: file.sha,
+              message: `chore(release): record ${process.env.NEW_TAG} in ${path}`,
+              content: Buffer.from(updated, "utf8").toString("base64"),
+            });
+            core.notice(`Recorded ${process.env.NEW_TAG} at the top of ${path} on ${branch}`);
+
+      - name: Create GitHub prerelease (beta only)
+        if: steps.prerelease.outputs.branch == 'beta' && steps.tag_version.outputs.new_tag != ''
+        uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1.21.0
+        with:
+          tag: ${{ steps.tag_version.outputs.new_tag }}
+          name: ${{ steps.tag_version.outputs.new_tag }}
+          body: "Prerelease from the `beta` channel (external preview). Full changelog ships with the next final release."
+          makeLatest: false
+          prerelease: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  notify-failure:
+    name: Notify on failure
+    needs: [pick-runner, release]
+    if: ${{ always() && failure() }}
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: Open failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "Release failed on ${{ github.ref_name }}"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          existing=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "$TITLE in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" -R "$GITHUB_REPOSITORY" --body "Recurred on \`$GITHUB_REF_NAME\`: $RUN_URL"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "[CI]: $TITLE" --body "Release failure on \`$GITHUB_REF_NAME\` — investigate: $RUN_URL"
+          fi
