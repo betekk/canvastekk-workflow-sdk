@@ -1,0 +1,505 @@
+"""Unit tests for the SDK release verification harness (#339).
+
+Covers the pure logic of the harness: fixture-suite structure, the
+expectation evaluator, the comparator (including the acceptance criterion
+that a known incompatible change fails the check and that the tracker-#3745
+known exception cannot hide a new regression), the known-exceptions
+contract, and the report renderers.
+
+No network, no subprocesses: the full four-leg loopback run lives in the
+release-verify workflow and the runner itself.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+RV = REPO / "release-verify"
+
+pytestmark = pytest.mark.skipif(not RV.is_dir(), reason="release-verify/ absent (wheel-only checkout)")
+
+if RV.is_dir():
+    sys.path.insert(0, str(RV))
+    import compare as compare_mod  # noqa: E402
+    import contract_fixtures as cf  # noqa: E402
+    import report as report_mod  # noqa: E402
+
+SUITE_PATH = RV / "fixtures" / "http-contract-cases.json"
+EXCEPTIONS_PATH = RV / "known_exceptions.json"
+TRACKER_3745 = "betekk/canvastekk-tracker#3745"
+
+
+def _suite() -> dict[str, Any]:
+    return cf.load_suite(SUITE_PATH)
+
+
+def _exceptions() -> dict[str, Any]:
+    return cf.load_known_exceptions(EXCEPTIONS_PATH)
+
+
+def _case(suite: dict[str, Any], case_id: str) -> dict[str, Any]:
+    return next(case for case in suite["cases"] if case["id"] == case_id)
+
+
+def _legs(
+    case_id: str,
+    *,
+    config: str = "guarded",
+    observed: dict[str, Any] | None = None,
+    passed: bool = True,
+) -> dict[tuple[str, str, str], Any]:
+    """Four green leg outcomes for one case, optionally overridden."""
+    outcomes: dict[tuple[str, str, str], Any] = {}
+    for language in ("python", "typescript"):
+        for asset in ("baseline", "candidate"):
+            outcomes[(language, asset, case_id)] = cf.CaseOutcome(
+                case_id=case_id,
+                language=language,
+                asset=asset,
+                config=config,
+                passed=passed,
+                observed=observed if observed is not None else {"status": 200},
+            )
+    return outcomes
+
+
+def _green_suite_outcomes() -> dict[tuple[str, str, str], Any]:
+    """A full green run: every case passes with identical observations."""
+    outcomes: dict[tuple[str, str, str], Any] = {}
+    for case in _suite()["cases"]:
+        outcomes.update(_legs(case["id"], config=case["config"]))
+    return outcomes
+
+
+def _http(status: int, body: Any, headers: dict[str, str] | None = None) -> cf.HttpResult:
+    return cf.HttpResult(status=status, headers=headers or {}, body=body, body_text=json.dumps(body), error=None)
+
+
+# ---------------------------------------------------------------------------
+# 4.1 Fixture-suite structure
+# ---------------------------------------------------------------------------
+
+
+class TestFixtureSuite:
+    """The shipped fixture suite is structurally valid."""
+
+    def test_loads_with_unique_case_ids(self) -> None:
+        suite = _suite()
+        ids = [case["id"] for case in suite["cases"]]
+        assert len(ids) == len(set(ids))
+        assert len(ids) >= 25
+
+    def test_every_case_declares_config_node_and_expectation(self) -> None:
+        suite = _suite()
+        for case in suite["cases"]:
+            assert case["config"] in suite["configs"]
+            assert case["node"]
+            assert isinstance(case["expect"], dict)
+
+    def test_coverage_of_ticket_surface(self) -> None:
+        """Routes, auth, protocols, dry-run, envelopes, file/callback, hooks."""
+        suite = _suite()
+        ids = {case["id"] for case in suite["cases"]}
+        for required in (
+            "live-probe",
+            "ready-probe",
+            "health-probe",
+            "manifest-plain-routes",
+            "auth-missing-key",
+            "auth-wrong-key",
+            "execute-success",
+            "execute-protocol2",
+            "execute-dryrun-supported",
+            "execute-dryrun-unsupported",
+            "execute-node-failure",
+            "execute-missing-run-id",
+            "hook-no-override",
+            "hook-override",
+            "file-input-download",
+            "callback-progress-ping",
+        ):
+            assert required in ids, f"fixture case missing: {required}"
+
+    def test_hook_coverage_with_and_without_override(self) -> None:
+        suite = _suite()
+        hooked = {case["node"] for case in suite["cases"] if case["id"] == "hook-override"}
+        plain = {case["node"] for case in suite["cases"] if case["id"] == "hook-no-override"}
+        assert hooked != plain
+
+    def test_malformed_case_rejected_missing_id(self, tmp_path: Path) -> None:
+        bad = {"suite": "http-contract", "configs": {"guarded": {"env": {}}}, "cases": [{"config": "guarded"}]}
+        path = tmp_path / "bad-suite.json"
+        path.write_text(json.dumps(bad))
+        with pytest.raises(ValueError, match="missing 'id'"):
+            cf.load_suite(path)
+
+    def test_duplicate_case_ids_rejected(self, tmp_path: Path) -> None:
+        case = {"id": "x", "config": "guarded", "node": "echo", "request": {"method": "GET", "path": "/"}, "expect": {}}
+        bad = {"suite": "http-contract", "configs": {"guarded": {"env": {}}}, "cases": [case, dict(case)]}
+        path = tmp_path / "bad-suite.json"
+        path.write_text(json.dumps(bad))
+        with pytest.raises(ValueError, match="duplicate"):
+            cf.load_suite(path)
+
+    def test_unknown_language_overlay_rejected(self, tmp_path: Path) -> None:
+        case = {
+            "id": "x",
+            "config": "guarded",
+            "node": "echo",
+            "request": {"method": "GET", "path": "/"},
+            "expect": {},
+            "expect_by_language": {"rust": {}},
+        }
+        bad = {"suite": "http-contract", "configs": {"guarded": {"env": {}}}, "cases": [case]}
+        path = tmp_path / "bad-suite.json"
+        path.write_text(json.dumps(bad))
+        with pytest.raises(ValueError, match="unknown language"):
+            cf.load_suite(path)
+
+
+# ---------------------------------------------------------------------------
+# 4.2 Expectation evaluator
+# ---------------------------------------------------------------------------
+
+
+class TestExpectationEvaluator:
+    """evaluate_case applies status/body/keys/header/receiver pins."""
+
+    def test_body_subset_pass_captures_observation(self) -> None:
+        case = _case(_suite(), "execute-success")
+        result = _http(
+            200,
+            {
+                "execution_id": "e1",
+                "status": "pass",
+                "outputs": {"message": "synthetic-42"},
+                "token_usage": 0,
+                "duration_ms": 12,
+                "dry_run": False,
+            },
+            headers={"x-sdk-version": "1.13.0"},
+        )
+        outcome = cf.evaluate_case(case, "python", "baseline", result)
+        assert outcome.passed, outcome.reasons
+        assert outcome.observed["body"]["status"] == "pass"
+
+    def test_status_mismatch_reports_reason(self) -> None:
+        case = _case(_suite(), "live-probe")
+        outcome = cf.evaluate_case(case, "typescript", "candidate", _http(503, {"status": "alive"}))
+        assert not outcome.passed
+        assert any("status" in reason for reason in outcome.reasons)
+
+    def test_semver_token_wildcard_capture(self) -> None:
+        case = _case(_suite(), "sdk-version-header")
+        result = _http(200, {"status": "alive"}, headers={"x-sdk-version": "1.13.0"})
+        outcome = cf.evaluate_case(case, "python", "baseline", result)
+        assert outcome.passed, outcome.reasons
+        captured = outcome.observed["headers"]["x-sdk-version"]
+        assert captured == {"$wildcard": "SEMVER", "value": "1.13.0"}
+
+    def test_prefix_token(self) -> None:
+        case = _case(_suite(), "execute-dryrun-supported")
+        result = _http(200, {"execution_id": "dryrun-e1", "status": "pass", "dry_run": True, "token_usage": 0})
+        outcome = cf.evaluate_case(case, "python", "candidate", result)
+        assert outcome.passed, outcome.reasons
+
+    def test_body_key_missing(self) -> None:
+        case = _case(_suite(), "health-probe")
+        result = _http(200, {"status": "healthy"})
+        outcome = cf.evaluate_case(case, "python", "baseline", result)
+        assert not outcome.passed
+        assert any("node_id" in reason for reason in outcome.reasons)
+
+    def test_language_overlay_applies(self) -> None:
+        case = _case(_suite(), "execute-missing-run-id")
+        body = {"detail": "Request body failed validation"}
+        py = cf.evaluate_case(case, "python", "baseline", _http(422, body))
+        ts = cf.evaluate_case(case, "typescript", "baseline", _http(400, {"detail": "Invalid request body", "errors": []}))
+        assert py.passed, py.reasons
+        assert ts.passed, ts.reasons
+        assert not cf.evaluate_case(case, "python", "baseline", _http(400, body)).passed
+
+    def test_receiver_hit_and_miss(self) -> None:
+        case = _case(_suite(), "callback-progress-ping")
+        result = _http(200, {"status": "pass"})
+        hit = cf.ReceiverHit(path="/progress", body={"execution_id": "rv-exec-1", "percent": 50, "message": "halfway"})
+        outcome = cf.evaluate_case(case, "python", "baseline", result, hit)
+        assert outcome.passed, outcome.reasons
+        missed = cf.evaluate_case(case, "python", "baseline", result, None)
+        assert not missed.passed
+        assert any("receiver" in reason for reason in missed.reasons)
+
+    def test_transport_error_outcome(self) -> None:
+        case = _case(_suite(), "live-probe")
+        outcome = cf.evaluate_case(case, "python", "baseline", cf.HttpResult.from_error("connection refused"))
+        assert not outcome.passed
+        assert outcome.error == "connection refused"
+
+    def test_request_templating(self) -> None:
+        case = _case(_suite(), "auth-wrong-key")
+        request = cf.build_request(case, {"SYNTH_API_KEY": "k-1"})
+        assert request["headers"]["x-api-key"] == "rv-wrong-key"
+        guarded = cf.build_request(_case(_suite(), "auth-missing-key"), {"SYNTH_API_KEY": "k-1"})
+        assert "x-api-key" not in guarded["headers"]
+
+
+# ---------------------------------------------------------------------------
+# 4.3 Comparator
+# ---------------------------------------------------------------------------
+
+
+class TestComparator:
+    """The comparison gate: incompatible changes fail, exceptions stay honest."""
+
+    def _compare(self, outcomes: dict[tuple[str, str, str], Any]) -> Any:
+        return compare_mod.compare_suite(_suite()["cases"], outcomes, _exceptions())
+
+    def test_all_green_passes_with_exception_infos(self) -> None:
+        suite = _suite()
+        outcomes: dict[tuple[str, str, str], Any] = {}
+        for case in suite["cases"]:
+            outcomes.update(_legs(case["id"], config=case["config"]))
+        result = self._compare(outcomes)
+        assert result.verdict == "pass"
+        pinned = [f for f in result.findings if f.kind == "KNOWN_EXCEPTION_PINNED"]
+        assert {f.tracker for f in pinned} == {TRACKER_3745}
+
+    def test_known_incompatible_change_fails_the_check(self) -> None:
+        """AC: a known incompatible change makes the check fail."""
+        suite = _suite()
+        outcomes: dict[tuple[str, str, str], Any] = {}
+        for case in suite["cases"]:
+            outcomes.update(_legs(case["id"], config=case["config"]))
+        outcomes[("python", "candidate", "execute-success")] = cf.CaseOutcome(
+            case_id="execute-success", language="python", asset="candidate", config="guarded",
+            passed=False, reasons=["status: expected 200, got 500"], observed={"status": 500},
+        )
+        result = self._compare(outcomes)
+        assert result.verdict == "fail"
+        kinds = {f.kind for f in result.findings if f.severity == compare_mod.FATAL}
+        assert "REGRESSION" in kinds
+
+    def test_known_exception_drift_fails_with_tracker(self) -> None:
+        suite = _suite()
+        outcomes: dict[tuple[str, str, str], Any] = {}
+        for case in suite["cases"]:
+            outcomes.update(_legs(case["id"], config=case["config"]))
+        outcomes[("typescript", "candidate", "hook-no-override")] = cf.CaseOutcome(
+            case_id="hook-no-override", language="typescript", asset="candidate", config="guarded",
+            passed=False, reasons=["status: expected 501, got 500"], observed={"status": 500},
+        )
+        result = self._compare(outcomes)
+        assert result.verdict == "fail"
+        drift = [f for f in result.findings if f.kind == "KNOWN_EXCEPTION_DRIFT"]
+        assert drift and drift[0].tracker == TRACKER_3745
+
+    def test_exception_cannot_hide_new_regression(self) -> None:
+        """A #3745 drift plus an unrelated regression: both surface."""
+        suite = _suite()
+        outcomes: dict[tuple[str, str, str], Any] = {}
+        for case in suite["cases"]:
+            outcomes.update(_legs(case["id"], config=case["config"]))
+        outcomes[("typescript", "candidate", "hook-no-override")] = cf.CaseOutcome(
+            case_id="hook-no-override", language="typescript", asset="candidate", config="guarded",
+            passed=False, reasons=["status: expected 501, got 500"], observed={"status": 500},
+        )
+        outcomes[("typescript", "candidate", "execute-success")] = cf.CaseOutcome(
+            case_id="execute-success", language="typescript", asset="candidate", config="guarded",
+            passed=False, reasons=["status: expected 200, got 500"], observed={"status": 500},
+        )
+        result = self._compare(outcomes)
+        assert result.verdict == "fail"
+        kinds = {f.kind for f in result.findings if f.severity == compare_mod.FATAL}
+        assert "KNOWN_EXCEPTION_DRIFT" in kinds and "REGRESSION" in kinds
+
+    def test_improvement_is_nonfatal(self) -> None:
+        outcomes = _legs("execute-dryrun-unsupported")
+        outcomes[("typescript", "candidate", "execute-dryrun-unsupported")] = cf.CaseOutcome(
+            case_id="execute-dryrun-unsupported", language="typescript", asset="candidate", config="guarded",
+            passed=True, observed={"status": 200},
+        )
+        outcomes[("typescript", "baseline", "execute-dryrun-unsupported")] = cf.CaseOutcome(
+            case_id="execute-dryrun-unsupported", language="typescript", asset="baseline", config="guarded",
+            passed=False, reasons=["status: expected 200, got 500"], observed={"status": 500},
+        )
+        result = self._compare(outcomes)
+        assert result.verdict == "fail"  # baseline failing is itself fatal (EXPECTATION_UNMET)
+        kinds = {f.kind for f in result.findings}
+        assert "IMPROVEMENT" in kinds
+
+    def test_expectation_unmet_on_both_versions_fails(self) -> None:
+        outcomes = _legs("live-probe", passed=False)
+        result = self._compare(outcomes)
+        assert result.verdict == "fail"
+        assert {f.kind for f in result.findings if f.severity == compare_mod.FATAL} >= {"EXPECTATION_UNMET"}
+
+    def test_wildcard_pins_do_not_compare(self) -> None:
+        """sdk_version (SEMVER) legitimately differs between versions."""
+        outcomes = _green_suite_outcomes()
+        observed_113 = {"status": 200, "body": {"sdk_version": {"$wildcard": "SEMVER", "value": "1.13.0"}}}
+        observed_054 = {"status": 200, "body": {"sdk_version": {"$wildcard": "SEMVER", "value": "0.54.0"}}}
+        for language in ("python", "typescript"):
+            for asset in ("baseline", "candidate"):
+                outcomes[(language, asset, "manifest-plain-routes")] = cf.CaseOutcome(
+                    case_id="manifest-plain-routes", language=language, asset=asset, config="guarded",
+                    passed=True, observed=observed_113,
+                )
+        outcomes[("python", "candidate", "manifest-plain-routes")] = cf.CaseOutcome(
+            case_id="manifest-plain-routes", language="python", asset="candidate", config="guarded",
+            passed=True, observed=observed_054,
+        )
+        result = self._compare(outcomes)
+        assert result.verdict == "pass"
+
+    def test_new_language_divergence_fails(self) -> None:
+        outcomes = _green_suite_outcomes()
+        outcomes[("typescript", "candidate", "execute-success")] = cf.CaseOutcome(
+            case_id="execute-success", language="typescript", asset="candidate", config="guarded",
+            passed=True, observed={"status": 200, "body": {"status": "SUCCEEDED"}},
+        )
+        result = self._compare(outcomes)
+        assert result.verdict == "fail"
+        assert "NEW_DIVERGENCE" in {f.kind for f in result.findings if f.severity == compare_mod.FATAL}
+
+    def test_stable_language_divergence_warns(self) -> None:
+        outcomes = _green_suite_outcomes()
+        for asset in ("baseline", "candidate"):
+            outcomes[("typescript", asset, "execute-success")] = cf.CaseOutcome(
+                case_id="execute-success", language="typescript", asset=asset, config="guarded",
+                passed=True, observed={"status": 200, "body": {"status": "SUCCEEDED"}},
+            )
+        result = self._compare(outcomes)
+        assert result.verdict == "pass"
+        assert "STABLE_DIVERGENCE" in {f.kind for f in result.findings}
+
+    def test_convergence_is_info(self) -> None:
+        outcomes = _legs("execute-success", observed={"status": 200, "body": {"status": "pass"}})
+        outcomes[("typescript", "baseline", "execute-success")] = cf.CaseOutcome(
+            case_id="execute-success", language="typescript", asset="baseline", config="guarded",
+            passed=True, observed={"status": 200, "body": {"status": "SUCCEEDED"}},
+        )
+        result = self._compare(outcomes)
+        assert "CONVERGENCE" in {f.kind for f in result.findings}
+
+    def test_missing_leg_outcome_fails(self) -> None:
+        outcomes = _legs("live-probe")
+        del outcomes[("typescript", "candidate", "live-probe")]
+        result = self._compare(outcomes)
+        assert result.verdict == "fail"
+        assert "LEG_UNAVAILABLE" in {f.kind for f in result.findings if f.severity == compare_mod.FATAL}
+
+
+# ---------------------------------------------------------------------------
+# 4.4 Known-exceptions contract (tracker #3745 tracking requirement)
+# ---------------------------------------------------------------------------
+
+
+class TestKnownExceptionsContract:
+    """The shipped known-exceptions document stays honest."""
+
+    def test_hook_501_exception_tracks_3745(self) -> None:
+        exceptions = _exceptions()
+        entry = next(e for e in exceptions["known_exceptions"] if "3745" in e["tracker"])
+        assert "hook-no-override" in entry["case_ids"]
+        assert "manifest-plain-routes" in entry["case_ids"]
+        assert "typescript" in entry["languages"]
+
+    def test_exception_case_ids_exist_in_suite(self) -> None:
+        suite = _suite()
+        ids = {case["id"] for case in suite["cases"]}
+        for entry in _exceptions()["known_exceptions"]:
+            for case_id in entry["case_ids"]:
+                assert case_id in ids
+
+    def test_python_only_authoring_features_listed(self) -> None:
+        features = {f["feature"] for f in _exceptions()["python_only_authoring_features"]}
+        assert "CheckNodeBase" in features
+        assert "streaming check-result reader" in features
+        assert "deployment cleanup command" in features
+
+    def test_deployment_cleanup_explicitly_not_ported(self) -> None:
+        entry = next(
+            f for f in _exceptions()["python_only_authoring_features"] if f["feature"] == "deployment cleanup command"
+        )
+        assert "not ported to TypeScript" in entry["reason"]
+
+    def test_output_limit_parity_left_to_dedicated_lane(self) -> None:
+        """No output-limit case: TS output-limit parity is #340's lane, and the
+        comparison must not rely on that language split."""
+        ids = {case["id"] for case in _suite()["cases"]}
+        assert not any("output" in case_id for case_id in ids), (
+            "output-limit parity fixtures belong to #340 (feat/340); this suite must not pin them"
+        )
+        for case in _suite()["cases"]:
+            body = json.dumps(case.get("request", {}).get("body", {}))
+            assert "node_output_max_bytes" not in body and "output_limit" not in body
+
+
+# ---------------------------------------------------------------------------
+# 4.5 Report renderers
+# ---------------------------------------------------------------------------
+
+
+class TestReportRenderers:
+    """The report ties assets to evidence and carries the scope sections."""
+
+    def _assets(self) -> list[Any]:
+        return [
+            report_mod.AssetRecord(
+                "candidate", "python", "canvastekk_workflow_sdk-0.54.0-py3-none-any.whl", "a" * 64, "0.54.0",
+                "built-from-source (dev worktree)", "/venv-py/lib/site-packages/canvastekk_workflow_sdk/__init__.py",
+            ),
+            report_mod.AssetRecord(
+                "baseline", "python", "canvastekk_workflow_sdk-1.13.0-py3-none-any.whl", "b" * 64, "1.13.0",
+                "release v1.13.0", None,
+            ),
+        ]
+
+    def test_markdown_carries_asset_sha_and_tracker(self) -> None:
+        suite = _suite()
+        outcomes: dict[tuple[str, str, str], Any] = {}
+        for case in suite["cases"]:
+            outcomes.update(_legs(case["id"], config=case["config"]))
+        result = compare_mod.compare_suite(suite["cases"], outcomes, _exceptions())
+        markdown = report_mod.render_markdown(
+            result, self._assets(), outcomes, {"repo_commit": "abc1234", "baseline_tag": "v1.13.0",
+            "known_exceptions": _exceptions()}, suite["cases"],
+        )
+        assert "# SDK release verification report" in markdown
+        assert "canvastekk_workflow_sdk-1.13.0-py3-none-any.whl" in markdown
+        assert "bbbbbbbbbbbbbbbb" in markdown  # sha256 prefix in the asset table
+        assert TRACKER_3745 in markdown
+        assert "CheckNodeBase" in markdown
+        assert "Python-only" in markdown
+        assert "| Case |" in markdown
+
+    def test_markdown_scope_compliance_lines(self) -> None:
+        suite = _suite()
+        outcomes: dict[tuple[str, str, str], Any] = {}
+        for case in suite["cases"]:
+            outcomes.update(_legs(case["id"], config=case["config"]))
+        result = compare_mod.compare_suite(suite["cases"], outcomes, _exceptions())
+        markdown = report_mod.render_markdown(
+            result, self._assets(), outcomes, {"baseline_tag": "v1.13.0", "known_exceptions": _exceptions()},
+            suite["cases"],
+        )
+        assert "cuts no release" in markdown
+        assert "Point Cloud" in markdown
+
+    def test_json_round_trips(self) -> None:
+        suite = _suite()
+        outcomes: dict[tuple[str, str, str], Any] = {}
+        for case in suite["cases"]:
+            outcomes.update(_legs(case["id"], config=case["config"]))
+        result = compare_mod.compare_suite(suite["cases"], outcomes, _exceptions())
+        text = report_mod.render_json(result, self._assets(), outcomes, {"baseline_tag": "v1.13.0"})
+        document = json.loads(text)
+        assert document["verdict"] == result.verdict
+        assert len(document["assets"]) == 2
+        assert document["findings"] or result.verdict == "pass"

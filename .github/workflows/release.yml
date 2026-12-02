@@ -98,14 +98,93 @@ jobs:
               print('Pre-upload verification passed: all expected symbols present in wheel')
           "
 
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          registry-url: 'https://npm.pkg.github.com'
+          scope: '@betekk'
+
+      - name: Sync TS version files (package.json + lock, tag-derived)
+        working-directory: typescript
+        run: |
+          # bump_versions.py already stamped package.json and src/version.ts;
+          # npm version also syncs package-lock.json so `npm ci` sees a
+          # consistent pair. --no-git-tag-version keeps the runner tree clean.
+          npm version "${RELEASE_VERSION}" --no-git-tag-version --allow-same-version
+
+      - name: Install TypeScript dependencies
+        working-directory: typescript
+        run: npm ci --legacy-peer-deps
+
+      - name: Build TypeScript SDK
+        working-directory: typescript
+        run: npm run build
+
+      - name: Pack TypeScript SDK (release candidate tarball)
+        working-directory: typescript
+        run: |
+          # DA-2677: the packed tarball ships on the release so TS consumers
+          # can pin the exact released version via a public release-asset URL.
+          # Upload happens only AFTER the compatibility gate below passes —
+          # nothing is attached to the release before the wire contracts of
+          # these EXACT artifacts are verified against the supported baseline.
+          npm pack --pack-destination .
+          mv "betekk-canvastekk-workflow-sdk-${RELEASE_VERSION}.tgz" \
+             "canvastekk-workflow-sdk-${RELEASE_VERSION}.tgz"
+
+      - name: Release compatibility gate (HTTP contract comparison, #339)
+        # THE publication gate: the candidate wheel and tarball built above —
+        # byte-for-byte the artifacts this release would publish — are
+        # installed into isolated environments and compared against the
+        # previously supported baseline release over real loopback HTTP
+        # (shared fixtures, both languages, safe synthetic inputs and auth).
+        # A failing verdict exits non-zero and the job stops BEFORE any asset
+        # upload or registry publish: an incompatible candidate cannot reach
+        # the release. The verified report ships with the release assets.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEW_TAG: ${{ needs.release.outputs.new_tag }}
+        run: |
+          set -euo pipefail
+          python3 release-verify/runner.py \
+            --candidate-wheel "python/dist/canvastekk_workflow_sdk-${RELEASE_VERSION}-py3-none-any.whl" \
+            --candidate-tarball "typescript/canvastekk-workflow-sdk-${RELEASE_VERSION}.tgz" \
+            --exclude-tag "${NEW_TAG}" \
+            --work-dir "${RUNNER_TEMP}/rv-release-work" \
+            --report-dir "${RUNNER_TEMP}/rv-release-report" \
+            --self-check-incompatibility
+          cat "${RUNNER_TEMP}/rv-release-report/release-report.md" >> "${GITHUB_STEP_SUMMARY}"
+
       - name: Checksum and attach wheel to the GitHub Release
         working-directory: python
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # Order guard: the compatibility gate must have produced the report
+          # before ANY release asset is attached (belt-and-braces on step order).
+          test -f "${RUNNER_TEMP}/rv-release-report/release-report.md"
+          test -f "${RUNNER_TEMP}/rv-release-report/release-report.json"
           WHEEL_FILE=$(ls dist/*.whl)
           sha256sum "${WHEEL_FILE}" > "${WHEEL_FILE}.sha256"
           gh release upload "${NEW_TAG}" dist/*.whl dist/*.whl.sha256 --clobber
+
+      - name: Attach TypeScript SDK and the verification report to the GitHub Release
+        working-directory: typescript
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # DA-2677 tarball channel + the #339 report: the compatibility
+          # evidence (JSON + Markdown, tied to the exact asset sha256s) ships
+          # with the release alongside the package assets it vouches for.
+          test -f "${RUNNER_TEMP}/rv-release-report/release-report.md"
+          test -f "${RUNNER_TEMP}/rv-release-report/release-report.json"
+          gh release upload "${NEW_TAG}" \
+            "canvastekk-workflow-sdk-${RELEASE_VERSION}.tgz" \
+            "${RUNNER_TEMP}/rv-release-report/release-report.md" \
+            "${RUNNER_TEMP}/rv-release-report/release-report.json" \
+            --clobber
+
 
       - name: Pre-publish smoke test (local wheel install)
         working-directory: python
@@ -175,42 +254,6 @@ jobs:
           print('Post-publish verification passed: all canonical names resolve correctly')
           "
 
-
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-          registry-url: 'https://npm.pkg.github.com'
-          scope: '@betekk'
-
-      - name: Sync TS version files (package.json + lock, tag-derived)
-        working-directory: typescript
-        run: |
-          # bump_versions.py already stamped package.json and src/version.ts;
-          # npm version also syncs package-lock.json so `npm ci` sees a
-          # consistent pair. --no-git-tag-version keeps the runner tree clean.
-          npm version "${RELEASE_VERSION}" --no-git-tag-version --allow-same-version
-
-      - name: Install TypeScript dependencies
-        working-directory: typescript
-        run: npm ci --legacy-peer-deps
-
-      - name: Build TypeScript SDK
-        working-directory: typescript
-        run: npm run build
-
-      - name: Pack and attach TypeScript SDK to the GitHub Release
-        working-directory: typescript
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          # DA-2677: attach the packed tarball so TS consumers can pin the exact
-          # released version via a public release-asset URL (mirrors the python
-          # wheel channel; no registry token needed by consumers).
-          npm pack --pack-destination .
-          mv "betekk-canvastekk-workflow-sdk-${RELEASE_VERSION}.tgz" \
-             "canvastekk-workflow-sdk-${RELEASE_VERSION}.tgz"
-          gh release upload "${NEW_TAG}" "canvastekk-workflow-sdk-${RELEASE_VERSION}.tgz" --clobber
 
       - name: Publish TypeScript SDK to GitHub Packages
         continue-on-error: true

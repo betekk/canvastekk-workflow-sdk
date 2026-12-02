@@ -1,0 +1,2277 @@
+{
+  "assets": [
+    {
+      "filename": "canvastekk_workflow_sdk-0.54.0-py3-none-any.whl",
+      "label": "candidate",
+      "language": "python",
+      "module_origin": "/tmp/opencode/rv-339-final3/venv-py-candidate/lib/python3.12/site-packages/canvastekk_workflow_sdk/__init__.py",
+      "sha256": "f91611aa098d81caf975b64eda87ecb805c0c3d85129258ed8230af7228c4af6",
+      "source": "dev worktree (built from source)",
+      "version": "0.54.0"
+    },
+    {
+      "filename": "canvastekk_workflow_sdk-1.13.0-py3-none-any.whl",
+      "label": "baseline",
+      "language": "python",
+      "module_origin": "/tmp/opencode/rv-339-final3/venv-py-baseline/lib/python3.12/site-packages/canvastekk_workflow_sdk/__init__.py",
+      "sha256": "ad2d0e958af4cc469f889a4a62e6c5c2d58329bdf9bbeb7491e4d4e71f1dfa81",
+      "source": "release v1.13.0",
+      "version": "1.13.0"
+    },
+    {
+      "filename": "betekk-canvastekk-workflow-sdk-0.54.0.tgz",
+      "label": "candidate",
+      "language": "typescript",
+      "module_origin": "file:///tmp/opencode/rv-339-final3/ts-candidate/node_modules/@betekk/canvastekk-workflow-sdk/dist/express.js",
+      "sha256": "fec240c9bc81b0b139edf83840d34c136bd8db3d36e40123d624e02d434d17fb",
+      "source": "dev worktree (built from source)",
+      "version": "0.54.0"
+    },
+    {
+      "filename": "canvastekk-workflow-sdk-1.13.0.tgz",
+      "label": "baseline",
+      "language": "typescript",
+      "module_origin": "file:///tmp/opencode/rv-339-final3/ts-baseline/node_modules/@betekk/canvastekk-workflow-sdk/dist/express.js",
+      "sha256": "409f50eb41ee1fb1dd97961ef154096b6c60051007c97112b4fb7d4c380aa290",
+      "source": "release v1.13.0",
+      "version": "1.13.0"
+    }
+  ],
+  "evidence": {
+    "auth-missing-key": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "auth-missing-key",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 401
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "auth-missing-key",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 401
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "auth-missing-key",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 401
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "auth-missing-key",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 401
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "auth-wrong-key": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "auth-wrong-key",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 401
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "auth-wrong-key",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 401
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "auth-wrong-key",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 401
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "auth-wrong-key",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 401
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "callback-progress-ping": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "callback-progress-ping",
+        "config": "devmode",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "pass"
+          },
+          "receiver": {
+            "body": {
+              "execution_id": "rv-exec-1",
+              "message": "halfway",
+              "percent": 50
+            },
+            "path": "/progress",
+            "received": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "callback-progress-ping",
+        "config": "devmode",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "pass"
+          },
+          "receiver": {
+            "body": {
+              "execution_id": "rv-exec-1",
+              "message": "halfway",
+              "percent": 50
+            },
+            "path": "/progress",
+            "received": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "callback-progress-ping",
+        "config": "devmode",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "pass"
+          },
+          "receiver": {
+            "body": {
+              "execution_id": "rv-exec-1",
+              "message": "halfway",
+              "percent": 50
+            },
+            "path": "/progress",
+            "received": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "callback-progress-ping",
+        "config": "devmode",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "pass"
+          },
+          "receiver": {
+            "body": {
+              "execution_id": "rv-exec-1",
+              "message": "halfway",
+              "percent": 50
+            },
+            "path": "/progress",
+            "received": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "execute-account-id-malformed": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-account-id-malformed",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 400
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-account-id-malformed",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 400
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-account-id-malformed",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "pass"
+          },
+          "body_keys": {
+            "outputs": true,
+            "status": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-account-id-malformed",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "pass"
+          },
+          "body_keys": {
+            "outputs": true,
+            "status": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "execute-dryrun-supported": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-dryrun-supported",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "dry_run": true,
+            "execution_id": {
+              "$wildcard": "PREFIX:dryrun-",
+              "value": "dryrun-1594d284-7067-47cc-b233-5c64f9fc4e2d"
+            },
+            "status": "pass",
+            "token_usage": 0.0
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-dryrun-supported",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "dry_run": true,
+            "execution_id": {
+              "$wildcard": "PREFIX:dryrun-",
+              "value": "dryrun-07ba9925-5855-43d3-bfeb-62b1ce78af24"
+            },
+            "status": "pass",
+            "token_usage": 0.0
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-dryrun-supported",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "dry_run": true,
+            "execution_id": {
+              "$wildcard": "PREFIX:dryrun-",
+              "value": "dryrun-09c5375d-c255-4077-a9f2-3ae0dc8b2ea1"
+            },
+            "status": "pass",
+            "token_usage": 0
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-dryrun-supported",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "dry_run": true,
+            "execution_id": {
+              "$wildcard": "PREFIX:dryrun-",
+              "value": "dryrun-6186c8f4-e913-4c1e-a59a-d623c14c6913"
+            },
+            "status": "pass",
+            "token_usage": 0
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "execute-dryrun-unsupported": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-dryrun-unsupported",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "dry_run": true,
+            "error_code": "DRY_RUN_NOT_SUPPORTED",
+            "status": "fail"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-dryrun-unsupported",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "dry_run": true,
+            "error_code": "DRY_RUN_NOT_SUPPORTED",
+            "status": "fail"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-dryrun-unsupported",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "dry_run": true,
+            "error_code": "DRY_RUN_NOT_SUPPORTED",
+            "status": "fail"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-dryrun-unsupported",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "dry_run": true,
+            "error_code": "DRY_RUN_NOT_SUPPORTED",
+            "status": "fail"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "execute-malformed-json": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-malformed-json",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 400
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-malformed-json",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 400
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-malformed-json",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 500
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-malformed-json",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 500
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "execute-missing-run-id": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-missing-run-id",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 422
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-missing-run-id",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 422
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-missing-run-id",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body_keys": {
+            "detail": true,
+            "errors": true
+          },
+          "status": 400
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-missing-run-id",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body_keys": {
+            "detail": true,
+            "errors": true
+          },
+          "status": 400
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "execute-node-failure": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-node-failure",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "fail"
+          },
+          "body_keys": {
+            "error": true,
+            "error_type": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-node-failure",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "fail"
+          },
+          "body_keys": {
+            "error": true,
+            "error_type": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-node-failure",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "fail"
+          },
+          "body_keys": {
+            "error": true,
+            "error_type": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-node-failure",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "fail"
+          },
+          "body_keys": {
+            "error": true,
+            "error_type": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "execute-protocol-junk": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-protocol-junk",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "pass"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-protocol-junk",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "pass"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-protocol-junk",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "pass"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-protocol-junk",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "pass"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "execute-protocol2": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-protocol2",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "SUCCEEDED"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-protocol2",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "SUCCEEDED"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-protocol2",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "SUCCEEDED"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-protocol2",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "SUCCEEDED"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "execute-protocol3-capped": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-protocol3-capped",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "SUCCEEDED"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-protocol3-capped",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "SUCCEEDED"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-protocol3-capped",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "SUCCEEDED"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-protocol3-capped",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "SUCCEEDED"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "execute-success": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-success",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "dry_run": false,
+            "outputs": {
+              "message": "synthetic-42"
+            },
+            "status": "pass",
+            "token_usage": 0.0
+          },
+          "body_keys": {
+            "dry_run": true,
+            "duration_ms": true,
+            "execution_id": true,
+            "outputs": true,
+            "status": true,
+            "token_usage": true
+          },
+          "headers": {
+            "x-sdk-version": {
+              "$wildcard": "SEMVER",
+              "value": "1.13.0"
+            }
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-success",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "dry_run": false,
+            "outputs": {
+              "message": "synthetic-42"
+            },
+            "status": "pass",
+            "token_usage": 0.0
+          },
+          "body_keys": {
+            "dry_run": true,
+            "duration_ms": true,
+            "execution_id": true,
+            "outputs": true,
+            "status": true,
+            "token_usage": true
+          },
+          "headers": {
+            "x-sdk-version": {
+              "$wildcard": "SEMVER",
+              "value": "0.54.0"
+            }
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "execute-success",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "dry_run": false,
+            "outputs": {
+              "message": "synthetic-42"
+            },
+            "status": "pass",
+            "token_usage": 0
+          },
+          "body_keys": {
+            "dry_run": true,
+            "duration_ms": true,
+            "execution_id": true,
+            "outputs": true,
+            "status": true,
+            "token_usage": true
+          },
+          "headers": {
+            "x-sdk-version": {
+              "$wildcard": "SEMVER",
+              "value": "1.13.0"
+            }
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "execute-success",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "dry_run": false,
+            "outputs": {
+              "message": "synthetic-42"
+            },
+            "status": "pass",
+            "token_usage": 0
+          },
+          "body_keys": {
+            "dry_run": true,
+            "duration_ms": true,
+            "execution_id": true,
+            "outputs": true,
+            "status": true,
+            "token_usage": true
+          },
+          "headers": {
+            "x-sdk-version": {
+              "$wildcard": "SEMVER",
+              "value": "0.54.0"
+            }
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "file-input-download": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "file-input-download",
+        "config": "devmode",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "outputs": {
+              "bytes": 37,
+              "content": "release-verify synthetic payload 339\n"
+            },
+            "status": "pass"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "file-input-download",
+        "config": "devmode",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "outputs": {
+              "bytes": 37,
+              "content": "release-verify synthetic payload 339\n"
+            },
+            "status": "pass"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "file-input-download",
+        "config": "devmode",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "outputs": {
+              "bytes": 37,
+              "content": "release-verify synthetic payload 339\n"
+            },
+            "status": "pass"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "file-input-download",
+        "config": "devmode",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "outputs": {
+              "bytes": 37,
+              "content": "release-verify synthetic payload 339\n"
+            },
+            "status": "pass"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "file-input-policy-block": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "file-input-policy-block",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "fail"
+          },
+          "body_keys": {
+            "error": true,
+            "error_type": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "file-input-policy-block",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "fail"
+          },
+          "body_keys": {
+            "error": true,
+            "error_type": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "file-input-policy-block",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "error_code": "IO_ERROR",
+            "status": "fail"
+          },
+          "body_keys": {
+            "error": true,
+            "error_code": true,
+            "error_type": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "file-input-policy-block",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "error_code": "IO_ERROR",
+            "status": "fail"
+          },
+          "body_keys": {
+            "error": true,
+            "error_code": true,
+            "error_type": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "health-probe": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "health-probe",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "healthy"
+          },
+          "body_keys": {
+            "node_id": true,
+            "status": true,
+            "version": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "health-probe",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "healthy"
+          },
+          "body_keys": {
+            "node_id": true,
+            "status": true,
+            "version": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "health-probe",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "healthy"
+          },
+          "body_keys": {
+            "node_id": true,
+            "status": true,
+            "version": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "health-probe",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "healthy"
+          },
+          "body_keys": {
+            "node_id": true,
+            "status": true,
+            "version": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "hook-no-override": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "hook-no-override",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 501
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "hook-no-override",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 501
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "hook-no-override",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 501
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "hook-no-override",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body_keys": {
+            "detail": true
+          },
+          "status": 501
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "hook-override": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "hook-override",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "handled": true,
+            "received": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "hook-override",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "handled": true,
+            "received": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "hook-override",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "handled": true,
+            "received": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "hook-override",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "handled": true,
+            "received": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "live-probe": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "live-probe",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "alive"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "live-probe",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "alive"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "live-probe",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "alive"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "live-probe",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "alive"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "manifest-explicit-contract-routes": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "manifest-explicit-contract-routes",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "contract": {
+              "capabilities": {
+                "dry_run": true
+              },
+              "routes": [
+                "/execute",
+                "/health",
+                "/manifest",
+                "/metrics",
+                "/live",
+                "/ready"
+              ]
+            },
+            "mode": "production",
+            "slug": "release-verify-dryrun"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "manifest-explicit-contract-routes",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "contract": {
+              "capabilities": {
+                "dry_run": true
+              },
+              "routes": [
+                "/execute",
+                "/health",
+                "/manifest",
+                "/metrics",
+                "/live",
+                "/ready"
+              ]
+            },
+            "mode": "production",
+            "slug": "release-verify-dryrun"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "manifest-explicit-contract-routes",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "contract": {
+              "capabilities": {
+                "dry_run": true
+              },
+              "routes": [
+                "/execute",
+                "/health",
+                "/manifest",
+                "/metrics",
+                "/live",
+                "/ready"
+              ]
+            },
+            "mode": "production",
+            "slug": "release-verify-dryrun"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "manifest-explicit-contract-routes",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "contract": {
+              "capabilities": {
+                "dry_run": true
+              },
+              "routes": [
+                "/execute",
+                "/health",
+                "/manifest",
+                "/metrics",
+                "/live",
+                "/ready"
+              ]
+            },
+            "mode": "production",
+            "slug": "release-verify-dryrun"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "manifest-hooked-routes": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "manifest-hooked-routes",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "contract": {
+              "routes": [
+                "/execute",
+                "/health",
+                "/manifest",
+                "/hook",
+                "/metrics",
+                "/live",
+                "/ready"
+              ]
+            },
+            "slug": "release-verify-hooked"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "manifest-hooked-routes",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "contract": {
+              "routes": [
+                "/execute",
+                "/health",
+                "/manifest",
+                "/hook",
+                "/metrics",
+                "/live",
+                "/ready"
+              ]
+            },
+            "slug": "release-verify-hooked"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "manifest-hooked-routes",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "contract": {
+              "routes": [
+                "/execute",
+                "/health",
+                "/manifest",
+                "/hook",
+                "/metrics",
+                "/live",
+                "/ready"
+              ]
+            },
+            "slug": "release-verify-hooked"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "manifest-hooked-routes",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "contract": {
+              "routes": [
+                "/execute",
+                "/health",
+                "/manifest",
+                "/hook",
+                "/metrics",
+                "/live",
+                "/ready"
+              ]
+            },
+            "slug": "release-verify-hooked"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "manifest-mode-dev": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "manifest-mode-dev",
+        "config": "devmode",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "mode": "dev"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "manifest-mode-dev",
+        "config": "devmode",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "mode": "dev"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "manifest-mode-dev",
+        "config": "devmode",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "mode": "dev"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "manifest-mode-dev",
+        "config": "devmode",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "mode": "dev"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "manifest-plain-routes": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "manifest-plain-routes",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "contract": {
+              "routes": [
+                "/execute",
+                "/health",
+                "/manifest",
+                "/metrics",
+                "/live",
+                "/ready"
+              ]
+            },
+            "id": "release-verify-echo-v1.0.0",
+            "mode": "production",
+            "sdk_version": {
+              "$wildcard": "SEMVER",
+              "value": "1.13.0"
+            },
+            "slug": "release-verify-echo",
+            "version": "1.0.0"
+          },
+          "body_keys": {
+            "contract": true,
+            "id": true,
+            "mode": true,
+            "sdk_version": true,
+            "slug": true,
+            "version": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "manifest-plain-routes",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "contract": {
+              "routes": [
+                "/execute",
+                "/health",
+                "/manifest",
+                "/metrics",
+                "/live",
+                "/ready"
+              ]
+            },
+            "id": "release-verify-echo-v1.0.0",
+            "mode": "production",
+            "sdk_version": {
+              "$wildcard": "SEMVER",
+              "value": "0.54.0"
+            },
+            "slug": "release-verify-echo",
+            "version": "1.0.0"
+          },
+          "body_keys": {
+            "contract": true,
+            "id": true,
+            "mode": true,
+            "sdk_version": true,
+            "slug": true,
+            "version": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "manifest-plain-routes",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "contract": {
+              "routes": [
+                "/execute",
+                "/health",
+                "/manifest",
+                "/hook",
+                "/metrics",
+                "/live",
+                "/ready"
+              ]
+            },
+            "id": "release-verify-echo-v1.0.0",
+            "mode": "production",
+            "sdk_version": {
+              "$wildcard": "SEMVER",
+              "value": "1.13.0"
+            },
+            "slug": "release-verify-echo",
+            "version": "1.0.0"
+          },
+          "body_keys": {
+            "contract": true,
+            "id": true,
+            "mode": true,
+            "sdk_version": true,
+            "slug": true,
+            "version": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "manifest-plain-routes",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "contract": {
+              "routes": [
+                "/execute",
+                "/health",
+                "/manifest",
+                "/hook",
+                "/metrics",
+                "/live",
+                "/ready"
+              ]
+            },
+            "id": "release-verify-echo-v1.0.0",
+            "mode": "production",
+            "sdk_version": {
+              "$wildcard": "SEMVER",
+              "value": "0.54.0"
+            },
+            "slug": "release-verify-echo",
+            "version": "1.0.0"
+          },
+          "body_keys": {
+            "contract": true,
+            "id": true,
+            "mode": true,
+            "sdk_version": true,
+            "slug": true,
+            "version": true
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "method-not-allowed": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "method-not-allowed",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "status": 405
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "method-not-allowed",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "status": 405
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "method-not-allowed",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "status": 404
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "method-not-allowed",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "status": 404
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "metrics-probe": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "metrics-probe",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "metrics-probe",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "metrics-probe",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "metrics-probe",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "ready-probe": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "ready-probe",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "ready"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "ready-probe",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "body": {
+            "status": "ready"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "ready-probe",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "ready"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "ready-probe",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "body": {
+            "status": "ready"
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "sdk-version-header": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "sdk-version-header",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "headers": {
+            "x-sdk-version": {
+              "$wildcard": "SEMVER",
+              "value": "1.13.0"
+            }
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "sdk-version-header",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "headers": {
+            "x-sdk-version": {
+              "$wildcard": "SEMVER",
+              "value": "0.54.0"
+            }
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "sdk-version-header",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "headers": {
+            "x-sdk-version": {
+              "$wildcard": "SEMVER",
+              "value": "1.13.0"
+            }
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "sdk-version-header",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "headers": {
+            "x-sdk-version": {
+              "$wildcard": "SEMVER",
+              "value": "0.54.0"
+            }
+          },
+          "status": 200
+        },
+        "passed": true,
+        "reasons": []
+      }
+    },
+    "unknown-route": {
+      "python/baseline": {
+        "asset": "baseline",
+        "case_id": "unknown-route",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "status": 404
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "python/candidate": {
+        "asset": "candidate",
+        "case_id": "unknown-route",
+        "config": "guarded",
+        "error": null,
+        "language": "python",
+        "observed": {
+          "status": 404
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/baseline": {
+        "asset": "baseline",
+        "case_id": "unknown-route",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "status": 404
+        },
+        "passed": true,
+        "reasons": []
+      },
+      "typescript/candidate": {
+        "asset": "candidate",
+        "case_id": "unknown-route",
+        "config": "guarded",
+        "error": null,
+        "language": "typescript",
+        "observed": {
+          "status": 404
+        },
+        "passed": true,
+        "reasons": []
+      }
+    }
+  },
+  "findings": [
+    {
+      "case_id": "hook-no-override",
+      "kind": "KNOWN_EXCEPTION_PINNED",
+      "language": null,
+      "message": "known exception 'ts-hook-declared-but-501' holds: pinned behavior unchanged (hook-no-override, manifest-plain-routes)",
+      "severity": "info",
+      "tracker": "betekk/canvastekk-tracker#3745"
+    },
+    {
+      "case_id": "manifest-plain-routes",
+      "kind": "KNOWN_EXCEPTION_PINNED",
+      "language": null,
+      "message": "known exception 'ts-hook-declared-but-501' holds: pinned behavior unchanged (hook-no-override, manifest-plain-routes)",
+      "severity": "info",
+      "tracker": "betekk/canvastekk-tracker#3745"
+    }
+  ],
+  "generated_at": "2026-12-02T00:57:20.090048+00:00",
+  "known_exceptions": {
+    "description": "Known baseline exceptions and language-scope declarations for the release verification harness (#339). Exception entries annotate fixture cases whose current behavior is a known, tracked issue: the case pins remain the single source of truth for observed behavior, and a leg failing an exception-referenced case is classified as known-exception drift (fails the check) so the exception and its tracker stay honest. Fixing a tracked issue requires updating the fixture pins and this file in the same change.",
+    "known_exceptions": [
+      {
+        "case_ids": [
+          "hook-no-override",
+          "manifest-plain-routes"
+        ],
+        "description": "The default TypeScript node advertises /hook in the served contract (SDK_SERVED_CONTRACT_ROUTES) while the default hook() serves 501 Not Implemented, so the engine's registration presence gate (every declared route answers non-5xx) rejects SDK-served TypeScript nodes without a hook() override. Python filters /hook from the declared contract for nodes without an override (since 0.67.0) but still mounts the route; both languages answer 501 on POST /hook when the override is absent.",
+        "follow_up": "Tracked in betekk/canvastekk-tracker#3745: stamp /hook into the served contract only when the node class overrides BaseNode.hook(). When that lands, manifest-plain-routes pins and this entry must be updated in the same change; until then the pinned values keep the divergence visible in every release report and any drift beyond the pinned values fails the check.",
+        "id": "ts-hook-declared-but-501",
+        "languages": [
+          "typescript"
+        ],
+        "tracker": "betekk/canvastekk-tracker#3745"
+      }
+    ],
+    "python_only_authoring_features": [
+      {
+        "feature": "CheckNodeBase",
+        "reason": "Python-only authoring base class for check-style nodes; an authoring surface, not a wire contract. Not ported to TypeScript."
+      },
+      {
+        "feature": "streaming check-result reader",
+        "reason": "Python-only authoring/reader API for streaming check results; not part of the HTTP node contract compared by this suite."
+      },
+      {
+        "feature": "deployment cleanup command",
+        "reason": "Python-only deployment cleanup; explicitly not ported to TypeScript to satisfy parity (issue #339 acceptance criterion)."
+      }
+    ],
+    "schema_version": 1
+  },
+  "meta": {
+    "baseline_tag": "v1.13.0",
+    "candidate_source": "dev worktree (built from source)",
+    "known_exceptions": {
+      "description": "Known baseline exceptions and language-scope declarations for the release verification harness (#339). Exception entries annotate fixture cases whose current behavior is a known, tracked issue: the case pins remain the single source of truth for observed behavior, and a leg failing an exception-referenced case is classified as known-exception drift (fails the check) so the exception and its tracker stay honest. Fixing a tracked issue requires updating the fixture pins and this file in the same change.",
+      "known_exceptions": [
+        {
+          "case_ids": [
+            "hook-no-override",
+            "manifest-plain-routes"
+          ],
+          "description": "The default TypeScript node advertises /hook in the served contract (SDK_SERVED_CONTRACT_ROUTES) while the default hook() serves 501 Not Implemented, so the engine's registration presence gate (every declared route answers non-5xx) rejects SDK-served TypeScript nodes without a hook() override. Python filters /hook from the declared contract for nodes without an override (since 0.67.0) but still mounts the route; both languages answer 501 on POST /hook when the override is absent.",
+          "follow_up": "Tracked in betekk/canvastekk-tracker#3745: stamp /hook into the served contract only when the node class overrides BaseNode.hook(). When that lands, manifest-plain-routes pins and this entry must be updated in the same change; until then the pinned values keep the divergence visible in every release report and any drift beyond the pinned values fails the check.",
+          "id": "ts-hook-declared-but-501",
+          "languages": [
+            "typescript"
+          ],
+          "tracker": "betekk/canvastekk-tracker#3745"
+        }
+      ],
+      "python_only_authoring_features": [
+        {
+          "feature": "CheckNodeBase",
+          "reason": "Python-only authoring base class for check-style nodes; an authoring surface, not a wire contract. Not ported to TypeScript."
+        },
+        {
+          "feature": "streaming check-result reader",
+          "reason": "Python-only authoring/reader API for streaming check results; not part of the HTTP node contract compared by this suite."
+        },
+        {
+          "feature": "deployment cleanup command",
+          "reason": "Python-only deployment cleanup; explicitly not ported to TypeScript to satisfy parity (issue #339 acceptance criterion)."
+        }
+      ],
+      "schema_version": 1
+    },
+    "repo_commit": "752fc8c"
+  },
+  "verdict": "pass"
+}

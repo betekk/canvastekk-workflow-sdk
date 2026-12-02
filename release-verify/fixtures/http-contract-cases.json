@@ -1,0 +1,445 @@
+{
+  "suite": "http-contract",
+  "schema_version": 1,
+  "description": "Shared HTTP contract fixtures for SDK release verification (#339). The same suite runs against nodes built from release-candidate wheel/tarball contents and supported baseline release assets, in both languages, over real loopback HTTP with safe synthetic inputs and auth. Evaluation and comparison semantics live in release-verify/contract_fixtures.py and release-verify/compare.py.",
+  "context": {
+    "synthetic_api_key": "rv-synthetic-key-339",
+    "file_payload": "release-verify synthetic payload 339\n"
+  },
+  "configs": {
+    "guarded": {
+      "description": "api-key auth enabled, production mode, URL policy enforced (no dev-mode bypass).",
+      "env": {
+        "CANVASTEKK_API_KEY": "$SYNTH_API_KEY",
+        "CANVASTEKK_NODE_ENV": "production"
+      }
+    },
+    "devmode": {
+      "description": "dev mode: authentication bypassed by design, URL policy tolerates http for loopback file inputs and callback pings.",
+      "env": {
+        "CANVASTEKK_DEV_MODE": "1",
+        "CANVASTEKK_NODE_ENV": "dev"
+      }
+    }
+  },
+  "language_scope": {
+    "shared_wire": "Every case is a shared wire contract unless it carries expect_by_language or known_divergence; those mark documented intentional language differences.",
+    "python_only_authoring_features_note": "Python-only authoring features (CheckNodeBase, the streaming check-result reader, deployment cleanup) are authoring surfaces, not wire contracts; they are listed in known_exceptions.json and are not ported to TypeScript for parity."
+  },
+  "cases": [
+    {
+      "id": "live-probe",
+      "group": "routes",
+      "config": "guarded",
+      "node": "echo",
+      "description": "Liveness route answers 200 with the alive marker.",
+      "request": {"method": "GET", "path": "/live", "headers": {"x-api-key": "$SYNTH_API_KEY"}},
+      "expect": {"status": 200, "body": {"status": "alive"}}
+    },
+    {
+      "id": "ready-probe",
+      "group": "routes",
+      "config": "guarded",
+      "node": "echo",
+      "description": "Readiness route answers 200 with the ready marker.",
+      "request": {"method": "GET", "path": "/ready", "headers": {"x-api-key": "$SYNTH_API_KEY"}},
+      "expect": {"status": 200, "body": {"status": "ready"}}
+    },
+    {
+      "id": "health-probe",
+      "group": "routes",
+      "config": "guarded",
+      "node": "echo",
+      "description": "Health route aggregates health_check() into a healthy status with identity fields.",
+      "request": {"method": "GET", "path": "/health", "headers": {"x-api-key": "$SYNTH_API_KEY"}},
+      "expect": {"status": 200, "body": {"status": "healthy"}, "body_keys": ["status", "node_id", "version"]}
+    },
+    {
+      "id": "metrics-probe",
+      "group": "routes",
+      "config": "guarded",
+      "node": "echo",
+      "description": "Metrics route answers 200 with an execution metrics summary body.",
+      "request": {"method": "GET", "path": "/metrics", "headers": {"x-api-key": "$SYNTH_API_KEY"}},
+      "expect": {"status": 200}
+    },
+    {
+      "id": "sdk-version-header",
+      "group": "routes",
+      "config": "guarded",
+      "node": "echo",
+      "description": "Every response carries the X-SDK-Version header with a semantic version.",
+      "request": {"method": "GET", "path": "/live", "headers": {"x-api-key": "$SYNTH_API_KEY"}},
+      "expect": {"status": 200, "headers": {"x-sdk-version": "SEMVER"}}
+    },
+    {
+      "id": "manifest-plain-routes",
+      "group": "routes",
+      "config": "guarded",
+      "node": "echo",
+      "description": "Manifest serves identity, injected sdk_version/mode, and the effective contract routes. Python filters /hook from the declared routes of a node without a hook() override; TypeScript still declares it while serving 501 (tracker #3745).",
+      "request": {"method": "GET", "path": "/manifest", "headers": {"x-api-key": "$SYNTH_API_KEY"}},
+      "expect": {
+        "status": 200,
+        "body": {
+          "id": "release-verify-echo-v1.0.0",
+          "slug": "release-verify-echo",
+          "version": "1.0.0",
+          "mode": "production",
+          "sdk_version": "SEMVER"
+        },
+        "body_keys": ["id", "slug", "version", "sdk_version", "mode", "contract"]
+      },
+      "expect_by_language": {
+        "python": {"body": {"contract": {"routes": ["/execute", "/health", "/manifest", "/metrics", "/live", "/ready"]}}},
+        "typescript": {"body": {"contract": {"routes": ["/execute", "/health", "/manifest", "/hook", "/metrics", "/live", "/ready"]}}
+        }
+      },
+      "known_divergence": {
+        "description": "TypeScript advertises /hook in the served contract while the default hook() serves 501; Python filters the declaration for nodes without an override. The engine's registration presence gate rejects declared routes answering 5xx.",
+        "tracker": "betekk/canvastekk-tracker#3745"
+      }
+    },
+    {
+      "id": "manifest-explicit-contract-routes",
+      "group": "routes",
+      "config": "guarded",
+      "node": "dryrun",
+      "description": "A node that declares an explicit contract serves exactly the declared routes in both languages.",
+      "request": {"method": "GET", "path": "/manifest", "headers": {"x-api-key": "$SYNTH_API_KEY"}},
+      "expect": {
+        "status": 200,
+        "body": {
+          "slug": "release-verify-dryrun",
+          "mode": "production",
+          "contract": {"routes": ["/execute", "/health", "/manifest", "/metrics", "/live", "/ready"], "capabilities": {"dry_run": true}}
+        }
+      }
+    },
+    {
+      "id": "manifest-hooked-routes",
+      "group": "routes",
+      "config": "guarded",
+      "node": "hooked",
+      "description": "A node with a hook() override declares and serves /hook in both languages.",
+      "request": {"method": "GET", "path": "/manifest", "headers": {"x-api-key": "$SYNTH_API_KEY"}},
+      "expect": {
+        "status": 200,
+        "body": {"slug": "release-verify-hooked", "contract": {"routes": ["/execute", "/health", "/manifest", "/hook", "/metrics", "/live", "/ready"]}}
+      }
+    },
+    {
+      "id": "auth-missing-key",
+      "group": "auth",
+      "config": "guarded",
+      "node": "echo",
+      "description": "A request without the api key is rejected with 401.",
+      "request": {
+        "method": "POST",
+        "path": "/execute",
+        "headers": {"content-type": "application/json"},
+        "body": {"run_id": "rv-run-1", "node_id": "rv-node-1", "inputs": {"message": "synthetic-42"}}
+      },
+      "expect": {"status": 401, "body_keys": ["detail"]}
+    },
+    {
+      "id": "auth-wrong-key",
+      "group": "auth",
+      "config": "guarded",
+      "node": "echo",
+      "description": "A request with an invalid api key is rejected with 401.",
+      "request": {
+        "method": "POST",
+        "path": "/execute",
+        "headers": {"content-type": "application/json", "x-api-key": "rv-wrong-key"},
+        "body": {"run_id": "rv-run-1", "node_id": "rv-node-1", "inputs": {"message": "synthetic-42"}}
+      },
+      "expect": {"status": 401, "body_keys": ["detail"]}
+    },
+    {
+      "id": "execute-success",
+      "group": "execution",
+      "config": "guarded",
+      "node": "echo",
+      "description": "A valid execution request returns the success envelope with outputs and zero token usage.",
+      "request": {
+        "method": "POST",
+        "path": "/execute",
+        "headers": {"content-type": "application/json", "x-api-key": "$SYNTH_API_KEY"},
+        "body": {"run_id": "rv-run-1", "node_id": "rv-node-1", "inputs": {"message": "synthetic-42"}}
+      },
+      "expect": {
+        "status": 200,
+        "body": {"status": "pass", "outputs": {"message": "synthetic-42"}, "dry_run": false, "token_usage": 0},
+        "body_keys": ["execution_id", "status", "outputs", "token_usage", "duration_ms", "dry_run"],
+        "headers": {"x-sdk-version": "SEMVER"}
+      }
+    },
+    {
+      "id": "execute-protocol2",
+      "group": "protocol",
+      "config": "guarded",
+      "node": "echo",
+      "description": "X-Node-Protocol: 2 renames the outcome to the protocol-2 vocabulary.",
+      "request": {
+        "method": "POST",
+        "path": "/execute",
+        "headers": {"content-type": "application/json", "x-api-key": "$SYNTH_API_KEY", "x-node-protocol": "2"},
+        "body": {"run_id": "rv-run-1", "node_id": "rv-node-1", "inputs": {"message": "synthetic-42"}}
+      },
+      "expect": {"status": 200, "body": {"status": "SUCCEEDED"}}
+    },
+    {
+      "id": "execute-protocol3-capped",
+      "group": "protocol",
+      "config": "guarded",
+      "node": "echo",
+      "description": "A protocol version above the SDK maximum caps to the highest supported vocabulary.",
+      "request": {
+        "method": "POST",
+        "path": "/execute",
+        "headers": {"content-type": "application/json", "x-api-key": "$SYNTH_API_KEY", "x-node-protocol": "3"},
+        "body": {"run_id": "rv-run-1", "node_id": "rv-node-1", "inputs": {"message": "synthetic-42"}}
+      },
+      "expect": {"status": 200, "body": {"status": "SUCCEEDED"}}
+    },
+    {
+      "id": "execute-protocol-junk",
+      "group": "protocol",
+      "config": "guarded",
+      "node": "echo",
+      "description": "A malformed protocol header degrades to protocol 1 vocabulary.",
+      "request": {
+        "method": "POST",
+        "path": "/execute",
+        "headers": {"content-type": "application/json", "x-api-key": "$SYNTH_API_KEY", "x-node-protocol": "banana"},
+        "body": {"run_id": "rv-run-1", "node_id": "rv-node-1", "inputs": {"message": "synthetic-42"}}
+      },
+      "expect": {"status": 200, "body": {"status": "pass"}}
+    },
+    {
+      "id": "execute-missing-run-id",
+      "group": "validation",
+      "config": "guarded",
+      "node": "echo",
+      "description": "A body missing the required run_id fails request validation. Python answers 422 (pydantic), TypeScript 400 (zod) with an errors list.",
+      "request": {
+        "method": "POST",
+        "path": "/execute",
+        "headers": {"content-type": "application/json", "x-api-key": "$SYNTH_API_KEY"},
+        "body": {"node_id": "rv-node-1", "inputs": {"message": "synthetic-42"}}
+      },
+      "expect": {"body_keys": ["detail"]},
+      "expect_by_language": {"python": {"status": 422}, "typescript": {"status": 400, "body_keys": ["detail", "errors"]}},
+      "known_divergence": {
+        "description": "Validation-framework difference: pydantic 422 vs zod 400 with an issues array. Status class and presence of detail are shared; exact code and errors shape are language-specific.",
+        "tracker": null
+      }
+    },
+    {
+      "id": "execute-malformed-json",
+      "group": "validation",
+      "config": "guarded",
+      "node": "echo",
+      "description": "A malformed JSON body is rejected before validation. Python answers 400 with the invalid-JSON detail; Express body parsing routes the error to the generic error handler (calibrated from observed baseline behavior).",
+      "request": {
+        "method": "POST",
+        "path": "/execute",
+        "headers": {"content-type": "application/json", "x-api-key": "$SYNTH_API_KEY"},
+        "raw_body": "{\"run_id\": \"rv-run-1\", "
+      },
+      "expect": {"body_keys": ["detail"]},
+      "expect_by_language": {"python": {"status": 400}, "typescript": {"status": 500}},
+      "known_divergence": {
+        "description": "Malformed JSON handling differs: FastAPI's route-level try/except answers 400; Express 5 hands the body-parse error to the SDK error middleware which answers 500. Stable across baseline and candidate.",
+        "tracker": null
+      }
+    },
+    {
+      "id": "execute-node-failure",
+      "group": "execution",
+      "config": "guarded",
+      "node": "failing",
+      "description": "A node that raises during execute returns the failure envelope over HTTP 200.",
+      "request": {
+        "method": "POST",
+        "path": "/execute",
+        "headers": {"content-type": "application/json", "x-api-key": "$SYNTH_API_KEY"},
+        "body": {"run_id": "rv-run-1", "node_id": "rv-node-1", "inputs": {}}
+      },
+      "expect": {"status": 200, "body": {"status": "fail"}, "body_keys": ["error", "error_type"]}
+    },
+    {
+      "id": "execute-account-id-malformed",
+      "group": "validation",
+      "config": "guarded",
+      "node": "echo",
+      "description": "A malformed X-Account-Id header is rejected by Python with 400; TypeScript does not parse the header and executes normally (documented divergence).",
+      "request": {
+        "method": "POST",
+        "path": "/execute",
+        "headers": {"content-type": "application/json", "x-api-key": "$SYNTH_API_KEY", "x-account-id": "abc"},
+        "body": {"run_id": "rv-run-1", "node_id": "rv-node-1", "inputs": {"message": "synthetic-42"}}
+      },
+      "expect": {"body_keys": ["detail"]},
+      "expect_by_language": {
+        "python": {"status": 400},
+        "typescript": {"status": 200, "body": {"status": "pass"}, "body_keys": ["status", "outputs"]}
+      },
+      "known_divergence": {
+        "description": "X-Account-Id parsing exists only in the Python adapter (DA-2242 adoption); the TypeScript adapter ignores the header. Engine callers send a valid numeric header, so the wire difference only surfaces on malformed input.",
+        "tracker": null
+      }
+    },
+    {
+      "id": "execute-dryrun-unsupported",
+      "group": "dry-run",
+      "config": "guarded",
+      "node": "echo",
+      "description": "dry_run=true against a node that does not declare the capability fails with DRY_RUN_NOT_SUPPORTED and dry_run=true in the envelope.",
+      "request": {
+        "method": "POST",
+        "path": "/execute",
+        "headers": {"content-type": "application/json", "x-api-key": "$SYNTH_API_KEY"},
+        "body": {"run_id": "rv-run-1", "node_id": "rv-node-1", "dry_run": true, "inputs": {"message": "synthetic-42"}}
+      },
+      "expect": {"status": 200, "body": {"status": "fail", "error_code": "DRY_RUN_NOT_SUPPORTED", "dry_run": true}}
+    },
+    {
+      "id": "execute-dryrun-supported",
+      "group": "dry-run",
+      "config": "guarded",
+      "node": "dryrun",
+      "description": "dry_run=true against a node declaring the capability passes with zero usage and a dryrun- namespaced execution id.",
+      "request": {
+        "method": "POST",
+        "path": "/execute",
+        "headers": {"content-type": "application/json", "x-api-key": "$SYNTH_API_KEY"},
+        "body": {"run_id": "rv-run-1", "node_id": "rv-node-1", "dry_run": true, "inputs": {"message": "synthetic-42"}}
+      },
+      "expect": {
+        "status": 200,
+        "body": {"status": "pass", "dry_run": true, "token_usage": 0, "execution_id": "PREFIX:dryrun-"}
+      }
+    },
+    {
+      "id": "hook-no-override",
+      "group": "hook",
+      "config": "guarded",
+      "node": "echo",
+      "description": "POST /hook on a node without a hook() override answers 501 in both languages. On TypeScript the route is also declared in the contract (tracker #3745); on Python it is mounted but not declared.",
+      "request": {
+        "method": "POST",
+        "path": "/hook",
+        "headers": {"content-type": "application/json", "x-api-key": "$SYNTH_API_KEY"},
+        "body": {"event": "synthetic"}
+      },
+      "expect": {"status": 501, "body_keys": ["detail"]},
+      "known_issue": "betekk/canvastekk-tracker#3745"
+    },
+    {
+      "id": "hook-override",
+      "group": "hook",
+      "config": "guarded",
+      "node": "hooked",
+      "description": "POST /hook on a node with a hook() override returns the handler's result.",
+      "request": {
+        "method": "POST",
+        "path": "/hook",
+        "headers": {"content-type": "application/json", "x-api-key": "$SYNTH_API_KEY"},
+        "body": {"event": "synthetic"}
+      },
+      "expect": {"status": 200, "body": {"received": true, "handled": true}}
+    },
+    {
+      "id": "unknown-route",
+      "group": "routes",
+      "config": "guarded",
+      "node": "echo",
+      "description": "An undeclared route answers 404 in both languages.",
+      "request": {"method": "GET", "path": "/not-a-route", "headers": {"x-api-key": "$SYNTH_API_KEY"}},
+      "expect": {"status": 404}
+    },
+    {
+      "id": "method-not-allowed",
+      "group": "routes",
+      "config": "guarded",
+      "node": "echo",
+      "description": "GET /execute is rejected: FastAPI answers 405; Express has no automatic 405 and answers 404.",
+      "request": {"method": "GET", "path": "/execute", "headers": {"x-api-key": "$SYNTH_API_KEY"}},
+      "expect": {"status": 404},
+      "expect_by_language": {"python": {"status": 405}},
+      "known_divergence": {
+        "description": "Framework difference: FastAPI derives 405 from the route table; Express without an explicit handler answers 404.",
+        "tracker": null
+      }
+    },
+    {
+      "id": "file-input-policy-block",
+      "group": "file",
+      "config": "guarded",
+      "node": "filecat",
+      "description": "In guarded mode a plain http:// file input URL violates the SSRF policy (http tolerated only in dev mode): execution fails with the failure envelope instead of downloading.",
+      "request": {
+        "method": "POST",
+        "path": "/execute",
+        "headers": {"content-type": "application/json", "x-api-key": "$SYNTH_API_KEY"},
+        "body": {"run_id": "rv-run-1", "node_id": "rv-node-1", "inputs": {"file": "$FILE_URL"}}
+      },
+      "expect": {"status": 200, "body": {"status": "fail"}},
+      "expect_by_language": {
+        "python": {"body_keys": ["error", "error_type"]},
+        "typescript": {"body": {"error_code": "IO_ERROR"}, "body_keys": ["error", "error_type", "error_code"]}
+      },
+      "known_divergence": {
+        "description": "Python surfaces the URL-policy violation as a generic execution failure (raw ValueError from the policy guard); TypeScript wraps it as NodeIOError with error_code IO_ERROR and a URL_POLICY_BLOCKED sub_code detail. Both fail closed; the envelope detail differs. Pinned from observed baseline v1.13.0 and candidate behavior (stable across both).",
+        "tracker": null
+      }
+    },
+    {
+      "id": "manifest-mode-dev",
+      "group": "routes",
+      "config": "devmode",
+      "node": "echo",
+      "description": "CANVASTEKK_NODE_ENV=dev renders mode=dev in the manifest.",
+      "request": {"method": "GET", "path": "/manifest"},
+      "expect": {"status": 200, "body": {"mode": "dev"}}
+    },
+    {
+      "id": "file-input-download",
+      "group": "file",
+      "config": "devmode",
+      "node": "filecat",
+      "description": "In dev mode a loopback http:// file input URL is downloaded and the node's execute receives a local path: outputs carry the file content and byte count.",
+      "request": {
+        "method": "POST",
+        "path": "/execute",
+        "body": {"run_id": "rv-run-1", "node_id": "rv-node-1", "inputs": {"file": "$FILE_URL"}}
+      },
+      "expect": {
+        "status": 200,
+        "body": {"status": "pass", "outputs": {"content": "release-verify synthetic payload 339\n", "bytes": 37}}
+      }
+    },
+    {
+      "id": "callback-progress-ping",
+      "group": "callback",
+      "config": "devmode",
+      "node": "progress",
+      "description": "A request with callback_url causes the node's report_progress to POST {execution_id, percent, message} to {callback_url}/progress (fire-and-forget, engine #495 shape).",
+      "request": {
+        "method": "POST",
+        "path": "/execute",
+        "body": {
+          "run_id": "rv-run-1",
+          "node_id": "rv-node-1",
+          "execution_id": "rv-exec-1",
+          "callback_url": "$CALLBACK_BASE",
+          "inputs": {}
+        }
+      },
+      "expect": {"status": 200, "body": {"status": "pass"}},
+      "receiver": {"path": "/progress", "timeout_s": 10, "body": {"execution_id": "rv-exec-1", "percent": 50, "message": "halfway"}}
+    }
+  ]
+}

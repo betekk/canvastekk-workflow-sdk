@@ -1,0 +1,86 @@
+name: Release Verify
+
+# SDK release verification (#339): compares nodes built from the release
+# candidate wheel/tarball contents against the supported baseline release
+# assets over real loopback HTTP, using the shared fixtures in
+# release-verify/fixtures/. This check has NO release powers: it never cuts
+# a release, uploads to existing releases, dispatches workflows, deploys,
+# or promotes anything — it only runs the comparison and publishes the
+# report as a workflow-run artifact plus the job summary.
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'python/**'
+      - 'typescript/**'
+      - 'release-verify/**'
+      - '.github/workflows/release-verify.yml'
+  workflow_dispatch:
+    inputs:
+      baseline_tag:
+        description: 'Baseline release tag to compare against (default: latest)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  release-verify:
+    name: Compare candidate vs baseline over HTTP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install Poetry
+        run: pip install "poetry>=2.2"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      - name: Run the release verification comparison
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASELINE_TAG: ${{ inputs.baseline_tag }}
+        run: |
+          set -euo pipefail
+          ARGS=()
+          if [ -n "${BASELINE_TAG}" ]; then
+            ARGS+=(--baseline-tag "${BASELINE_TAG}")
+          fi
+          python3 release-verify/runner.py \
+            "${ARGS[@]}" \
+            --work-dir "${RUNNER_TEMP}/rv-work" \
+            --report-dir "${RUNNER_TEMP}/rv-report" \
+            --self-check-incompatibility
+
+      - name: Upload the release verification report
+        # Workflow-run artifact only — never a release asset (this check
+        # must not publish anything to existing releases).
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-verification-report
+          path: |
+            ${{ runner.temp }}/rv-report/release-report.md
+            ${{ runner.temp }}/rv-report/release-report.json
+          if-no-files-found: warn
+
+      - name: Write the job summary
+        if: always()
+        run: |
+          if [ -f "${RUNNER_TEMP}/rv-report/release-report.md" ]; then
+            cat "${RUNNER_TEMP}/rv-report/release-report.md" >> "${GITHUB_STEP_SUMMARY}"
+          else
+            echo "Release verification report was not produced (see the run step log)." >> "${GITHUB_STEP_SUMMARY}"
+          fi
