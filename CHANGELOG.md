@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.17.0] - 2026-12-03
+
+### Features
+
+- **workflow-inputs**: Share START wiring and ship the survey CLI (#364)
+
+
 ## [1.16.0] - 2026-12-03
 
 ### Features
