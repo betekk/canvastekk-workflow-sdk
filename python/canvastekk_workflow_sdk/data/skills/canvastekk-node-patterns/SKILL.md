@@ -126,9 +126,11 @@ helper writes for you:
 - **By hand**: set `"x-input-type"` to the type and restate every limit keyword in
   `"x-allowed"`. `workflow_input_warnings(input_schema)` lists anything missing or
   inconsistent; a helper's output produces none.
-- **Check it**: `python -m canvastekk_workflow_sdk validate handler:manifest` prints the
-  warnings and keeps exit code 0 for a valid manifest. `manifest.input_warnings` returns
-  the same entries for a test or a script.
+- **Check it**: `python -m canvastekk_workflow_sdk validate handler:manifest` prints them
+  as `INPUT:` lines and keeps exit code 0 for a valid manifest. In the JSON report they sit
+  under `input_warnings`, never `warnings`, so existing gates that fail on any `warnings`
+  entry are unaffected by the upgrade; opt in by reading `input_warnings`.
+  `manifest.input_warnings` returns the same entries for a test or a script.
 - **Versioning**: upgrading the SDK alone needs no node version bump. Adopting `x-input-type`
   or `x-allowed`, or adding descriptions, changes manifest data, so bump the node version as
   for any manifest change. The manifest diff treats both keys as annotations, not breaking.

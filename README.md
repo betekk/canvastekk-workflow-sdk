@@ -160,7 +160,7 @@ const minConfidence = WorkflowInputField.number("Smallest confidence a finding n
 workflowInputWarnings({ type: "object", properties: { min_confidence: minConfidence } }); // []
 ```
 
-`ctk validate` prints the warnings and keeps exit code 0 for a valid manifest. Upgrading the SDK alone needs no node version bump; adopting the keys or adding descriptions changes manifest data, so bump the node version (the manifest diff treats both keys as annotations, not breaking). Registry maintainers survey a directory of definitions with `cd python && poetry run python scripts/survey_workflow_inputs.py <dir>`. The operator table and every rule: the `canvastekk-node-patterns` skill, "Declaring inputs".
+Python's `ctk validate` and both SDKs' `ctk probe` print input warnings as `INPUT:` lines. With `--json`, read `input_warnings`; the existing `warnings` list and exit code are unchanged, so existing validation gates keep working on upgrade. Upgrading the SDK alone needs no node version bump; adopting the keys or adding descriptions changes manifest data, so bump the node version (the manifest diff treats both keys as annotations, not breaking). Registry maintainers survey a directory of definitions with `cd python && poetry run python scripts/survey_workflow_inputs.py <dir>`. The operator table and every rule: the `canvastekk-node-patterns` skill, "Declaring inputs".
 
 ### Template Variable Substitution
 

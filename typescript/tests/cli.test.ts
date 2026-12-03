@@ -379,3 +379,50 @@ describe("applyRegistryDiff — probe --engine-url (#233)", () => {
     expect(await cliMain(["probe", "--manifest", diffManifestPath, "--engine-url", "https://eng"])).toBe(1);
   });
 });
+
+describe("probeManifest keeps `warnings` exactly as in 1.14 (#357 review)", () => {
+  it("puts input-contract warnings in input_warnings, never in warnings", () => {
+    const report = probeManifest({
+      ...canonicalManifest,
+      input_schema: { type: "object", properties: { threshold_mm: { type: "number", default: 5 } } },
+    });
+    expect(report.valid).toBe(true);
+    expect(report.warnings).toEqual([]);
+    expect(report.input_warnings.some((w) => w.includes("threshold_mm"))).toBe(true);
+  });
+
+  it("reports an empty input_warnings list for a clean manifest", () => {
+    const report = probeManifest(canonicalManifest);
+    expect(report.input_warnings).toEqual([]);
+    expect(report.warnings).toEqual([]);
+  });
+
+  it.each(["human", "json"])("prints separate warnings in %s probe output and exits 0", async (format) => {
+    const probeDir = mkdtempSync(join(tmpdir(), "sdk-cli-input-warnings-"));
+    const path = join(probeDir, "manifest.json");
+    writeFileSync(path, JSON.stringify({
+      ...canonicalManifest,
+      input_schema: { type: "object", properties: { threshold_mm: { type: "number", default: 5 } } },
+    }));
+    const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+    try {
+      const args = ["probe", "--manifest", path];
+      if (format === "json") args.push("--json");
+      expect(await cliMain(args)).toBe(0);
+      const output = stdout.mock.calls.map(([chunk]) => String(chunk)).join("");
+      if (format === "json") {
+        expect(JSON.parse(output)).toMatchObject({
+          valid: true,
+          warnings: [],
+          input_warnings: expect.arrayContaining([expect.stringContaining("threshold_mm")]),
+        });
+      } else {
+        expect(output).toContain("  INPUT: Input 'threshold_mm'");
+        expect(output).not.toContain("  WARN:");
+      }
+    } finally {
+      stdout.mockRestore();
+      rmSync(probeDir, { recursive: true, force: true });
+    }
+  });
+});

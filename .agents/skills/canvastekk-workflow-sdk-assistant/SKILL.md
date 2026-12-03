@@ -60,7 +60,8 @@ python -m canvastekk_workflow_sdk validate handler:manifest
 ```
 
 The exit code only reflects errors. A node is done when the report also prints no
-`Input '…'` warnings (`manifest.input_warnings`: a missing or mismatching
+`INPUT:` lines (the report's `input_warnings` key, separate from `warnings`;
+`manifest.input_warnings`: a missing or mismatching
 `x-input-type`, `x-allowed` that disagrees with the keywords, a missing description or
 an invalid default).
 

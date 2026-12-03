@@ -17,10 +17,12 @@ import ast
 import copy
 import itertools
 import json
+import sys
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
+import pytest
 from pydantic import BaseModel, ConfigDict, model_validator
 
 import canvastekk_workflow_sdk
@@ -363,3 +365,62 @@ class TestManifestDiffTreatsTheNewKeysAsAnnotations:
         loosened = self._adopted("1.1.0", maximum=2, **{ALLOWED_MARK: {"GT": 0, "LTE": 2}})
         diff = diff_workflow_node_manifests(self.OLD, loosened)
         assert diff.breaking is False and any("maximum changed" in change for change in diff.non_breaking_changes)
+
+
+# --- validate report keeps `warnings` exactly as in 1.14 (#357 review) --------------------------
+
+
+class TestValidateReportKeepsWarningsUnchanged:
+    """Gates that fail on any `warnings` entry (e.g. ifc-service-app's SDK validate gate) must not
+    turn red on upgrade: input-contract warnings go to `input_warnings`, never to `warnings`."""
+
+    def test_input_contract_warnings_live_in_their_own_key(self) -> None:
+        from canvastekk_workflow_sdk.__main__ import _validate_definition
+
+        manifest = _manifest({
+            "threshold_mm": {"type": "number", "default": 5},  # no x-input-type, no description
+            "scan": {"type": "string", "format": "file"},  # 1.14 file warnings: x-accept, x-maxSizeBytes
+        })
+        report = _validate_definition(manifest)
+
+        assert report["valid"] is True
+        assert report["warnings"] == [
+            "File input field 'scan' has no x-accept extension (recommended)",
+            "File input field 'scan' has no x-maxSizeBytes extension (recommended)",
+        ]
+        assert report["input_warnings"] == [str(w) for w in manifest.input_warnings]
+        assert any("threshold_mm" in w for w in report["input_warnings"])
+        assert not any("threshold_mm" in w for w in report["warnings"])
+
+    def test_clean_manifest_has_empty_input_warnings(self) -> None:
+        from canvastekk_workflow_sdk.__main__ import _validate_definition
+
+        report = _validate_definition(_manifest(_helper_inputs()))
+        assert report["input_warnings"] == []
+        assert report["warnings"] == []
+
+    @pytest.mark.parametrize("command", ["validate", "probe"])
+    @pytest.mark.parametrize("json_output", [False, True], ids=["human", "json"])
+    def test_cli_reports_input_warnings_separately(self, command, json_output, monkeypatch, capsys) -> None:
+        from canvastekk_workflow_sdk import __main__ as cli
+
+        manifest = _manifest({"threshold_mm": {"type": "number", "default": 5}})
+        monkeypatch.setattr(cli, "_load_definition", lambda _: manifest)
+        args = ["ctk", command, "handler:manifest"]
+        if json_output:
+            args.append("--json")
+        monkeypatch.setattr(sys, "argv", args)
+
+        with pytest.raises(SystemExit) as exc:
+            cli.main()
+        assert exc.value.code == 0
+        out = capsys.readouterr().out
+        if json_output:
+            report = json.loads(out)
+            assert report["valid"] is True
+            assert report["warnings"] == ["registry diff skipped (no --engine-url — offline probes only)"]
+            assert report["input_warnings"] == [str(warning) for warning in manifest.input_warnings]
+        else:
+            assert "  WARN: registry diff skipped" in out
+            assert "  INPUT: Input 'threshold_mm'" in out
+            assert "  WARN: Input 'threshold_mm'" not in out

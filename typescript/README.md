@@ -581,7 +581,7 @@ Options are `{ allowed, default, nullable }` plus any other JSON Schema keyword 
 
 `workflowInputWarnings(inputSchema)` returns `{ code, input, message }` entries: a missing or mismatching `x-input-type`, `x-allowed` that disagrees with the keywords, an `x-verdict` operator that does not fit, a missing description, an invalid default (checked against the type, then `x-allowed`, then the Draft 7 keywords the eight input types carry). It never throws. A default is additionally checked with `Draft7Validator` by the Python SDK.
 
-Upgrading the SDK alone needs no node version bump; adopting the keys or adding descriptions changes manifest data, so bump the node version (the manifest diff treats both keys as annotations). The `ctk probe` command prints the warnings.
+Upgrading the SDK alone needs no node version bump; adopting the keys or adding descriptions changes manifest data, so bump the node version (the manifest diff treats both keys as annotations). `ctk probe` prints input warnings as `INPUT:` lines, or under `input_warnings` with `--json`. The existing `warnings` list and exit code are unchanged.
 
 ## SDK Components
 
