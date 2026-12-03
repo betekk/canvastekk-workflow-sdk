@@ -47,6 +47,12 @@ if (!entry || entry.import !== './dist/workflow-inputs.js' || entry.require !== 
   throw new Error('exports[\"./workflow-inputs\"] is incomplete: ' + JSON.stringify(entry));
 }
 const inputs = await import('@betekk/canvastekk-workflow-sdk/workflow-inputs');
+const inputsCjs = (await import('node:module')).createRequire(import.meta.url)('@betekk/canvastekk-workflow-sdk/workflow-inputs');
+for (const api of [inputs, inputsCjs]) {
+  if (api.TekkCheckRoleEnum.LIMIT !== 'LIMIT' || api.VERDICT_MARK !== 'x-verdict') { throw new Error('./workflow-inputs verdict exports are off'); }
+  if (api.workflowInputContractDifferences({ minimum: 0 }, { 'x-allowed': { GTE: 0 } }).length !== 0) { throw new Error('./workflow-inputs limit forms do not match'); }
+  if (api.workflowInputContractToCopy({ description: 'Node wording' }).description !== 'Node wording') { throw new Error('./workflow-inputs cannot copy description'); }
+}
 if (inputs.workflowInputTypeOf({ type: 'number' }) !== 'NUMBER') { throw new Error('./workflow-inputs cannot classify a number'); }
 if (typeof inputs.WorkflowInputBuilder.number !== 'function') { throw new Error('./workflow-inputs missing WorkflowInputBuilder.number'); }
 if (inputs.workflowInputWarnings({ type: 'object', properties: { x: { type: 'number' } } }).length !== 2) { throw new Error('./workflow-inputs warnings are off'); }
@@ -54,6 +60,8 @@ const { readFileSync } = await import('node:fs');
 for (const file of ['workflow-inputs.js', 'workflow-inputs.cjs', 'workflow-inputs.d.ts']) {
   if (readFileSync('$PKG/dist/' + file, 'utf8').includes('node:')) { throw new Error('./workflow-inputs dist/' + file + ' references a node: module'); }
 }
+const declarations = readFileSync('$PKG/dist/workflow-inputs.d.ts', 'utf8');
+if (!/\btype TekkCheckRole\b/.test(declarations)) { throw new Error('./workflow-inputs missing TekkCheckRole declaration'); }
 console.log('./workflow-inputs subpath import OK (browser build, no node: imports)');
 ")
 

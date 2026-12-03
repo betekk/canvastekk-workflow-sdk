@@ -6,9 +6,9 @@
 
 ## Acceptance Criteria
 
-- [ ] Both SDKs compare shared declarations and resolved types; equivalent limit forms match.
-- [ ] Copy helpers return only declared contract keys, including descriptions and item limits.
-- [ ] The browser subpath exports the verdict role value and type and the verdict marker.
+- [x] Both SDKs compare shared declarations and resolved types; equivalent limit forms match.
+- [x] Copy helpers return only declared contract keys, including descriptions and item limits.
+- [x] The browser subpath exports the verdict role value and type and the verdict marker.
 - [ ] The installed Python survey command matches the old script on CWE `origin/dev`.
 - [ ] Docs and bundled skills describe wiring and survey; reports and manifest schemas remain compatible.
 - [ ] All Python, TypeScript, packaging, and compatibility gates pass.
@@ -28,14 +28,16 @@
 
 ### Phase 1: Wiring contract
 
-- [ ] **1.1** Implement and export the comparison and copy helpers in both SDKs.  
+- [x] **1.1** Implement and export the comparison and copy helpers in both SDKs.  
     — **Why:** CWE and the editor need one rule that tolerates partial contracts without losing start input metadata.  
     — **Done when:** Both runtimes pass the same byte-checked vectors for comparison and copy.  
-    — **Consumers affected:** CWE definition service and frontend START editor in follow-up tickets.
-- [ ] **1.2** Re-export verdict vocabulary from the TypeScript browser subpath.  
+    — **Consumers affected:** CWE definition service and frontend START editor in follow-up tickets.  
+    — **Done:** Python and TypeScript share 12 wiring vectors with canonical JSON expectations; files: SDK input modules, entry points and parity tests; fixes: none.
+- [x] **1.2** Re-export verdict vocabulary from the TypeScript browser subpath.  
     — **Why:** The frontend should use the SDK's verdict vocabulary directly.  
     — **Done when:** Browser, declaration, and package checks exercise the new exports and the separate triangles subpath still works.  
-    — **Consumers affected:** Browser consumers of `@betekk/canvastekk-workflow-sdk/workflow-inputs`.
+    — **Consumers affected:** Browser consumers of `@betekk/canvastekk-workflow-sdk/workflow-inputs`.  
+    — **Done:** Browser VM, TypeScript test typecheck and installed npm tarball tests verify the exports; files: TypeScript subpath, browser test and pack smoke; fixes: none.
 
 ### Phase 2: Survey and docs
 
@@ -61,3 +63,5 @@
 ## Trace
 
 - Revalidated ticket against `origin/dev` `ca7806c` and inspected the future CWE and frontend call sites.
+- Inline plan review: accepted the dependency order. Existing report and validator callers use their original code paths; the browser re-exports reuse the existing `check-verdict.ts` dependency.
+- Phase 1: targeted Ruff and pytest (272), ESLint, both TypeScript typechecks, targeted Vitest, all three tsup builds, and pack smoke passed.

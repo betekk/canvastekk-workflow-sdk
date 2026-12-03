@@ -20,11 +20,16 @@ import {
   WORKFLOW_INPUT_VERDICT_OPERATORS,
   WORKFLOW_INPUT_WARNING_CODES,
   TekkCheckOperatorEnum,
+  TekkCheckRoleEnum,
   TekkWorkflowInputTypeEnum,
   WorkflowInputBuilder,
   type TekkWorkflowInputType,
+  type TekkCheckRole,
   type WorkflowInputOptions,
   jsonText,
+  VERDICT_MARK,
+  workflowInputContractDifferences,
+  workflowInputContractToCopy,
   workflowInputTypeOf,
   workflowInputVerdictTypeOf,
   workflowInputWarnings,
@@ -113,6 +118,29 @@ describe("byte-identical copies of the Python data files", () => {
     expect(WORKFLOW_INPUT_TYPES_VERSION).toBe(contract.version);
     const marks = contract.marks as Record<string, string>;
     expect([INPUT_TYPE_MARK, ALLOWED_MARK, ENGINE_INJECTED_MARK]).toEqual([marks.input_type, marks.allowed, marks.engine_injected]);
+  });
+});
+
+describe("workflow input wiring", () => {
+  it.each(vectorsJson.wiring)("$name", ({ start, node, differences, copy }) => {
+    expect(jsonText(workflowInputContractDifferences(start, node))).toBe(jsonText(differences));
+    expect(jsonText(workflowInputContractDifferences(node, start))).toBe(jsonText(differences));
+    expect(jsonText(workflowInputContractToCopy(node))).toBe(jsonText(copy));
+  });
+
+  it("copies only own declarations", () => {
+    const items: unknown = Object.create({ maxLength: 8 });
+    const node: unknown = Object.assign(Object.create({ description: "inherited" }), { items });
+    expect(workflowInputContractToCopy(node)).toEqual({});
+  });
+
+  it("re-exports the helpers from the root and verdict vocabulary from the subpath", () => {
+    expect(sdk.workflowInputContractDifferences).toBe(workflowInputContractDifferences);
+    expect(sdk.workflowInputContractToCopy).toBe(workflowInputContractToCopy);
+    const role: TekkCheckRole = TekkCheckRoleEnum.LIMIT;
+    expect(role).toBe("LIMIT");
+    expect(TekkCheckRoleEnum).toBe(sdk.TekkCheckRoleEnum);
+    expect(VERDICT_MARK).toBe(sdk.VERDICT_MARK);
   });
 });
 

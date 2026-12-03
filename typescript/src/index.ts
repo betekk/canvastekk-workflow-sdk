@@ -245,6 +245,8 @@ export {
   WorkflowInputBuilder,
   jsonEqual,
   jsonText,
+  workflowInputContractDifferences,
+  workflowInputContractToCopy,
   workflowInputTypeOf,
   workflowInputVerdictTypeOf,
   workflowInputWarnings,
