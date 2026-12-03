@@ -160,7 +160,9 @@ const minConfidence = WorkflowInputBuilder.number("Smallest confidence a finding
 workflowInputWarnings({ type: "object", properties: { min_confidence: minConfidence } }); // []
 ```
 
-Python's `ctk validate` and both SDKs' `ctk probe` print input warnings as `INPUT:` lines. With `--json`, read `input_warnings`; the existing `warnings` list and exit code are unchanged, so existing validation gates keep working on upgrade. Upgrading the SDK alone needs no node version bump; adopting the keys or adding descriptions changes manifest data, so bump the node version (the manifest diff treats both keys as annotations, not breaking). Registry maintainers survey a directory of definitions with `cd python && poetry run python scripts/survey_workflow_inputs.py <dir>`. The operator table and every rule: the `canvastekk-node-patterns` skill, "Declaring inputs".
+Python's `ctk validate` and both SDKs' `ctk probe` print input warnings as `INPUT:` lines. With `--json`, read `input_warnings`; the existing `warnings` list and exit code are unchanged, so existing validation gates keep working on upgrade. Upgrading the SDK alone needs no node version bump; adopting the keys or adding descriptions changes manifest data, so bump the node version (the manifest diff treats both keys as annotations, not breaking). Registry maintainers can survey definitions or exported manifests with `python -m canvastekk_workflow_sdk survey <dir> [--json]`.
+
+For inputs wired directly from START to a node, `workflow_input_contract_differences` / `workflowInputContractDifferences` compares the limits both sides declare and the input types when both resolve. Equivalent keyword and `x-allowed` forms match. Descriptions may use different wording and are never compared. `workflow_input_contract_to_copy` / `workflowInputContractToCopy` returns only the node's declared contract keys, including its description when present. Merge the returned keys over the START input and merge any nested `items` patch into the existing `items` schema. See the `canvastekk-node-patterns` skill, "Declaring inputs", for the operator table and wiring rules.
 
 ### Template Variable Substitution
 

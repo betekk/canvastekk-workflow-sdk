@@ -3703,5 +3703,98 @@
       "input_type": "FILE_LIST",
       "warnings": []
     }
+  ],
+  "wiring": [
+    {
+      "name": "one-sided limits and different descriptions",
+      "start": {"type": "number", "x-input-type": "NUMBER", "x-allowed": {"GT": 0}, "minimum": 0, "description": "Start wording"},
+      "node": {"type": "number", "maximum": 8, "description": "Node wording"},
+      "differences": [],
+      "copy": {"maximum": 8, "description": "Node wording"}
+    },
+    {
+      "name": "inferred input type disagrees with declared type",
+      "start": {"type": ["integer", "null"]},
+      "node": {"x-input-type": "NUMBER"},
+      "differences": ["x-input-type"],
+      "copy": {"x-input-type": "NUMBER"}
+    },
+    {
+      "name": "unresolved input type is not a mismatch",
+      "start": {"type": "object"},
+      "node": {"type": "number", "x-input-type": "NUMBER"},
+      "differences": [],
+      "copy": {"x-input-type": "NUMBER"}
+    },
+    {
+      "name": "both sides declare different limits",
+      "start": {"type": "number", "x-allowed": {"GT": 0}, "exclusiveMinimum": 0, "multipleOf": 2},
+      "node": {"type": "number", "x-allowed": {"GT": 1}, "exclusiveMinimum": 1.0, "multipleOf": 3},
+      "differences": ["x-allowed", "exclusiveMinimum", "multipleOf"],
+      "copy": {"x-allowed": {"GT": 1}, "exclusiveMinimum": 1, "multipleOf": 3}
+    },
+    {
+      "name": "alternative limit forms match with no keys inferred for copy",
+      "start": {"type": "number", "exclusiveMinimum": 0, "maximum": 1, "not": {"const": 0.5}},
+      "node": {"type": "number", "x-allowed": {"NE": 0.5, "LTE": 1.0, "GT": 0}},
+      "differences": [],
+      "copy": {"x-allowed": {"NE": 0.5, "LTE": 1, "GT": 0}}
+    },
+    {
+      "name": "different values across alternative limit forms",
+      "start": {"type": "number", "exclusiveMinimum": 0, "not": {"enum": [1, 2]}},
+      "node": {"type": "number", "x-allowed": {"NOT_IN": [2, 3], "GT": 1}},
+      "differences": ["exclusiveMinimum", "not.enum"],
+      "copy": {"x-allowed": {"NOT_IN": [2, 3], "GT": 1}}
+    },
+    {
+      "name": "mixed declarations still cover the same limits",
+      "start": {"type": "number", "x-allowed": {"GT": 0}, "maximum": 1},
+      "node": {"type": "number", "x-allowed": {"LTE": 1}, "exclusiveMinimum": 0},
+      "differences": [],
+      "copy": {"x-allowed": {"LTE": 1}, "exclusiveMinimum": 0}
+    },
+    {
+      "name": "a different enum is a difference and is copied",
+      "start": {"type": "string", "enum": ["a", "b"]},
+      "node": {"type": "string", "enum": ["a", "c"], "default": "c"},
+      "differences": ["enum"],
+      "copy": {"enum": ["a", "c"]}
+    },
+    {
+      "name": "text list operator maps to item enum",
+      "start": {"type": "array", "items": {"type": "string", "enum": ["a"], "maxLength": 9}},
+      "node": {"type": "array", "items": {"type": "string", "maxLength": 8}, "minItems": 1, "x-allowed": {"IN": ["a"]}},
+      "differences": ["items.maxLength"],
+      "copy": {"x-allowed": {"IN": ["a"]}, "minItems": 1, "items": {"maxLength": 8}}
+    },
+    {
+      "name": "item limits compare shared keys and copy only declared keys",
+      "start": {"type": "array", "items": {"type": "string", "minLength": 1, "enumeration": "metadata", "enum": ["a"]}},
+      "node": {"type": "array", "items": {"type": "string", "minLength": 2, "enum": ["b"], "description": "Item wording"}, "description": ""},
+      "differences": ["items.minLength", "items.enum"],
+      "copy": {"items": {"minLength": 2, "enum": ["b"]}, "description": ""}
+    },
+    {
+      "name": "copy preserves absent start metadata and ignores unrelated node keys",
+      "start": {"type": "number", "x-allowed": {"GT": 0}, "default": 2, "description": "Keep me"},
+      "node": {"type": "number", "default": 4, "title": "Unrelated", "x-verdict": {"role": "LIMIT"}},
+      "differences": [],
+      "copy": {}
+    },
+    {
+      "name": "malformed type declaration leaves shared limits comparable",
+      "start": {"type": ["number", {}], "maximum": 8},
+      "node": {"type": "number", "x-input-type": "NUMBER", "maximum": 9},
+      "differences": ["maximum"],
+      "copy": {"x-input-type": "NUMBER", "maximum": 9}
+    },
+    {
+      "name": "missing or boolean property schema has no copy",
+      "start": null,
+      "node": false,
+      "differences": [],
+      "copy": {}
+    }
   ]
 }

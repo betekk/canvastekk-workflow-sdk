@@ -113,6 +113,8 @@ MIRROR_PAIRS: dict[tuple[str, str], dict[str, str]] = {
         "WorkflowInputBuilder": "WorkflowInputBuilder",
         "json_text": "jsonText",
         "json_equal": "jsonEqual",
+        "workflow_input_contract_differences": "workflowInputContractDifferences",
+        "workflow_input_contract_to_copy": "workflowInputContractToCopy",
         "workflow_input_type_of": "workflowInputTypeOf",
         "workflow_input_verdict_type_of": "workflowInputVerdictTypeOf",
         "workflow_input_warnings": "workflowInputWarnings",

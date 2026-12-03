@@ -351,7 +351,7 @@ def workflow_input_type_of(schema: Mapping[str, Any]) -> TekkWorkflowInputTypeEn
     return _inferred_input_type(schema)
 
 
-def _keyword_path(operator: str, input_type: TekkWorkflowInputTypeEnum) -> str:
+def _keyword_path(operator: str, input_type: TekkWorkflowInputTypeEnum | None) -> str:
     """Path of the standard keyword an operator restates (``items.enum`` for ``IN`` on a list)."""
     spec = WORKFLOW_INPUT_OPERATORS[operator]
     if input_type is TekkWorkflowInputTypeEnum.TEXT_LIST and spec.get("items_keyword"):
@@ -374,6 +374,104 @@ def _set_path(schema: dict[str, Any], path: str, value: Any) -> None:
     for part in parts[:-1]:
         node = node.setdefault(part, {})
     node[parts[-1]] = value
+
+
+# Keep the output order stable for consumers rendering mismatch messages.
+_CONTRACT_LIMITS = (
+    "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength",
+    "minItems", "maxItems", "multipleOf", "pattern", "uniqueItems", "const", "not", "enum",
+)
+_CONTRACT_LIMIT_PATHS = (*_CONTRACT_LIMITS, *(f"items.{key}" for key in _CONTRACT_LIMITS))
+
+
+def _declared_difference(start: Mapping[str, Any], node: Mapping[str, Any], path: str) -> bool:
+    start_value, start_present = _get_path(start, path)
+    node_value, node_present = _get_path(node, path)
+    return start_present and node_present and not json_equal(start_value, node_value)
+
+
+def _wiring_input_type(schema: Mapping[str, Any]) -> TekkWorkflowInputTypeEnum | None:
+    try:
+        return workflow_input_type_of(schema)
+    except TypeError:
+        # A malformed type list can contain objects or arrays. It has no resolved type.
+        return None
+
+
+def _complete_allowed(
+    schema: Mapping[str, Any],
+    allowed: Mapping[str, Any],
+    other: Mapping[str, Any],
+    input_type: TekkWorkflowInputTypeEnum | None,
+) -> dict[str, Any]:
+    """Backfill operators named by the other side only when our schema declares their keyword."""
+    complete = dict(allowed)
+    for operator in other:
+        if operator in WORKFLOW_INPUT_OPERATORS and operator not in complete:
+            value, present = _get_path(schema, _keyword_path(operator, input_type))
+            if present:
+                complete[operator] = value
+    return complete
+
+
+def workflow_input_contract_differences(start_property: Any, node_property: Any) -> list[str]:
+    """Return differing contract keys for a direct START-to-node input connection.
+
+    Compare limits only where both inputs declare them, including equivalent operator
+    and keyword forms. Resolve both input types before comparing them. Descriptions
+    are independent wording. Nested item limits are returned as dotted paths.
+    """
+    if not isinstance(start_property, Mapping) or not isinstance(node_property, Mapping):
+        return []
+    start_type = _wiring_input_type(start_property)
+    node_type = _wiring_input_type(node_property)
+    differences: list[str] = []
+    if _declared_difference(start_property, node_property, INPUT_TYPE_MARK) or (
+        start_type is not None and node_type is not None and start_type != node_type
+    ):
+        differences.append(INPUT_TYPE_MARK)
+
+    start_allowed = start_property.get(ALLOWED_MARK)
+    node_allowed = node_property.get(ALLOWED_MARK)
+    if isinstance(start_allowed, Mapping) and isinstance(node_allowed, Mapping):
+        if not json_equal(
+            _complete_allowed(start_property, start_allowed, node_allowed, start_type),
+            _complete_allowed(node_property, node_allowed, start_allowed, node_type),
+        ):
+            differences.append(ALLOWED_MARK)
+    elif _declared_difference(start_property, node_property, ALLOWED_MARK):
+        differences.append(ALLOWED_MARK)
+
+    differences.extend(path for path in _CONTRACT_LIMIT_PATHS if _declared_difference(start_property, node_property, path))
+    for source, allowed, target, input_type in (
+        (start_property, start_allowed, node_property, start_type),
+        (node_property, node_allowed, start_property, node_type),
+    ):
+        if not isinstance(allowed, Mapping) or ALLOWED_MARK in target:
+            continue
+        for operator in WORKFLOW_INPUT_OPERATORS:
+            path = _keyword_path(operator, input_type)
+            value, present = _get_path(target, path)
+            _, source_has_keyword = _get_path(source, path)
+            if operator in allowed and present and not source_has_keyword and not json_equal(allowed[operator], value):
+                differences.append(path)
+    return differences
+
+
+def workflow_input_contract_to_copy(node_property: Any) -> dict[str, Any]:
+    """Return only the node's declared contract keys for merging over a START input.
+
+    Merge the nested ``items`` patch separately to preserve unrelated item metadata.
+    No types or limits are inferred for copying.
+    """
+    if not isinstance(node_property, Mapping):
+        return {}
+    patch: dict[str, Any] = {}
+    for path in (INPUT_TYPE_MARK, ALLOWED_MARK, *_CONTRACT_LIMIT_PATHS, "description"):
+        value, present = _get_path(node_property, path)
+        if present:
+            _set_path(patch, path, value)
+    return patch
 
 
 # --- warnings ----------------------------------------------------------------------------------
@@ -929,6 +1027,8 @@ __all__ = [
     "json_equal",
     "json_text",
     "load_workflow_input_types",
+    "workflow_input_contract_differences",
+    "workflow_input_contract_to_copy",
     "workflow_input_type_of",
     "workflow_input_verdict_type_of",
     "workflow_input_warnings",

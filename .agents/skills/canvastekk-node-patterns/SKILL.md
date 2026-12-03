@@ -138,7 +138,26 @@ helper writes for you:
   `@betekk/canvastekk-workflow-sdk/workflow-inputs`:
   `WorkflowInputBuilder.number("…", { allowed: { GT: 0, LTE: 1 }, default: 0.6 })`,
   `workflowInputTypeOf(schema)` and `workflowInputWarnings(inputSchema)` give the same
-  results as Python.
+  results as Python. The subpath also exports `TekkCheckRoleEnum`, the `TekkCheckRole`
+  type, and `VERDICT_MARK`.
+
+### START-to-node wiring and registry surveys
+
+For a direct edge from START, use `workflow_input_contract_differences` in Python or
+`workflowInputContractDifferences` in TypeScript. Pass the individual property schemas.
+Only compare limits declared by both sides, recognizing equivalent keyword and
+`x-allowed` forms (for example `exclusiveMinimum: 0` and `GT: 0`). Compare input
+types when both resolve, including inferred types. Descriptions can legitimately use
+different wording.
+
+To take the node's contract, use `workflow_input_contract_to_copy` or
+`workflowInputContractToCopy`. Merge its declared keys over START, including the
+description if supplied. Merge the nested `items` patch with the existing item
+schema to preserve other item metadata. Omitted keys stay in START.
+
+Run `python -m canvastekk_workflow_sdk survey <dir> [--json]` for counts and warning
+details across workflow definitions or exported manifests. The survey reports issues
+without failing on warnings.
 
 ## Pattern 1: Point Cloud Segmentation Node
 

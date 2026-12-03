@@ -163,6 +163,13 @@ manifest diff treats both keys as annotations, not breaking).
 browser-safe subpath `@betekk/canvastekk-workflow-sdk/workflow-inputs`. Rules and the
 operator table: `canvastekk-node-patterns`, "Declaring inputs".
 
+**Wired START inputs:** use `workflow_input_contract_differences` /
+`workflowInputContractDifferences` for shared limits and resolved types. Descriptions
+can differ; equivalent operator and keyword limits match. Merge only declared node
+keys from `workflow_input_contract_to_copy` / `workflowInputContractToCopy`, including
+any description, and merge the nested `items` patch separately. Survey a registry
+directory with `python -m canvastekk_workflow_sdk survey <dir> [--json]`.
+
 Deep mechanics (full API reference, templates, tests, Dockerfile):
 `canvastekk-node-builder`. Domain examples (point clouds, measurement,
 inference, auth, middleware, webhooks): `canvastekk-node-patterns`.

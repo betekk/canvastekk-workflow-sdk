@@ -26,8 +26,10 @@ import { z } from "zod";
 import contract from "./workflow-input-types.json" with { type: "json" };
 import { TekkCheckOperatorEnum, type TekkCheckOperator, VERDICT_MARK } from "./check-verdict.js";
 
-export { TekkCheckOperatorEnum };
+export { TekkCheckOperatorEnum, VERDICT_MARK };
+export { TekkCheckRoleEnum } from "./check-verdict.js";
 export type { TekkCheckOperator };
+export type { TekkCheckRole } from "./check-verdict.js";
 
 /** Input-schema extension that declares an input's type. */
 export const INPUT_TYPE_MARK = "x-input-type";
@@ -322,16 +324,16 @@ export function workflowInputTypeOf(schema: unknown): TekkWorkflowInputType | nu
 }
 
 /** Path of the standard keyword an operator restates (`items.enum` for `IN` on a list). */
-function keywordPath(operator: TekkCheckOperator, inputType: TekkWorkflowInputType): string {
+function keywordPath(operator: TekkCheckOperator, inputType: TekkWorkflowInputType | null): string {
   const operatorSpec = WORKFLOW_INPUT_OPERATORS[operator];
   if (inputType === "TEXT_LIST" && operatorSpec.items_keyword) return `items.${operatorSpec.items_keyword}`;
   return operatorSpec.keyword;
 }
 
-function getPath(schema: Schema, path: string): { value: unknown; present: boolean } {
+function getPath(schema: Schema, path: string, ownOnly = false): { value: unknown; present: boolean } {
   let node: unknown = schema;
   for (const part of path.split(".")) {
-    if (!isRecord(node) || !(part in node)) return { value: undefined, present: false };
+    if (!isRecord(node) || !(ownOnly ? Object.hasOwn(node, part) : part in node)) return { value: undefined, present: false };
     node = node[part];
   }
   return { value: node, present: true };
@@ -345,6 +347,89 @@ function setPath(schema: Schema, path: string, value: unknown): void {
     node = node[part] as Schema;
   }
   node[parts[parts.length - 1]] = value;
+}
+
+// Keep the output order stable for consumers rendering mismatch messages.
+const CONTRACT_LIMITS = [
+  "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength",
+  "minItems", "maxItems", "multipleOf", "pattern", "uniqueItems", "const", "not", "enum",
+];
+const CONTRACT_LIMIT_PATHS = [...CONTRACT_LIMITS, ...CONTRACT_LIMITS.map((key) => `items.${key}`)];
+
+function declaredDifference(start: Schema, node: Schema, path: string): boolean {
+  const left = getPath(start, path, true);
+  const right = getPath(node, path, true);
+  return left.present && right.present && !jsonEqual(left.value, right.value);
+}
+
+/** Backfill operators named by the other side only when our schema declares their keyword. */
+function completeAllowed(schema: Schema, allowed: Schema, other: Schema, inputType: TekkWorkflowInputType | null): Schema {
+  const complete = { ...allowed };
+  for (const operator of OPERATOR_NAMES as TekkCheckOperator[]) {
+    if (Object.hasOwn(other, operator) && !Object.hasOwn(complete, operator)) {
+      const { value, present } = getPath(schema, keywordPath(operator, inputType), true);
+      if (present) complete[operator] = value;
+    }
+  }
+  return complete;
+}
+
+/**
+ * Return differing contract keys for a direct START-to-node input connection.
+ * Compare limits only where both inputs declare them, including equivalent operator
+ * and keyword forms. Resolve both input types before comparing them. Descriptions
+ * are independent wording. Nested item limits are returned as dotted paths.
+ */
+export function workflowInputContractDifferences(startProperty: unknown, nodeProperty: unknown): string[] {
+  if (!isRecord(startProperty) || !isRecord(nodeProperty)) return [];
+  const startType = workflowInputTypeOf(startProperty);
+  const nodeType = workflowInputTypeOf(nodeProperty);
+  const differences: string[] = [];
+  if (declaredDifference(startProperty, nodeProperty, INPUT_TYPE_MARK) ||
+      (startType !== null && nodeType !== null && startType !== nodeType)) {
+    differences.push(INPUT_TYPE_MARK);
+  }
+
+  const startAllowed = getPath(startProperty, ALLOWED_MARK, true).value;
+  const nodeAllowed = getPath(nodeProperty, ALLOWED_MARK, true).value;
+  const allowedDiffers = isRecord(startAllowed) && isRecord(nodeAllowed)
+    ? !jsonEqual(
+        completeAllowed(startProperty, startAllowed, nodeAllowed, startType),
+        completeAllowed(nodeProperty, nodeAllowed, startAllowed, nodeType),
+      )
+    : declaredDifference(startProperty, nodeProperty, ALLOWED_MARK);
+  if (allowedDiffers) differences.push(ALLOWED_MARK);
+
+  differences.push(...CONTRACT_LIMIT_PATHS.filter((path) => declaredDifference(startProperty, nodeProperty, path)));
+  for (const [source, allowed, target, inputType] of [
+    [startProperty, startAllowed, nodeProperty, startType],
+    [nodeProperty, nodeAllowed, startProperty, nodeType],
+  ] as const) {
+    if (!isRecord(allowed) || Object.hasOwn(target, ALLOWED_MARK)) continue;
+    for (const operator of OPERATOR_NAMES as TekkCheckOperator[]) {
+      const path = keywordPath(operator, inputType);
+      const { value, present } = getPath(target, path, true);
+      if (Object.hasOwn(allowed, operator) && present && !getPath(source, path, true).present && !jsonEqual(allowed[operator], value)) {
+        differences.push(path);
+      }
+    }
+  }
+  return differences;
+}
+
+/**
+ * Return only the node's declared contract keys for merging over a START input.
+ * Merge the nested `items` patch separately to preserve unrelated item metadata.
+ * No types or limits are inferred for copying.
+ */
+export function workflowInputContractToCopy(nodeProperty: unknown): Record<string, unknown> {
+  if (!isRecord(nodeProperty)) return {};
+  const patch: Schema = {};
+  for (const path of [INPUT_TYPE_MARK, ALLOWED_MARK, ...CONTRACT_LIMIT_PATHS, "description"]) {
+    const { value, present } = getPath(nodeProperty, path, true);
+    if (present) setPath(patch, path, value);
+  }
+  return patch;
 }
 
 // --- warnings -----------------------------------------------------------------------------------

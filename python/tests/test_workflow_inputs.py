@@ -41,6 +41,7 @@ def _packaged(*parts: str) -> dict:
 
 CONTRACT = _packaged(f"{WORKFLOW_INPUT_TYPES_VERSION}.json")
 VECTORS = _packaged("vectors", f"{WORKFLOW_INPUT_TYPES_VERSION}.json")["cases"]
+WIRING_VECTORS = _packaged("vectors", f"{WORKFLOW_INPUT_TYPES_VERSION}.json")["wiring"]
 OPERATORS = list(TekkCheckOperatorEnum)
 INPUT_TYPES = list(TekkWorkflowInputTypeEnum)
 
@@ -117,6 +118,15 @@ def test_shared_vectors(case: dict) -> None:
     input_type, warnings = _run_case(case)
     assert input_type == case["input_type"]
     assert [(w.code, w.input, w.message) for w in warnings] == [(w["code"], case["input"], w["message"]) for w in case["warnings"]]
+
+
+@pytest.mark.parametrize("case", WIRING_VECTORS, ids=lambda case: case["name"])
+def test_wiring_vectors_match_canonical_json(case: dict) -> None:
+    differences = canvastekk_workflow_sdk.workflow_input_contract_differences
+    to_copy = canvastekk_workflow_sdk.workflow_input_contract_to_copy
+    assert json_text(differences(case["start"], case["node"])) == json_text(case["differences"])
+    assert json_text(differences(case["node"], case["start"])) == json_text(case["differences"])
+    assert json_text(to_copy(case["node"])) == json_text(case["copy"])
 
 
 def test_vectors_cover_the_tickets_list() -> None:

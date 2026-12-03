@@ -3,6 +3,7 @@
 Usage:
     python -m canvastekk_workflow_sdk validate <module_path> [--json]
     python -m canvastekk_workflow_sdk probe <module_path> [--engine-url URL] [--json]
+    python -m canvastekk_workflow_sdk survey <directory-or-file> [--json]
     python -m canvastekk_workflow_sdk registry-convergence --registry-base URL --invoke-base URL --slugs-file PATH
     python -m canvastekk_workflow_sdk init [--agents-md] [--force]
 """
@@ -681,6 +682,7 @@ def main() -> None:
 
     Supports:
       ``validate <module:attribute> [--json]`` — validate a node manifest.
+      ``survey <directory-or-file> [--json]`` — survey a registry's workflow input declarations.
       ``init [--agents-md] [--force]`` — scaffold agent skills into your project (.agents/skills).
       ``--version`` — print SDK version.
       ``--help`` — print usage information.
@@ -695,6 +697,7 @@ def main() -> None:
         print(
             "  probe <module:attribute | --manifest FILE> [--engine-url URL] [--json]  Registration probes (offline mirror + optional registry diff)"
         )
+        print("  survey <directory-or-file> [--json] Survey input declarations in definitions and manifests")
         print("  register <module:attribute | --manifest FILE> --engine-url URL [--invoke-url URL] [--name-suffix S] [--json]")
         print("                                        Publish the manifest to the engine registry")
         print("  registry-convergence --registry-base URL --invoke-base URL --slugs-file PATH")
@@ -769,6 +772,11 @@ def main() -> None:
 
     if args[0] == "register":
         sys.exit(_run_register(args[1:]))
+
+    if args[0] == "survey":
+        from canvastekk_workflow_sdk._workflow_input_survey import main as _survey_main
+
+        sys.exit(_survey_main(args[1:], prog="python -m canvastekk_workflow_sdk survey"))
 
     if args[0] == "registry-convergence":
         from canvastekk_workflow_sdk.workflow_node_registry_convergence import main as _convergence_main

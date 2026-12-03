@@ -21,6 +21,7 @@ import { describe, expect, it } from "vitest";
 import splitVectors from "../src/surface-triangles-vectors.json" with { type: "json" };
 import type * as SurfaceTriangles from "../src/surface-triangles.js";
 import vectors from "../src/workflow-input-vectors.json" with { type: "json" };
+import type * as WiringApi from "../src/workflow-inputs.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = join(ROOT, "src");
@@ -71,7 +72,7 @@ function importGraph(entry: string): { files: string[]; externals: Set<string> }
   return { files, externals };
 }
 
-interface BrowserApi {
+interface BrowserApi extends Pick<typeof WiringApi, "TekkCheckRoleEnum" | "VERDICT_MARK" | "workflowInputContractDifferences" | "workflowInputContractToCopy"> {
   workflowInputTypeOf(schema: unknown): string | null;
   workflowInputWarnings(inputSchema: unknown): { code: string; input: string; message: string }[];
   WorkflowInputBuilder: Record<string, (description: string, options: Record<string, unknown>) => unknown>;
@@ -171,6 +172,8 @@ describe("a real browser bundle", () => {
     expect(runInContext("typeof process", context)).toBe("undefined");
     expect(runInContext("typeof require", context)).toBe("undefined");
     expect(runInContext("typeof Buffer", context)).toBe("undefined");
+    expect(api.TekkCheckRoleEnum.WARNING_LIMIT).toBe("WARNING_LIMIT");
+    expect(api.VERDICT_MARK).toBe("x-verdict");
 
     for (const testCase of CASES) {
       let schema = testCase.schema;
@@ -185,6 +188,10 @@ describe("a real browser bundle", () => {
       expect(api.workflowInputWarnings({ type: "object", properties: { [testCase.input]: schema } }), label).toEqual(
         testCase.warnings.map((w) => ({ code: w.code, input: testCase.input, message: w.message })),
       );
+    }
+    for (const { name, start, node, differences, copy } of vectors.wiring) {
+      expect(api.workflowInputContractDifferences(start, node), name).toEqual(differences);
+      expect(api.workflowInputContractToCopy(node), name).toEqual(copy);
     }
   });
 });
