@@ -231,6 +231,16 @@ export {
 } from "./check-verdict.js";
 export { MODEL_CHECK_FLOOR_GROUP_TEST_VECTORS } from "./model-check-floor-group-vectors.js";
 export {
+  MIN_SURFACE_VERTICES,
+  SURFACE_MAX_VERTICES,
+  SURFACE_SPLIT_ERROR_CODES,
+  SURFACE_TRIANGLE_SPLIT_SCHEMA,
+  SURFACE_TRIANGLE_TEST_VECTORS,
+  SurfaceSplitError,
+  splitIntoTriangles,
+} from "./surface-triangles.js";
+export type { SurfacePoint, SurfaceSplitErrorCode, SurfaceTriangle } from "./surface-triangles.js";
+export {
   MODEL_CHECK_SUGGESTION_SCHEMA,
   MODEL_CHECK_SUGGESTION_SCHEMA_VERSION_0_2_0,
   MODEL_CHECK_SUGGESTION_SCHEMA_VERSION_0_3_0,

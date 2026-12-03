@@ -1,0 +1,27 @@
+{
+  "schema": "surface-triangles-split/v1",
+  "description": "Shared vectors for split_into_triangles (Python) and splitIntoTriangles (TypeScript). Each case gives an outline as [x, y, z] points in the given order and either the expected triangles (index triples into the points, each in the outline's order) or the error code the splitter raises. The frontend preview and the backend calculation must reproduce every case.",
+  "cases": [
+    {"name": "square_folds_along_first_diagonal", "points": [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], "expected": [[0, 1, 2], [0, 2, 3]]},
+    {"name": "square_reordered_folds_along_other_diagonal", "points": [[1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 0]], "expected": [[0, 1, 2], [0, 2, 3]]},
+    {"name": "square_clockwise_keeps_its_winding", "points": [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]], "expected": [[0, 1, 2], [0, 2, 3]]},
+    {"name": "square_vertical", "points": [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], "expected": [[0, 1, 2], [0, 2, 3]]},
+    {"name": "square_tilted_and_far_from_origin", "points": [[120.5, -33.25, 7.1], [121.5, -33.25, 7.1], [121.5, -32.25, 7.35], [120.5, -32.25, 7.35]], "expected": [[0, 1, 2], [0, 2, 3]]},
+    {"name": "square_non_planar_folds_along_first_diagonal", "points": [[0, 0, 0], [4, 0, 0], [4, 4, 0.02], [0, 4, 0]], "expected": [[0, 1, 2], [0, 2, 3]]},
+    {"name": "pentagon_is_a_fan_from_the_first_point", "points": [[0, 0, 0], [2, 0, 0], [3, 1, 0], [1.5, 3, 0], [-0.5, 1.5, 0]], "expected": [[0, 1, 2], [0, 2, 3], [0, 3, 4]]},
+    {"name": "concave_l_from_a_convex_vertex", "points": [[0, 0, 0], [2, 0, 0], [2, 1, 0], [1, 1, 0], [1, 2, 0], [0, 2, 0]], "expected": [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 5]]},
+    {"name": "concave_l_from_the_reflex_vertex", "points": [[1, 1, 0], [1, 2, 0], [0, 2, 0], [0, 0, 0], [2, 0, 0], [2, 1, 0]], "expected": [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 5]]},
+    {"name": "dart_first_triangle_is_not_an_ear", "points": [[0, 0, 0], [2, 1, 0], [4, 0, 0], [2, 4, 0]], "expected": [[1, 2, 3], [0, 1, 3]]},
+    {"name": "u_shape", "points": [[0, 0, 0], [3, 0, 0], [3, 3, 0], [2, 3, 0], [2, 1, 0], [1, 1, 0], [1, 3, 0], [0, 3, 0]], "expected": [[1, 2, 3], [1, 3, 4], [0, 1, 4], [0, 4, 5], [0, 5, 6], [0, 6, 7]]},
+    {"name": "collinear_vertex_on_an_edge", "points": [[0, 0, 0], [2, 0, 0], [4, 0, 0], [4, 3, 0], [0, 3, 0]], "expected": [[1, 2, 3], [0, 1, 3], [0, 3, 4]]},
+    {"name": "vertex_on_a_diagonal", "points": [[0, 0, 0], [2, 0, 0], [2, 2, 0], [1, 1, 0], [0, 2, 0]], "expected": [[1, 2, 3], [0, 1, 3], [0, 3, 4]]},
+    {"name": "two_points", "points": [[0, 0, 0], [1, 0, 0]], "error": "TOO_FEW_POINTS"},
+    {"name": "repeated_point", "points": [[0, 0, 0], [1, 0, 0], [1, 0, 0], [0, 1, 0]], "error": "REPEATED_POINT"},
+    {"name": "closed_ring_repeats_the_first_point", "points": [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 0, 0]], "error": "REPEATED_POINT"},
+    {"name": "collinear_points", "points": [[0, 0, 0], [1, 0, 0], [2, 0, 0]], "error": "ZERO_AREA"},
+    {"name": "collinear_points_out_of_order", "points": [[0, 0, 0], [2, 0, 0], [1, 0, 0]], "error": "ZERO_AREA"},
+    {"name": "bow_tie", "points": [[0, 0, 0], [2, 3, 0], [2, 0, 0], [0, 2, 0]], "error": "SELF_INTERSECTING"},
+    {"name": "symmetric_bow_tie_cancels_to_no_area", "points": [[0, 0, 0], [2, 2, 0], [2, 0, 0], [0, 2, 0]], "error": "SELF_INTERSECTING"},
+    {"name": "spike_touching_an_edge", "points": [[0, 0, 0], [4, 0, 0], [4, 4, 0], [2, 0, 0], [0, 4, 0]], "error": "SELF_INTERSECTING"}
+  ]
+}
