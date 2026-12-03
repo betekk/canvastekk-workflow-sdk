@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.18.0] - 2026-12-03
+
+### Features
+
+- **workflow-inputs**: Validate cross-input requirements (#367)
+
+
 ## [1.17.0] - 2026-12-03
 
 ### Features
