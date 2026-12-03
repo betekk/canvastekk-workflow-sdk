@@ -203,26 +203,31 @@
 
 ### Phase 6: Upgrade safety (ticket "Upgrade safety" + registry survey)
 
-- [ ] **6.1** Add `x-input-type` and `x-allowed` to `_ANNOTATIONS` (Python) and `ANNOTATIONS` (TS); add three cases to `schemas/node-manifest/vectors/compatibility.json` (two annotations added → non-breaking; a real bound change → breaking).
+- [x] **6.1** Add `x-input-type` and `x-allowed` to `_ANNOTATIONS` (Python) and `ANNOTATIONS` (TS); add three cases to `schemas/node-manifest/vectors/compatibility.json` (two annotations added → non-breaking; a real bound change → breaking).
     — **Why:** AC12; without this, adopting the keys is reported breaking and forces major bumps.
     — **Done when:** both diff suites pass with the new cases.
     — **Consumers affected:** `ctk diff`, probe registry diff, deploy pipelines.
-- [ ] **6.2** Prove `input_warnings` never serializes: absent from `model_dump()`, `model_dump(mode="json")`, `export_workflow_node_manifest`, `build_workflow_node_registry_payload`, `model_json_schema()`; plus a source guard that no validator reads the new marks.
+    — **Done:** added x-input-type and x-allowed to the Python _ANNOTATIONS and the TS ANNOTATIONS (marks imported from the contract module); three shared compatibility cases added to schemas/node-manifest/vectors/compatibility.json, seen red in both suites first; targeted tests in both languages: adopting is non-breaking, needs a version bump, a real bound change is still breaking; files: python/canvastekk_workflow_sdk/workflow_node_manifest_diff.py, typescript/src/workflow-node-manifest-diff.ts, schemas/node-manifest/vectors/compatibility.json, python/tests/test_workflow_input_upgrade_safety.py, typescript/tests/workflow-node-manifest-diff.test.ts; fixes: vector path corrected to minimum changed (the diff names the normalized bound keyword)
+- [x] **6.2** Prove `input_warnings` never serializes: absent from `model_dump()`, `model_dump(mode="json")`, `export_workflow_node_manifest`, `build_workflow_node_registry_payload`, `model_json_schema()`; plus a source guard that no validator reads the new marks.
     — **Why:** AC11 and CWE's `extra="forbid"` register request.
     — **Done when:** the tests pass and `check_schema_stability.py dump` is byte-identical to base.
     — **Consumers affected:** CWE registration.
-- [ ] **6.3** Two-way compatibility tests: new-key manifest validates under a 1.13-equivalent model (same fields, same validators, keys stripped vs kept give identical `verdict_mark_errors` and identical dumps); a 1.13-style manifest validates under 1.15 with warnings only.
+    — **Done:** absence proofs in test_workflow_input_upgrade_safety.py (model_dump, json dump, export_workflow_node_manifest, build_workflow_node_registry_payload, model_json_schema, model_computed_fields, AST source guard); check_schema_stability.py dump is byte-identical between origin/dev e96a167 and the PR tree (sha256 658d7eab; No schema changes detected); files: python/tests/test_workflow_input_upgrade_safety.py; fixes: the first base-vs-PR run silently compared the PR tree twice (python -c prepends the cwd); redone with -P and a marker proving which tree resolved
+- [x] **6.3** Two-way compatibility tests: new-key manifest validates under a 1.13-equivalent model (same fields, same validators, keys stripped vs kept give identical `verdict_mark_errors` and identical dumps); a 1.13-style manifest validates under 1.15 with warnings only.
     — **Why:** AC14.
     — **Done when:** tests pass.
     — **Consumers affected:** every registering node.
-- [ ] **6.4** Record the classifier-parity proof: old `_value_kind` (verbatim) vs the new shape-only view over the synthetic exhaustive corpus, the existing `check_verdict` test cases, the 129 real manifests, and the 931 registry inputs; note the empty CWE seed.
+    — **Done:** two-way tests: a 1.13-equivalent pydantic model accepts a helper-built manifest; a 1.13-style manifest validates under 1.15 with warnings only; stripping the keys leaves the same manifest and verdicts; cross-SDK run against the real 1.14 tree: forward OK, backward warnings only, round-trip dump identical; files: python/tests/test_workflow_input_upgrade_safety.py; fixes: none
+- [x] **6.4** Record the classifier-parity proof: old `_value_kind` (verbatim) vs the new shape-only view over the synthetic exhaustive corpus, the existing `check_verdict` test cases, the 129 real manifests, and the 931 registry inputs; note the empty CWE seed.
     — **Why:** AC13.
     — **Done when:** zero mismatches; counts recorded in the PR.
     — **Consumers affected:** check nodes.
-- [ ] **6.5** Add `python/scripts/survey_workflow_inputs.py` (walk a directory of workflow-definition JSON files; counts per warning code; per-file listing) and run it over the CWE registry extracted read-only from `origin/dev`.
+    — **Done:** classifier parity: the verbatim 1.14 classifier equals workflow_input_verdict_type_of over 1594 synthetic shapes and the existing check_verdict shapes, and 57k with/without-key validation comparisons are identical; the real 1.14 and 1.15 validators give identical verdict_mark_errors and rules_from_inputs outputs over 129 real manifests (3341 properties, 108 x-verdict inputs in 44 manifests) and the 75 CWE definitions (931 inputs); the CWE seed at origin/dev 0781f36 is endpoints: [] (zero manifests); files: python/tests/test_workflow_input_upgrade_safety.py (committed proofs); real-corpus runs are scratch evidence recorded in the PR; fixes: none
+- [x] **6.5** Add `python/scripts/survey_workflow_inputs.py` (walk a directory of workflow-definition JSON files; counts per warning code; per-file listing) and run it over the CWE registry extracted read-only from `origin/dev`.
     — **Why:** AC8 — the expected backfill list for the CWE ticket, reproducible.
     — **Done when:** the survey table (counts per warning type) is in the PR.
     — **Consumers affected:** CWE-1 ticket.
+    — **Done:** added scripts/survey_workflow_inputs.py (+ 3 tests) and ran it over the CWE registry (75 files, 931 inputs): 734 warnings - input_type_missing 718 (all user-facing), description_missing 16 (9 user-facing, 7 platform or engine-injected), 0 invalid defaults, 0 x-allowed or x-verdict problems; files: python/scripts/survey_workflow_inputs.py, python/tests/test_survey_workflow_inputs.py; fixes: test expectations (tally and walk order)
 
 ### Phase 7: Docs (ticket part 6, minus release)
 
@@ -289,3 +294,5 @@
 - GATE e749e15 tier=full lint=t typecheck=t build=t unit=t e2e=n.a
 - LOG full gate (Phase 4): anchor — `typescript/package.json` (exports, devDependencies, build script) and the build config; `scripts/pack-test.sh` run too.
 - GATE 72e8a1a tier=full lint=t typecheck=t build=t unit=t e2e=n.a
+- GATE dae8037 tier=light lint=t typecheck=n.a build=- unit=t e2e=n.a
+- LOG full gate (Phase 6): anchor — the manifest diff in both languages (`ctk diff`, probe registry diff, deploy pipelines), plus the new survey script.

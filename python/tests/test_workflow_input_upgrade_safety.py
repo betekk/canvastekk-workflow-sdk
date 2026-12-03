@@ -37,6 +37,7 @@ from canvastekk_workflow_sdk.workflow_inputs import (
     workflow_input_warnings,
 )
 from canvastekk_workflow_sdk.workflow_node_manifest import export_workflow_node_manifest
+from canvastekk_workflow_sdk.workflow_node_manifest_diff import _ANNOTATIONS, diff_workflow_node_manifests
 from canvastekk_workflow_sdk.workflow_node_registry import build_workflow_node_registry_payload
 
 from .test_check_verdict import BEAM_SCHEMA
@@ -323,3 +324,42 @@ def test_stripping_the_keys_leaves_the_same_manifest_and_verdicts() -> None:
         return [repr(rule) for rule in rules_from_inputs({"type": "object", "properties": {"width_min": prop}}, {"width_min": 1200})]
 
     assert rules(with_keys.input_schema["properties"]["width_min"]) == rules(without.input_schema["properties"]["width_min"])
+
+
+# --- the manifest diff treats the new keys as annotations (#357 upgrade safety) ------------------
+
+
+class TestManifestDiffTreatsTheNewKeysAsAnnotations:
+    """Adopting x-input-type or x-allowed on an existing node must not be reported as breaking."""
+
+    OLD = {
+        "slug": "demo", "version": "1.0.0",
+        "input_schema": {"type": "object", "properties": {"confidence": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}}},
+        "output_schema": {"type": "object", "properties": {}},
+    }
+
+    @staticmethod
+    def _adopted(version: str, **changes: Any) -> dict[str, Any]:
+        confidence = {"type": "number", "exclusiveMinimum": 0, "maximum": 1, INPUT_TYPE_MARK: "NUMBER", ALLOWED_MARK: {"GT": 0, "LTE": 1}, **changes}
+        return {**TestManifestDiffTreatsTheNewKeysAsAnnotations.OLD, "version": version, "input_schema": {"type": "object", "properties": {"confidence": confidence}}}
+
+    def test_both_keys_are_annotations(self) -> None:
+        assert INPUT_TYPE_MARK in _ANNOTATIONS and ALLOWED_MARK in _ANNOTATIONS
+
+    def test_adopting_the_keys_is_not_breaking(self) -> None:
+        diff = diff_workflow_node_manifests(self.OLD, self._adopted("1.1.0"))
+        assert diff.breaking is False and diff.errors == []
+        assert sorted(diff.non_breaking_changes) == ["input 'confidence': x-allowed changed", "input 'confidence': x-input-type changed"]
+
+    def test_adopting_the_keys_needs_a_version_bump(self) -> None:
+        diff = diff_workflow_node_manifests(self.OLD, self._adopted("1.0.0"))
+        assert diff.breaking is False
+        assert any("same version" in error for error in diff.errors)
+
+    def test_a_real_bound_change_is_still_caught(self) -> None:
+        tightened = self._adopted("1.1.0", exclusiveMinimum=1, **{ALLOWED_MARK: {"GT": 1, "LTE": 1}})
+        diff = diff_workflow_node_manifests(self.OLD, tightened)
+        assert diff.breaking is True and any("minimum changed" in change for change in diff.breaking_changes)
+        loosened = self._adopted("1.1.0", maximum=2, **{ALLOWED_MARK: {"GT": 0, "LTE": 2}})
+        diff = diff_workflow_node_manifests(self.OLD, loosened)
+        assert diff.breaking is False and any("maximum changed" in change for change in diff.non_breaking_changes)
