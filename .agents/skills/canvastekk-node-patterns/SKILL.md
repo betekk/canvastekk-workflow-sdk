@@ -1,6 +1,6 @@
 ---
 name: canvastekk-node-patterns
-description: Domain-specific patterns and code examples for CanvasTEKK workflow nodes — declaring inputs (WorkflowInputField helpers, x-input-type, x-allowed operators, checked defaults), point cloud processing, segmentation, measurement, plane detection, inference with model loading, authentication, middleware, multi-node apps, webhook hooks, and contract serialization.
+description: Domain-specific patterns and code examples for CanvasTEKK workflow nodes — declaring inputs (WorkflowInputBuilder helpers, x-input-type, x-allowed operators, checked defaults), point cloud processing, segmentation, measurement, plane detection, inference with model loading, authentication, middleware, multi-node apps, webhook hooks, and contract serialization.
 ---
 
 ## What I do
@@ -34,51 +34,51 @@ This skill complements `canvastekk-node-builder` — load both when creating a n
 
 ## Declaring inputs: the workflow input contract
 
-Every input a user fills is declared with a `WorkflowInputField` helper from
+Every input a user fills is declared with a `WorkflowInputBuilder` helper from
 `canvastekk_workflow_sdk.workflow_inputs`. A helper writes three things together, so they
 cannot disagree: `x-input-type` (how the input is shown), `x-allowed` (the allowed values,
 stated with operators) and the standard JSON Schema keywords that validators keep enforcing.
 `description` is required.
 
 ```python
-from canvastekk_workflow_sdk.workflow_inputs import WorkflowInputField
+from canvastekk_workflow_sdk.workflow_inputs import WorkflowInputBuilder
 
 input_schema = {
     "type": "object",
     "properties": {
-        "min_confidence": WorkflowInputField.number(      # NUMBER
+        "min_confidence": WorkflowInputBuilder.number(      # NUMBER
             description="Smallest confidence a finding needs before the check reports it.",
             allowed={"GT": 0, "LTE": 1},
             default=0.6,
         ),
-        "max_rooms": WorkflowInputField.integer(          # INTEGER
+        "max_rooms": WorkflowInputBuilder.integer(          # INTEGER
             description="Most rooms to check.",
             allowed={"GTE": 1, "LTE": 50},
             default=10,
         ),
-        "verbose": WorkflowInputField.boolean(            # BOOLEAN
+        "verbose": WorkflowInputBuilder.boolean(            # BOOLEAN
             description="Print progress for every room.",
             default=False,
         ),
-        "level": WorkflowInputField.choice(               # CHOICE
+        "level": WorkflowInputBuilder.choice(               # CHOICE
             description="How strict the check is.",
             choices=("low", "high"),
             default="low",
         ),
-        "run_label": WorkflowInputField.text(             # TEXT
+        "run_label": WorkflowInputBuilder.text(             # TEXT
             description="A name for the run.",
             allowed={"NE": ""},
             default="Run",
         ),
-        "rooms": WorkflowInputField.text_list(            # TEXT_LIST
+        "rooms": WorkflowInputBuilder.text_list(            # TEXT_LIST
             description="Rooms to include.",
             allowed={"IN": ["kitchen", "bath"]},
             default=["kitchen"],
         ),
-        "model_file": WorkflowInputField.file(            # FILE: a CDS file the user picks, by ID
+        "model_file": WorkflowInputBuilder.file(            # FILE: a CDS file the user picks, by ID
             description="The model to check.",
         ),
-        "drawings": WorkflowInputField.file_list(         # FILE_LIST: several CDS file IDs
+        "drawings": WorkflowInputBuilder.file_list(         # FILE_LIST: several CDS file IDs
             description="The drawings to check.",
         ),
     },
@@ -88,14 +88,14 @@ input_schema = {
 
 | Input type | Helper | The value | Operators it accepts |
 |---|---|---|---|
-| `NUMBER` | `WorkflowInputField.number` | a number | `GT`, `GTE`, `LT`, `LTE`, `NOT_IN`, `EQ`, `NE` |
-| `INTEGER` | `WorkflowInputField.integer` | a whole number | `GT`, `GTE`, `LT`, `LTE`, `NOT_IN`, `EQ`, `NE` |
-| `BOOLEAN` | `WorkflowInputField.boolean` | `true` or `false` | `EQ` |
-| `CHOICE` | `WorkflowInputField.choice` | one of `choices` | `IN`, `EQ` |
-| `TEXT` | `WorkflowInputField.text` | a string | `NOT_IN`, `EQ`, `NE` |
-| `TEXT_LIST` | `WorkflowInputField.text_list` | a list of strings | `IN`, `EQ` |
-| `FILE` | `WorkflowInputField.file` | a CDS file ID | `EQ` |
-| `FILE_LIST` | `WorkflowInputField.file_list` | CDS file IDs | `EQ` |
+| `NUMBER` | `WorkflowInputBuilder.number` | a number | `GT`, `GTE`, `LT`, `LTE`, `NOT_IN`, `EQ`, `NE` |
+| `INTEGER` | `WorkflowInputBuilder.integer` | a whole number | `GT`, `GTE`, `LT`, `LTE`, `NOT_IN`, `EQ`, `NE` |
+| `BOOLEAN` | `WorkflowInputBuilder.boolean` | `true` or `false` | `EQ` |
+| `CHOICE` | `WorkflowInputBuilder.choice` | one of `choices` | `IN`, `EQ` |
+| `TEXT` | `WorkflowInputBuilder.text` | a string | `NOT_IN`, `EQ`, `NE` |
+| `TEXT_LIST` | `WorkflowInputBuilder.text_list` | a list of strings | `IN`, `EQ` |
+| `FILE` | `WorkflowInputBuilder.file` | a CDS file ID | `EQ` |
+| `FILE_LIST` | `WorkflowInputBuilder.file_list` | CDS file IDs | `EQ` |
 
 ### Operators
 
@@ -136,7 +136,7 @@ helper writes for you:
   for any manifest change. The manifest diff treats both keys as annotations, not breaking.
 - **TypeScript**: the same contract ships as the browser-safe subpath
   `@betekk/canvastekk-workflow-sdk/workflow-inputs`:
-  `WorkflowInputField.number("…", { allowed: { GT: 0, LTE: 1 }, default: 0.6 })`,
+  `WorkflowInputBuilder.number("…", { allowed: { GT: 0, LTE: 1 }, default: 0.6 })`,
   `workflowInputTypeOf(schema)` and `workflowInputWarnings(inputSchema)` give the same
   results as Python.
 
@@ -158,7 +158,7 @@ from canvastekk_workflow_sdk.node_io_data_contracts import (
     Point3D,
 )
 from canvastekk_workflow_sdk.exceptions import NodeExecutionError
-from canvastekk_workflow_sdk.workflow_inputs import WorkflowInputField
+from canvastekk_workflow_sdk.workflow_inputs import WorkflowInputBuilder
 
 manifest = WorkflowNodeManifest(
     slug="segment",
@@ -175,7 +175,7 @@ manifest = WorkflowNodeManifest(
                 "x-accept": [".ply", ".pcd"],
                 "x-maxSizeBytes": 104857600,  # 100 MB
             },
-            "confidence_threshold": WorkflowInputField.number(
+            "confidence_threshold": WorkflowInputBuilder.number(
                 description="Minimum confidence for instance detection",
                 allowed={"GTE": 0, "LTE": 1},
                 default=0.5,
@@ -625,7 +625,7 @@ A pure data transform node with no file uploads/downloads.
 """Uppercase Node — converts text to uppercase (no file I/O)."""
 
 from canvastekk_workflow_sdk import WorkflowNodeBase, NodeExecutionContext, WorkflowNodeManifest
-from canvastekk_workflow_sdk.workflow_inputs import WorkflowInputField
+from canvastekk_workflow_sdk.workflow_inputs import WorkflowInputBuilder
 
 manifest = WorkflowNodeManifest(
     slug="uppercase",
@@ -635,7 +635,7 @@ manifest = WorkflowNodeManifest(
     input_schema={
         "type": "object",
         "properties": {
-            "text": WorkflowInputField.text(description="Text to convert"),
+            "text": WorkflowInputBuilder.text(description="Text to convert"),
         },
         "required": ["text"],
     },
@@ -783,7 +783,7 @@ from pathlib import Path
 
 import httpx
 from canvastekk_workflow_sdk import WorkflowNodeBase, NodeExecutionContext, WorkflowNodeManifest, WorkflowNodeStyles
-from canvastekk_workflow_sdk.workflow_inputs import WorkflowInputField
+from canvastekk_workflow_sdk.workflow_inputs import WorkflowInputBuilder
 
 manifest = WorkflowNodeManifest(
     slug="convert",
@@ -800,7 +800,7 @@ manifest = WorkflowNodeManifest(
                 "x-accept": [".ply", ".pcd"],
                 "x-maxSizeBytes": 52428800,  # 50 MB
             },
-            "output_format": WorkflowInputField.choice(
+            "output_format": WorkflowInputBuilder.choice(
                 description="Target output format",
                 choices=("xyz", "csv"),
                 default="xyz",

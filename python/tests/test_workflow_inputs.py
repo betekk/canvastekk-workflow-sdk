@@ -25,7 +25,7 @@ from canvastekk_workflow_sdk.workflow_inputs import (
     WORKFLOW_INPUT_VERDICT_OPERATORS,
     WORKFLOW_INPUT_WARNING_CODES,
     TekkWorkflowInputTypeEnum,
-    WorkflowInputField,
+    WorkflowInputBuilder,
     WorkflowInputWarning,
     json_text,
     load_workflow_input_types,
@@ -106,7 +106,7 @@ def _run_case(case: dict[str, Any]) -> tuple[str | None, list[WorkflowInputWarni
     schema = case["schema"]
     if "helper" in case:
         args = dict(case["args"])
-        schema = getattr(WorkflowInputField, case["helper"])(args.pop("description"), **args)
+        schema = getattr(WorkflowInputBuilder, case["helper"])(args.pop("description"), **args)
         assert schema == case["schema"], case["name"]
     input_type = workflow_input_type_of(schema)
     return (input_type.value if input_type else None), workflow_input_warnings({"type": "object", "properties": {case["input"]: schema}})
@@ -133,7 +133,7 @@ def test_vectors_cover_the_tickets_list() -> None:
     ):
         assert name in cases, name
     assert {case["helper"] for case in VECTORS if "helper" in case} == {
-        name for name in dir(WorkflowInputField) if not name.startswith("_")
+        name for name in dir(WorkflowInputBuilder) if not name.startswith("_")
     }
     exercised = {w["code"] for case in VECTORS for w in case["warnings"]}
     assert exercised == WORKFLOW_INPUT_WARNING_CODES - {"check_failed"}
@@ -148,9 +148,9 @@ def test_vector_messages_name_their_input() -> None:
 # --- helpers ------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("helper", sorted(n for n in dir(WorkflowInputField) if not n.startswith("_")))
+@pytest.mark.parametrize("helper", sorted(n for n in dir(WorkflowInputBuilder) if not n.startswith("_")))
 def test_helpers_require_description(helper: str) -> None:
-    build = getattr(WorkflowInputField, helper)
+    build = getattr(WorkflowInputBuilder, helper)
     with pytest.raises(TypeError):
         build()  # type: ignore[call-arg]
     for blank in ("", "   ", None, 5):
@@ -159,22 +159,22 @@ def test_helpers_require_description(helper: str) -> None:
 
 
 def test_helpers_write_the_type_the_operators_and_the_keywords() -> None:
-    schema = WorkflowInputField.number(description="Smallest confidence.", allowed={"GT": 0, "LTE": 1}, default=0.6)
+    schema = WorkflowInputBuilder.number(description="Smallest confidence.", allowed={"GT": 0, "LTE": 1}, default=0.6)
     assert schema == {
         "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.6,
         "description": "Smallest confidence.", INPUT_TYPE_MARK: "NUMBER", ALLOWED_MARK: {"GT": 0, "LTE": 1},
     }
-    assert WorkflowInputField.text(description="A label.", allowed={"NE": ""})["not"] == {"const": ""}
-    assert WorkflowInputField.text_list(description="Tags.", allowed={"IN": ["a"]})["items"] == {"type": "string", "enum": ["a"]}
-    assert WorkflowInputField.choice(description="Level.", choices=("low", "high"))["x-allowed"] == {"IN": ["low", "high"]}
-    assert WorkflowInputField.file(description="The model.")[INPUT_TYPE_MARK] == "FILE"
-    assert WorkflowInputField.file_list(description="The models.")["items"] == {"type": "integer", "format": FILE_FORMAT}
+    assert WorkflowInputBuilder.text(description="A label.", allowed={"NE": ""})["not"] == {"const": ""}
+    assert WorkflowInputBuilder.text_list(description="Tags.", allowed={"IN": ["a"]})["items"] == {"type": "string", "enum": ["a"]}
+    assert WorkflowInputBuilder.choice(description="Level.", choices=("low", "high"))["x-allowed"] == {"IN": ["low", "high"]}
+    assert WorkflowInputBuilder.file(description="The model.")[INPUT_TYPE_MARK] == "FILE"
+    assert WorkflowInputBuilder.file_list(description="The models.")["items"] == {"type": "integer", "format": FILE_FORMAT}
 
 
-@pytest.mark.parametrize("helper", sorted(n for n in dir(WorkflowInputField) if not n.startswith("_")))
+@pytest.mark.parametrize("helper", sorted(n for n in dir(WorkflowInputBuilder) if not n.startswith("_")))
 def test_helper_output_has_zero_warnings(helper: str) -> None:
     args: dict[str, Any] = {"choices": ["a", "b"]} if helper == "choice" else {"allowed": {"IN": ["a"]}} if helper in ("text_list",) else {}
-    schema = getattr(WorkflowInputField, helper)("Described.", **args)
+    schema = getattr(WorkflowInputBuilder, helper)("Described.", **args)
     assert workflow_input_warnings({"type": "object", "properties": {"x": schema}}) == []
     assert workflow_input_type_of(schema) is not None
 
@@ -182,34 +182,34 @@ def test_helper_output_has_zero_warnings(helper: str) -> None:
 def test_helpers_refuse_what_they_write() -> None:
     for refused in ("type", "format", "items", "enum", "const", "minimum", "exclusiveMaximum", "not", INPUT_TYPE_MARK, ALLOWED_MARK):
         with pytest.raises(ValueError, match="the helper writes"):
-            WorkflowInputField.number("D.", **{refused: 1})
+            WorkflowInputBuilder.number("D.", **{refused: 1})
     with pytest.raises(ValueError, match="unknown operator"):
-        WorkflowInputField.number("D.", allowed={"OVER": 1})
+        WorkflowInputBuilder.number("D.", allowed={"OVER": 1})
     with pytest.raises(ValueError, match="GT does not fit a TEXT input"):
-        WorkflowInputField.text("D.", allowed={"GT": 1})
+        WorkflowInputBuilder.text("D.", allowed={"GT": 1})
     with pytest.raises(ValueError, match="IN does not fit a NUMBER input"):
-        WorkflowInputField.number("D.", allowed={"IN": [1]})
+        WorkflowInputBuilder.number("D.", allowed={"IN": [1]})
     with pytest.raises(ValueError, match="takes no default"):
-        WorkflowInputField.file("D.", **{"default": 7})  # type: ignore[arg-type]
+        WorkflowInputBuilder.file("D.", **{"default": 7})  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="non-empty list of strings"):
-        WorkflowInputField.choice("D.", choices=[])
+        WorkflowInputBuilder.choice("D.", choices=[])
     with pytest.raises(ValueError, match="non-empty list of strings"):
-        WorkflowInputField.choice("D.", choices=["a", 2])  # type: ignore[list-item]
+        WorkflowInputBuilder.choice("D.", choices=["a", 2])  # type: ignore[list-item]
 
 
 def test_helpers_pass_other_keywords_through_and_support_nullable() -> None:
-    schema = WorkflowInputField.text(description="A code.", nullable=True, pattern=r"^\d+$", title="Code")
+    schema = WorkflowInputBuilder.text(description="A code.", nullable=True, pattern=r"^\d+$", title="Code")
     assert schema["type"] == ["string", "null"]
     assert schema["pattern"] == r"^\d+$" and schema["title"] == "Code"
-    assert WorkflowInputField.text_list(description="Tags.", nullable=True)["type"] == ["array", "null"]
+    assert WorkflowInputBuilder.text_list(description="Tags.", nullable=True)["type"] == ["array", "null"]
     assert workflow_input_warnings({"type": "object", "properties": {"code": {**schema, "default": None}}}) == []
 
 
 def test_helper_output_does_not_share_state() -> None:
     allowed = {"IN": ["a"]}
-    first = WorkflowInputField.text_list(description="One.", allowed=allowed)
+    first = WorkflowInputBuilder.text_list(description="One.", allowed=allowed)
     first["items"]["enum"].append("b")
-    second = WorkflowInputField.text_list(description="Two.", allowed=allowed)
+    second = WorkflowInputBuilder.text_list(description="Two.", allowed=allowed)
     assert second["items"]["enum"] == ["a"] and allowed == {"IN": ["a"]}
 
 
@@ -301,6 +301,6 @@ def test_json_text_matches_javascript(value: Any, expected: str) -> None:
 
 
 def test_root_package_exports_the_contract() -> None:
-    for name in ("INPUT_TYPE_MARK", "ALLOWED_MARK", "TekkWorkflowInputTypeEnum", "WorkflowInputField", "WorkflowInputWarning", "workflow_input_type_of", "workflow_input_warnings"):
+    for name in ("INPUT_TYPE_MARK", "ALLOWED_MARK", "TekkWorkflowInputTypeEnum", "WorkflowInputBuilder", "WorkflowInputWarning", "workflow_input_type_of", "workflow_input_warnings"):
         assert getattr(canvastekk_workflow_sdk, name) is getattr(importlib.import_module("canvastekk_workflow_sdk.workflow_inputs"), name)
         assert name in canvastekk_workflow_sdk.__all__

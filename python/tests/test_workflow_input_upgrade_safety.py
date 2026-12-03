@@ -32,7 +32,7 @@ from canvastekk_workflow_sdk.workflow_inputs import (
     ALLOWED_MARK,
     INPUT_TYPE_MARK,
     TekkWorkflowInputTypeEnum,
-    WorkflowInputField,
+    WorkflowInputBuilder,
     WorkflowInputWarning,
     workflow_input_type_of,
     workflow_input_verdict_type_of,
@@ -58,16 +58,16 @@ FIELDS_BEFORE_1357 = {
 def _helper_inputs() -> dict[str, Any]:
     """Every input type, written by the helpers, plus a check node's x-verdict marks."""
     return {
-        "min_confidence": WorkflowInputField.number(description="Smallest confidence.", allowed={"GT": 0, "LTE": 1}, default=0.6),
-        "max_count": WorkflowInputField.integer(description="Most rows.", allowed={"LTE": 10}, default=5),
-        "verbose": WorkflowInputField.boolean(description="Print more.", default=False),
-        "level": WorkflowInputField.choice(description="Level.", choices=("low", "high"), default="low"),
-        "label": WorkflowInputField.text(description="A label.", allowed={"NE": ""}),
-        "tags": WorkflowInputField.text_list(description="Tags.", allowed={"IN": ["a", "b"]}, default=["a"]),
-        "model_file": WorkflowInputField.file(description="The model."),
-        "model_files": WorkflowInputField.file_list(description="The models."),
-        "width_min": {**WorkflowInputField.number(description="Minimum width.", allowed={"GTE": 0}, default=1000), "x-verdict": {"check": "width", "role": "LIMIT", "operator": "GTE"}},
-        "modes": {**WorkflowInputField.text_list(description="Modes.", allowed={"IN": ["a", "b"]}), "x-verdict": {"check": "width", "role": "LIMIT", "operator": "NOT_IN"}},
+        "min_confidence": WorkflowInputBuilder.number(description="Smallest confidence.", allowed={"GT": 0, "LTE": 1}, default=0.6),
+        "max_count": WorkflowInputBuilder.integer(description="Most rows.", allowed={"LTE": 10}, default=5),
+        "verbose": WorkflowInputBuilder.boolean(description="Print more.", default=False),
+        "level": WorkflowInputBuilder.choice(description="Level.", choices=("low", "high"), default="low"),
+        "label": WorkflowInputBuilder.text(description="A label.", allowed={"NE": ""}),
+        "tags": WorkflowInputBuilder.text_list(description="Tags.", allowed={"IN": ["a", "b"]}, default=["a"]),
+        "model_file": WorkflowInputBuilder.file(description="The model."),
+        "model_files": WorkflowInputBuilder.file_list(description="The models."),
+        "width_min": {**WorkflowInputBuilder.number(description="Minimum width.", allowed={"GTE": 0}, default=1000), "x-verdict": {"check": "width", "role": "LIMIT", "operator": "GTE"}},
+        "modes": {**WorkflowInputBuilder.text_list(description="Modes.", allowed={"IN": ["a", "b"]}), "x-verdict": {"check": "width", "role": "LIMIT", "operator": "NOT_IN"}},
     }
 
 

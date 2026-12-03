@@ -11,7 +11,7 @@ module is the one place the SDK classifies those properties:
 - :func:`workflow_input_type_of`: the declared type, else the type inferred from the shape.
 - :func:`workflow_input_warnings`: every problem with an input's declaration. It never
   raises: SDK 1.x warns, it does not reject.
-- :class:`WorkflowInputField`: helpers that write the type, ``x-allowed`` and the
+- :class:`WorkflowInputBuilder`: helpers that write the type, ``x-allowed`` and the
   standard keywords together, so they cannot disagree.
 
 The rules live in one data file shared with the TypeScript SDK
@@ -753,12 +753,12 @@ _HELPER_RESERVED: frozenset[str] = frozenset(
 )
 
 
-class WorkflowInputField:
+class WorkflowInputBuilder:
     """Write one input's schema with ``x-input-type``, ``x-allowed`` and the standard keywords together.
 
     Every helper takes ``description`` first (required) and returns the property schema::
 
-        "min_confidence": WorkflowInputField.number(
+        "min_confidence": WorkflowInputBuilder.number(
             description="Smallest confidence a finding needs before the check reports it.",
             allowed={"GT": 0, "LTE": 1},
             default=0.6,
@@ -922,7 +922,7 @@ __all__ = [
     "WORKFLOW_INPUT_VERDICT_OPERATORS",
     "WORKFLOW_INPUT_WARNING_CODES",
     "TekkWorkflowInputTypeEnum",
-    "WorkflowInputField",
+    "WorkflowInputBuilder",
     "WorkflowInputWarning",
     "WorkflowInputWarningCode",
     "WorkflowInputVerdictType",

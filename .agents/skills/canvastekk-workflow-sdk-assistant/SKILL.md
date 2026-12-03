@@ -36,7 +36,7 @@ gating a creation; each row is a hard failure, not a style note.
 | `name` | human-readable title |
 | `description` | what the node does, one or two sentences |
 | `input_schema` / `output_schema` | JSON Schema Draft 7, `type: "object"` |
-| inputs a user fills | declared with a `WorkflowInputField` helper (`x-input-type`, `x-allowed`, standard keywords); `description` required; the default valid |
+| inputs a user fills | declared with a `WorkflowInputBuilder` helper (`x-input-type`, `x-allowed`, standard keywords); `description` required; the default valid |
 | `category` | one of `transform`, `inference`, `utility`, `control-flow` |
 
 **Schema rules (file I/O is URL-based, not binary)**
@@ -44,7 +44,7 @@ gating a creation; each row is a hard failure, not a style note.
 - File fields: `"type": "string", "format": "file"` — NEVER `format: "binary"`, NEVER `type: "object"`/`"array"` (the SDK's validator rejects both).
 - Every file input carries `"x-accept": [".ext", …]` and `"x-maxSizeBytes": <int>` — the SDK auto-validates downloads against them.
 - `"description"` on every property; required inputs listed in `"required"`.
-- Every input a user fills is declared with a `WorkflowInputField` helper from `canvastekk_workflow_sdk.workflow_inputs`, which writes `x-input-type`, `x-allowed` and the standard keywords together: `WorkflowInputField.number(description="…", allowed={"GT": 0, "LTE": 1}, default=0.6)`. One helper per input type (`number`, `integer`, `boolean`, `choice`, `text`, `text_list`, `file`, `file_list`); `x-allowed` uses the `x-verdict` operators `GT`, `GTE`, `LT`, `LTE`, `EQ`, `NE`, `IN`, `NOT_IN`. A node's own file (`"format": "file"`) is still declared by hand and has no input type.
+- Every input a user fills is declared with a `WorkflowInputBuilder` helper from `canvastekk_workflow_sdk.workflow_inputs`, which writes `x-input-type`, `x-allowed` and the standard keywords together: `WorkflowInputBuilder.number(description="…", allowed={"GT": 0, "LTE": 1}, default=0.6)`. One helper per input type (`number`, `integer`, `boolean`, `choice`, `text`, `text_list`, `file`, `file_list`); `x-allowed` uses the `x-verdict` operators `GT`, `GTE`, `LT`, `LTE`, `EQ`, `NE`, `IN`, `NOT_IN`. A node's own file (`"format": "file"`) is still declared by hand and has no input type.
 - `output_schema` `"required"` must NEVER list `error` / `error_type` / `error_code` — those are response-envelope fields, never outputs; the SDK rejects the manifest at definition time (#257). Optional nullable `error` properties are fine (check-node contract).
 
 **Structure rules**
@@ -112,7 +112,7 @@ Run each check; report a PASS/FAIL table with the fix for every FAIL.
    [--api-key …] [--dry-run]` probing the served contract.
 5. **Input contract** — `manifest.input_warnings` is empty: every user-filled input
    carries `x-input-type`, an `x-allowed` that agrees with its keywords, a description and
-   a valid default. Fix by redeclaring the input with its `WorkflowInputField` helper.
+   a valid default. Fix by redeclaring the input with its `WorkflowInputBuilder` helper.
 
 ## Quick reference (ANSWER mode)
 
@@ -158,7 +158,7 @@ require MAJOR. Upgrading the SDK alone needs no bump; adopting `x-input-type`
 or `x-allowed`, or adding descriptions, changes manifest data and needs one (the
 manifest diff treats both keys as annotations, not breaking).
 
-**Workflow inputs** (SDK 1.15+): `WorkflowInputField` helpers, `workflow_input_type_of`,
+**Workflow inputs** (SDK 1.15+): `WorkflowInputBuilder` helpers, `workflow_input_type_of`,
 `workflow_input_warnings` in `canvastekk_workflow_sdk.workflow_inputs`; in TypeScript the
 browser-safe subpath `@betekk/canvastekk-workflow-sdk/workflow-inputs`. Rules and the
 operator table: `canvastekk-node-patterns`, "Declaring inputs".

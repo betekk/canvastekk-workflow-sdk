@@ -105,7 +105,7 @@ app = MyNode().create_app()
 3. **Implement `execute(inputs, context)`** — return a dict matching your `output_schema`
 4. **Call `.create_app()`** — produces a ready-to-run FastAPI app
 
-Declare every input a user fills with a `WorkflowInputField` helper (`canvastekk_workflow_sdk.workflow_inputs`): it writes the input type (`x-input-type`), the allowed values (`x-allowed`, stated with operators) and the standard keywords together, and `description` is required. `manifest.input_warnings` must be empty. Operators, input types and rules: [Workflow Input Contract](../README.md#workflow-input-contract).
+Declare every input a user fills with a `WorkflowInputBuilder` helper (`canvastekk_workflow_sdk.workflow_inputs`): it writes the input type (`x-input-type`), the allowed values (`x-allowed`, stated with operators) and the standard keywords together, and `description` is required. `manifest.input_warnings` must be empty. Operators, input types and rules: [Workflow Input Contract](../README.md#workflow-input-contract).
 
 ### Error fields live on the response envelope — never in `outputs`
 

@@ -12,7 +12,7 @@
  *   enforce; `x-allowed` restates them so readers can show inclusive versus exclusive limits.
  * - `workflowInputTypeOf()`: the declared type, else the type inferred from the shape.
  * - `workflowInputWarnings()`: every problem with an input's declaration. Never throws.
- * - `WorkflowInputField`: helpers that write the type, `x-allowed` and the standard
+ * - `WorkflowInputBuilder`: helpers that write the type, `x-allowed` and the standard
  *   keywords together, so they cannot disagree.
  *
  * Browser-safe by contract: this module imports only zod, the JSON copy and the operator
@@ -659,7 +659,7 @@ const HELPER_RESERVED: ReadonlySet<string> = new Set([
   INPUT_TYPE_MARK, ALLOWED_MARK, "description", "default",
 ]);
 
-/** Options of a `WorkflowInputField` helper: `allowed` (operator → value), `default`, `nullable`, then any other JSON Schema keyword. */
+/** Options of a `WorkflowInputBuilder` helper: `allowed` (operator → value), `default`, `nullable`, then any other JSON Schema keyword. */
 export interface WorkflowInputOptions {
   allowed?: Partial<Record<TekkCheckOperator, unknown>>;
   default?: unknown;
@@ -707,7 +707,7 @@ function build(
 }
 
 function buildSimple(inputType: TekkWorkflowInputType, helper: string, description: unknown, options: WorkflowInputOptions): Schema {
-  if ("allowed" in options) throw new TypeError(`allowed is not a parameter of WorkflowInputField.${helper}()`);
+  if ("allowed" in options) throw new TypeError(`allowed is not a parameter of WorkflowInputBuilder.${helper}()`);
   return build(inputType, description, null, options);
 }
 
@@ -717,7 +717,7 @@ function buildSimple(inputType: TekkWorkflowInputType, helper: string, descripti
  * Every helper takes `description` first (required) and returns the property schema:
  *
  * ```ts
- * min_confidence: WorkflowInputField.number("Smallest confidence a finding needs.", { allowed: { GT: 0, LTE: 1 }, default: 0.6 })
+ * min_confidence: WorkflowInputBuilder.number("Smallest confidence a finding needs.", { allowed: { GT: 0, LTE: 1 }, default: 0.6 })
  * ```
  *
  * `allowed` maps an operator to its value; the helper writes both `x-allowed` and the
@@ -725,7 +725,7 @@ function buildSimple(inputType: TekkWorkflowInputType, helper: string, descripti
  * keywords (`title`, `minLength`, ...) pass through. The keywords an operator restates,
  * `default` and `description` are refused: state them through the options.
  */
-export const WorkflowInputField = {
+export const WorkflowInputBuilder = {
   /** A number input the user types, with or without decimals. */
   number: (description: string, options: WorkflowInputOptions = {}): Record<string, unknown> => build("NUMBER", description, options.allowed, options),
   /** A whole-number input the user types. */

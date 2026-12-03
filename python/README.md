@@ -705,13 +705,13 @@ For the full guide including common variables, design considerations, and confli
 
 ## Workflow Input Contract
 
-Inputs a user fills declare their type, their allowed values and a checked default (#357). The `WorkflowInputField` helpers in `canvastekk_workflow_sdk.workflow_inputs` write `x-input-type`, `x-allowed` and the standard keywords together, so they cannot disagree. `description` is required.
+Inputs a user fills declare their type, their allowed values and a checked default (#357). The `WorkflowInputBuilder` helpers in `canvastekk_workflow_sdk.workflow_inputs` write `x-input-type`, `x-allowed` and the standard keywords together, so they cannot disagree. `description` is required.
 
 ```python
 from canvastekk_workflow_sdk import WorkflowNodeManifest, WorkflowNodeBase
 from canvastekk_workflow_sdk.workflow_inputs import (
     TekkWorkflowInputTypeEnum,
-    WorkflowInputField,
+    WorkflowInputBuilder,
     workflow_input_type_of,
     workflow_input_warnings,
 )
@@ -724,26 +724,26 @@ manifest = WorkflowNodeManifest(
     input_schema={
         "type": "object",
         "properties": {
-            "min_confidence": WorkflowInputField.number(       # NUMBER  -> exclusiveMinimum, maximum
+            "min_confidence": WorkflowInputBuilder.number(       # NUMBER  -> exclusiveMinimum, maximum
                 description="Smallest confidence a finding needs.",
                 allowed={"GT": 0, "LTE": 1}, default=0.6,
             ),
-            "max_rooms": WorkflowInputField.integer(           # INTEGER
+            "max_rooms": WorkflowInputBuilder.integer(           # INTEGER
                 description="Most rooms to check.", allowed={"GTE": 1, "LTE": 50}, default=10,
             ),
-            "verbose": WorkflowInputField.boolean(             # BOOLEAN
+            "verbose": WorkflowInputBuilder.boolean(             # BOOLEAN
                 description="Print progress for every room.", default=False,
             ),
-            "level": WorkflowInputField.choice(                # CHOICE  -> enum
+            "level": WorkflowInputBuilder.choice(                # CHOICE  -> enum
                 description="How strict the check is.", choices=("low", "high"), default="low",
             ),
-            "run_label": WorkflowInputField.text(              # TEXT    -> not: {const: ""}
+            "run_label": WorkflowInputBuilder.text(              # TEXT    -> not: {const: ""}
                 description="A name for the run.", allowed={"NE": ""}, default="Run",
             ),
-            "rooms": WorkflowInputField.text_list(             # TEXT_LIST -> items.enum
+            "rooms": WorkflowInputBuilder.text_list(             # TEXT_LIST -> items.enum
                 description="Rooms to include.", allowed={"IN": ["kitchen", "bath"]}, default=["kitchen"],
             ),
-            "model_file": WorkflowInputField.file(             # FILE: a CDS file ID the user picks. No default.
+            "model_file": WorkflowInputBuilder.file(             # FILE: a CDS file ID the user picks. No default.
                 description="The model to check.",
             ),
         },

@@ -48,7 +48,7 @@ if (!entry || entry.import !== './dist/workflow-inputs.js' || entry.require !== 
 }
 const inputs = await import('@betekk/canvastekk-workflow-sdk/workflow-inputs');
 if (inputs.workflowInputTypeOf({ type: 'number' }) !== 'NUMBER') { throw new Error('./workflow-inputs cannot classify a number'); }
-if (typeof inputs.WorkflowInputField.number !== 'function') { throw new Error('./workflow-inputs missing WorkflowInputField.number'); }
+if (typeof inputs.WorkflowInputBuilder.number !== 'function') { throw new Error('./workflow-inputs missing WorkflowInputBuilder.number'); }
 if (inputs.workflowInputWarnings({ type: 'object', properties: { x: { type: 'number' } } }).length !== 2) { throw new Error('./workflow-inputs warnings are off'); }
 const { readFileSync } = await import('node:fs');
 for (const file of ['workflow-inputs.js', 'workflow-inputs.cjs', 'workflow-inputs.d.ts']) {

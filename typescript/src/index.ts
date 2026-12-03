@@ -242,7 +242,7 @@ export {
   WORKFLOW_INPUT_VERDICT_OPERATORS,
   WORKFLOW_INPUT_WARNING_CODES,
   TekkWorkflowInputTypeEnum,
-  WorkflowInputField,
+  WorkflowInputBuilder,
   jsonEqual,
   jsonText,
   workflowInputTypeOf,

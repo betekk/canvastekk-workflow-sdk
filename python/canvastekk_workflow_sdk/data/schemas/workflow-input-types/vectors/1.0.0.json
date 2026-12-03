@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "description": "Shared workflow-input vectors (#357): schema + default -> expected input type, warnings and messages. Python and TypeScript both run every case and must produce exactly these results. helper cases also pin the exact schema each WorkflowInputField helper writes. Expected values are authored from the contract, not from an implementation.",
+  "description": "Shared workflow-input vectors (#357): schema + default -> expected input type, warnings and messages. Python and TypeScript both run every case and must produce exactly these results. helper cases also pin the exact schema each WorkflowInputBuilder helper writes. Expected values are authored from the contract, not from an implementation.",
   "cases": [
     {
       "name": "type_number_valid",

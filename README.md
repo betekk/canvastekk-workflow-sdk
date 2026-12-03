@@ -131,21 +131,21 @@ Inputs a user fills declare their type, their allowed values and a checked defau
 
 - `x-input-type`: one of `NUMBER`, `INTEGER`, `BOOLEAN`, `CHOICE`, `TEXT`, `TEXT_LIST`, `FILE`, `FILE_LIST`. The type the frontend shows.
 - `x-allowed`: the allowed values stated with the `x-verdict` operators (`{"GT": 0, "LTE": 1}`), restating the standard keywords that validators keep enforcing.
-- `WorkflowInputField` helpers write both keys and the keywords together; `description` is required.
+- `WorkflowInputBuilder` helpers write both keys and the keywords together; `description` is required.
 - `workflow_input_warnings` lists a missing or mismatching type, `x-allowed` that disagrees with the keywords, a missing description and an invalid default (checked against the type, then `x-allowed`, then the keywords). Warnings only: nothing that validates today starts failing, and `WorkflowNodeManifest.input_warnings` never reaches the wire.
 
 ```python
-from canvastekk_workflow_sdk.workflow_inputs import WorkflowInputField, workflow_input_warnings
+from canvastekk_workflow_sdk.workflow_inputs import WorkflowInputBuilder, workflow_input_warnings
 
 input_schema = {
     "type": "object",
     "properties": {
-        "min_confidence": WorkflowInputField.number(
+        "min_confidence": WorkflowInputBuilder.number(
             description="Smallest confidence a finding needs before the check reports it.",
             allowed={"GT": 0, "LTE": 1},  # also writes exclusiveMinimum 0 and maximum 1
             default=0.6,
         ),
-        "model_file": WorkflowInputField.file(description="The model to check."),  # a CDS file ID; no default
+        "model_file": WorkflowInputBuilder.file(description="The model to check."),  # a CDS file ID; no default
     },
     "required": ["model_file"],
 }
@@ -154,9 +154,9 @@ assert workflow_input_warnings(input_schema) == []
 
 ```ts
 // Browser-safe subpath: imports only zod, so no transpilePackages is needed.
-import { WorkflowInputField, workflowInputWarnings } from "@betekk/canvastekk-workflow-sdk/workflow-inputs";
+import { WorkflowInputBuilder, workflowInputWarnings } from "@betekk/canvastekk-workflow-sdk/workflow-inputs";
 
-const minConfidence = WorkflowInputField.number("Smallest confidence a finding needs.", { allowed: { GT: 0, LTE: 1 }, default: 0.6 });
+const minConfidence = WorkflowInputBuilder.number("Smallest confidence a finding needs.", { allowed: { GT: 0, LTE: 1 }, default: 0.6 });
 workflowInputWarnings({ type: "object", properties: { min_confidence: minConfidence } }); // []
 ```
 

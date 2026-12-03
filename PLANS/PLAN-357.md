@@ -26,8 +26,8 @@
 5. **mypy is not a gate in this repo**: no `[tool.mypy]`, not a dev dependency, absent from
    `ci-python.yml`. The Python CI gates are ruff + pytest. mypy is run as a supplementary,
    non-CI check on the changed modules (see Trace).
-6. **Helper name** `WorkflowInputField` is what the ticket and the brief name; the epic's
-   naming rule bans "field" in code. Kept as named; flagged for the orchestrator.
+6. **Helper name** `WorkflowInputBuilder` follows the existing `WorkflowBuilder` naming.
+   TypeScript uses the `Schema` suffix for Zod schemas.
 
 ## Acceptance Criteria
 
@@ -126,11 +126,11 @@
 
 ### Phase 2: Python module, `_value_kind` replacement, manifest property, CLI (ticket part 2)
 
-- [x] **2.1** Add `canvastekk_workflow_sdk/workflow_inputs.py` as a leaf module: constants, `TekkWorkflowInputTypeEnum`, data loading, `WorkflowInputWarning`, `workflow_input_type_of`, `workflow_input_warnings`, the `WorkflowInputField` helpers, the private shape-only verdict view, the message formatter.
+- [x] **2.1** Add `canvastekk_workflow_sdk/workflow_inputs.py` as a leaf module: constants, `TekkWorkflowInputTypeEnum`, data loading, `WorkflowInputWarning`, `workflow_input_type_of`, `workflow_input_warnings`, the `WorkflowInputBuilder` helpers, the private shape-only verdict view, the message formatter.
     — **Why:** the Python half of the contract; 2.2–2.4 build on it. A leaf keeps the dependency direction one-way.
     — **Done when:** `python -c "import canvastekk_workflow_sdk.workflow_inputs"` succeeds, the module imports no other SDK module (`grep -n "^from canvastekk_workflow_sdk" workflow_inputs.py` is empty), and every helper returns a schema with zero warnings.
     — **Consumers affected:** `check_verdict`, `workflow_node_manifest`, `__main__`, package root.
-    — **Done:** added workflow_inputs.py as a leaf module (contract loader, TekkWorkflowInputTypeEnum, WorkflowInputWarning, workflow_input_type_of, workflow_input_verdict_type_of, workflow_input_warnings, WorkflowInputField helpers, JavaScript-identical number text); value_help added to the data file; vectors regenerated (IN on non-list types writes no keyword); files: python/canvastekk_workflow_sdk/workflow_inputs.py, python/canvastekk_workflow_sdk/data/schemas/workflow-input-types/1.0.0.json, python/canvastekk_workflow_sdk/data/schemas/workflow-input-types/vectors/1.0.0.json; fixes: json_equal treated str as a Sequence (infinite recursion); _number_text printed the exact binary value for large whole floats (now Decimal.normalize, JS-identical); file(default=) now says the type takes no default
+    — **Done:** added workflow_inputs.py as a leaf module (contract loader, TekkWorkflowInputTypeEnum, WorkflowInputWarning, workflow_input_type_of, workflow_input_verdict_type_of, workflow_input_warnings, WorkflowInputBuilder helpers, JavaScript-identical number text); value_help added to the data file; vectors regenerated (IN on non-list types writes no keyword); files: python/canvastekk_workflow_sdk/workflow_inputs.py, python/canvastekk_workflow_sdk/data/schemas/workflow-input-types/1.0.0.json, python/canvastekk_workflow_sdk/data/schemas/workflow-input-types/vectors/1.0.0.json; fixes: json_equal treated str as a Sequence (infinite recursion); _number_text printed the exact binary value for large whole floats (now Decimal.normalize, JS-identical); file(default=) now says the type takes no default
 - [x] **2.2** Remove `_value_kind`/`_type_set` from `check_verdict.py` and route the five call sites through the shape-only view with a plain top-level import.
     — **Why:** ticket AC5; one classifier, and no import cycle because `workflow_inputs` is a leaf.
     — **Done when:** `grep -c _value_kind python/canvastekk_workflow_sdk` is 0 and `tests/test_check_verdict.py` passes unchanged.
@@ -145,7 +145,7 @@
     — **Why:** ticket AC6 (`validate` CLI reports them) and discoverability.
     — **Done when:** `ctk validate … --json` lists the warnings and still exits 0 for a valid manifest.
     — **Consumers affected:** `ctk validate` / `ctk probe`, `canvastekk_workflow_sdk` importers.
-    — **Done:** _validate_definition appends the input warnings (validate and probe); the package root exports the contract names and lists them in __all__; ctk validate --json lists the warnings and exits 0; files: python/canvastekk_workflow_sdk/__main__.py, python/canvastekk_workflow_sdk/__init__.py; fixes: ruff I001 import order (ruff --fix, import block moved to sorted position)
+    — **Done:** `validate` and `probe` expose `input_warnings` separately from legacy `warnings`; `ctk validate --json` reports both and exits 0 for a valid manifest. The package root exports the contract names in `__all__`.
 - [x] **2.5** Add `python/tests/test_workflow_inputs.py` (data-file pins, vectors, helper rules, property-absence proofs, CLI, upgrade-safety both ways, classifier parity on the synthetic corpus).
     — **Why:** proves AC2–AC6, AC11, AC13, AC14 in Python.
     — **Done when:** the new tests and the full existing suite pass.
@@ -245,7 +245,7 @@
     — **Why:** repo rule "SDK changes sweep the root README in the same change".
     — **Done when:** each README documents the feature; `grep` exit-gate leg run.
     — **Consumers affected:** readers.
-    — **Done:** root, python and typescript READMEs document the module, the subpath and the CLI warnings (every snippet executed); docs/CHECK-VERDICT.md states that x-verdict classifies by shape; docs/EXTERNAL-AUTHOR-GUIDE.md points at the contract and its minimal-node example runs; README sweep grep run for WorkflowInputField, workflow-inputs, x-input-type; files: README.md, python/README.md, typescript/README.md, docs/CHECK-VERDICT.md, docs/EXTERNAL-AUTHOR-GUIDE.md; fixes: a drafting placeholder and an unimported name in the snippets, both caught by executing them; the guide taught the removed definition alias
+    — **Done:** root, python and typescript READMEs document the module, the subpath and the CLI warnings (every snippet executed); docs/CHECK-VERDICT.md states that x-verdict classifies by shape; docs/EXTERNAL-AUTHOR-GUIDE.md points at the contract and its minimal-node example runs; README sweep grep run for WorkflowInputBuilder, workflow-inputs, x-input-type; files: README.md, python/README.md, typescript/README.md, docs/CHECK-VERDICT.md, docs/EXTERNAL-AUTHOR-GUIDE.md; fixes: a drafting placeholder and an unimported name in the snippets, both caught by executing them; the guide taught the removed definition alias
 
 ### Phase 8: Review, learnings, exit gate, PR
 
@@ -308,4 +308,11 @@
 - LOG review (Phase 8): fix-and-re-review iteration 1; fixes in commit 3288cac. Cross-repo findings recorded for the orchestrator, not fixable here.
 - LOG exit gate (ticket): tier=full, unconditional. Python: ruff clean, pytest 1929 passed (1658 baseline + 271). TypeScript: npm ci, tsc, typecheck:tests, eslint, vitest 986 passed (742 baseline + 244), tsup build (both runs), pack-test with the subpath smoke. Extra: schema dump identical to 1.14 (658d7eab), cross-runtime vector dumps identical (528dcd2c), real-corpus validator outputs identical (129 manifests / 931 registry inputs), skill mirror diff empty. Supplementary mypy (not a CI gate): no new errors, 0 in the new module and script. Not run locally: Python 3.13 (only 3.12 installed); CI covers it.
 - GATE 3288cac tier=full lint=t typecheck=t build=t unit=t e2e=n.a
-- LOG final: the pushed head is 3288cac (gated tree) plus markdown only (PLAN and LEARNINGS); code tree identical to the GATE 3288cac line above. PR: https://github.com/betekk/canvastekk-workflow-sdk/pull/358
+- LOG initial PR: the original published code tree matched the `GATE 3288cac` line above.
+- LOG review follow-up: `WorkflowInputBuilder` is the new helper name in both SDKs.
+  Python `validate` and both SDKs' `probe` expose `input_warnings` separately, so
+  existing gates can continue reading `warnings` unchanged. Human output uses `INPUT:`.
+  The Python CLI's full legacy JSON reports match `origin/dev` for both commands
+  on a manifest with legacy file warnings and new input-contract warnings.
+- LOG review exit gate: see the head-specific full gate memo in
+  [PR #358](https://github.com/betekk/canvastekk-workflow-sdk/pull/358).

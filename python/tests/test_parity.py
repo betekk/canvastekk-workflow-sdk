@@ -110,7 +110,7 @@ MIRROR_PAIRS: dict[tuple[str, str], dict[str, str]] = {
         "WORKFLOW_INPUT_VERDICT_OPERATORS": "WORKFLOW_INPUT_VERDICT_OPERATORS",
         "WORKFLOW_INPUT_WARNING_CODES": "WORKFLOW_INPUT_WARNING_CODES",
         "TekkWorkflowInputTypeEnum": "TekkWorkflowInputTypeEnum",
-        "WorkflowInputField": "WorkflowInputField",
+        "WorkflowInputBuilder": "WorkflowInputBuilder",
         "json_text": "jsonText",
         "json_equal": "jsonEqual",
         "workflow_input_type_of": "workflowInputTypeOf",

@@ -545,17 +545,17 @@ Inputs a user fills declare their type (`x-input-type`), their allowed values (`
 
 ```ts
 import {
-  WorkflowInputField,
+  WorkflowInputBuilder,
   TekkWorkflowInputTypeEnum,
   workflowInputTypeOf,
   workflowInputWarnings,
 } from "@betekk/canvastekk-workflow-sdk/workflow-inputs";
 
-const minConfidence = WorkflowInputField.number("Smallest confidence a finding needs.", {
+const minConfidence = WorkflowInputBuilder.number("Smallest confidence a finding needs.", {
   allowed: { GT: 0, LTE: 1 }, // writes x-allowed and also exclusiveMinimum 0, maximum 1
   default: 0.6,
 });
-const modelFile = WorkflowInputField.file("The model to check."); // a CDS file ID; no default
+const modelFile = WorkflowInputBuilder.file("The model to check."); // a CDS file ID; no default
 
 workflowInputTypeOf({ type: "number" }); // "NUMBER" (inferred when x-input-type is absent)
 workflowInputWarnings({ type: "object", properties: { min_confidence: minConfidence, model_file: modelFile } }); // []
@@ -568,14 +568,14 @@ workflowInputWarnings({
 
 | Input type | Helper | Operators it accepts |
 |---|---|---|
-| `NUMBER` | `WorkflowInputField.number` | `GT`, `GTE`, `LT`, `LTE`, `NOT_IN`, `EQ`, `NE` |
-| `INTEGER` | `WorkflowInputField.integer` | `GT`, `GTE`, `LT`, `LTE`, `NOT_IN`, `EQ`, `NE` |
-| `BOOLEAN` | `WorkflowInputField.boolean` | `EQ` |
-| `CHOICE` | `WorkflowInputField.choice` (`choices`) | `IN`, `EQ` |
-| `TEXT` | `WorkflowInputField.text` | `NOT_IN`, `EQ`, `NE` |
-| `TEXT_LIST` | `WorkflowInputField.textList` | `IN`, `EQ` |
-| `FILE` | `WorkflowInputField.file` | `EQ` |
-| `FILE_LIST` | `WorkflowInputField.fileList` | `EQ` |
+| `NUMBER` | `WorkflowInputBuilder.number` | `GT`, `GTE`, `LT`, `LTE`, `NOT_IN`, `EQ`, `NE` |
+| `INTEGER` | `WorkflowInputBuilder.integer` | `GT`, `GTE`, `LT`, `LTE`, `NOT_IN`, `EQ`, `NE` |
+| `BOOLEAN` | `WorkflowInputBuilder.boolean` | `EQ` |
+| `CHOICE` | `WorkflowInputBuilder.choice` (`choices`) | `IN`, `EQ` |
+| `TEXT` | `WorkflowInputBuilder.text` | `NOT_IN`, `EQ`, `NE` |
+| `TEXT_LIST` | `WorkflowInputBuilder.textList` | `IN`, `EQ` |
+| `FILE` | `WorkflowInputBuilder.file` | `EQ` |
+| `FILE_LIST` | `WorkflowInputBuilder.fileList` | `EQ` |
 
 Options are `{ allowed, default, nullable }` plus any other JSON Schema keyword (`title`, `minLength`, ...). The keywords an operator restates, `default` and `description` are refused: state them through the options. `description` is required.
 

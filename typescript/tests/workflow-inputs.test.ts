@@ -21,7 +21,7 @@ import {
   WORKFLOW_INPUT_WARNING_CODES,
   TekkCheckOperatorEnum,
   TekkWorkflowInputTypeEnum,
-  WorkflowInputField,
+  WorkflowInputBuilder,
   type TekkWorkflowInputType,
   type WorkflowInputOptions,
   jsonText,
@@ -59,8 +59,8 @@ type Helper = (description: string, options: WorkflowInputOptions & { choices?: 
 
 function helperNamed(name: string): Helper {
   const key = name.replace(/_([a-z])/g, (_match, letter: string) => letter.toUpperCase());
-  const helper = (WorkflowInputField as unknown as Record<string, Helper>)[key];
-  if (!helper) throw new Error(`no WorkflowInputField.${key}`);
+  const helper = (WorkflowInputBuilder as unknown as Record<string, Helper>)[key];
+  if (!helper) throw new Error(`no WorkflowInputBuilder.${key}`);
   return helper;
 }
 
@@ -158,9 +158,9 @@ describe("the contract", () => {
   });
 });
 
-describe("WorkflowInputField", () => {
+describe("WorkflowInputBuilder", () => {
   it("writes the type, the operators and the keywords together", () => {
-    expect(WorkflowInputField.number("Smallest confidence.", { allowed: { GT: 0, LTE: 1 }, default: 0.6 })).toEqual({
+    expect(WorkflowInputBuilder.number("Smallest confidence.", { allowed: { GT: 0, LTE: 1 }, default: 0.6 })).toEqual({
       type: "number",
       exclusiveMinimum: 0,
       maximum: 1,
@@ -169,11 +169,11 @@ describe("WorkflowInputField", () => {
       [INPUT_TYPE_MARK]: "NUMBER",
       [ALLOWED_MARK]: { GT: 0, LTE: 1 },
     });
-    expect(WorkflowInputField.textList("Tags.", { allowed: { IN: ["a"] } }).items).toEqual({ type: "string", enum: ["a"] });
-    expect(WorkflowInputField.fileList("The models.")).toMatchObject({ [INPUT_TYPE_MARK]: "FILE_LIST", items: { type: "integer", format: FILE_FORMAT } });
+    expect(WorkflowInputBuilder.textList("Tags.", { allowed: { IN: ["a"] } }).items).toEqual({ type: "string", enum: ["a"] });
+    expect(WorkflowInputBuilder.fileList("The models.")).toMatchObject({ [INPUT_TYPE_MARK]: "FILE_LIST", items: { type: "integer", format: FILE_FORMAT } });
   });
 
-  it.each(Object.keys(WorkflowInputField))("%s requires a description", (name) => {
+  it.each(Object.keys(WorkflowInputBuilder))("%s requires a description", (name) => {
     const helper = helperNamed(name);
     expect(() => (helper as (description?: string) => unknown)()).toThrow();
     for (const blank of ["", "   ", undefined, 5]) {
@@ -181,7 +181,7 @@ describe("WorkflowInputField", () => {
     }
   });
 
-  it.each(Object.keys(WorkflowInputField))("%s produces zero warnings", (name) => {
+  it.each(Object.keys(WorkflowInputBuilder))("%s produces zero warnings", (name) => {
     const options = name === "choice" ? { choices: ["a", "b"] } : name === "textList" ? { allowed: { IN: ["a"] } } : {};
     const schema = helperNamed(name)("Described.", options);
     expect(workflowInputWarnings({ type: "object", properties: { x: schema } })).toEqual([]);
@@ -190,18 +190,18 @@ describe("WorkflowInputField", () => {
 
   it("refuses what it writes, unknown operators and unfitting operators", () => {
     for (const refused of ["type", "format", "items", "enum", "const", "minimum", "exclusiveMaximum", "not", INPUT_TYPE_MARK, ALLOWED_MARK]) {
-      expect(() => WorkflowInputField.number("D.", { [refused]: 1 })).toThrow(/the helper writes/);
+      expect(() => WorkflowInputBuilder.number("D.", { [refused]: 1 })).toThrow(/the helper writes/);
     }
-    expect(() => WorkflowInputField.number("D.", { allowed: { OVER: 1 } as never })).toThrow(/unknown operator/);
-    expect(() => WorkflowInputField.text("D.", { allowed: { GT: 1 } })).toThrow(/GT does not fit a TEXT input/);
-    expect(() => WorkflowInputField.number("D.", { allowed: { IN: [1] } })).toThrow(/IN does not fit a NUMBER input/);
-    expect(() => WorkflowInputField.file("D.", { default: 7 })).toThrow(/takes no default/);
-    expect(() => WorkflowInputField.choice("D.", { choices: [] })).toThrow(/non-empty list of strings/);
-    expect(() => WorkflowInputField.boolean("D.", { allowed: { EQ: true } })).toThrow(TypeError);
+    expect(() => WorkflowInputBuilder.number("D.", { allowed: { OVER: 1 } as never })).toThrow(/unknown operator/);
+    expect(() => WorkflowInputBuilder.text("D.", { allowed: { GT: 1 } })).toThrow(/GT does not fit a TEXT input/);
+    expect(() => WorkflowInputBuilder.number("D.", { allowed: { IN: [1] } })).toThrow(/IN does not fit a NUMBER input/);
+    expect(() => WorkflowInputBuilder.file("D.", { default: 7 })).toThrow(/takes no default/);
+    expect(() => WorkflowInputBuilder.choice("D.", { choices: [] })).toThrow(/non-empty list of strings/);
+    expect(() => WorkflowInputBuilder.boolean("D.", { allowed: { EQ: true } })).toThrow(TypeError);
   });
 
   it("passes other keywords through and supports nullable", () => {
-    const schema = WorkflowInputField.text("A code.", { nullable: true, pattern: "^\\d+$", title: "Code" });
+    const schema = WorkflowInputBuilder.text("A code.", { nullable: true, pattern: "^\\d+$", title: "Code" });
     expect(schema.type).toEqual(["string", "null"]);
     expect(schema.pattern).toBe("^\\d+$");
     expect(workflowInputWarnings({ type: "object", properties: { code: { ...schema, default: null } } })).toEqual([]);
@@ -226,6 +226,6 @@ describe("workflowInputWarnings", () => {
     expect(sdk.workflowInputWarnings).toBe(workflowInputWarnings);
     expect(sdk.workflowInputTypeOf).toBe(workflowInputTypeOf);
     expect(sdk.TekkWorkflowInputTypeEnum).toBe(TekkWorkflowInputTypeEnum);
-    expect(sdk.WorkflowInputField).toBe(WorkflowInputField);
+    expect(sdk.WorkflowInputBuilder).toBe(WorkflowInputBuilder);
   });
 });

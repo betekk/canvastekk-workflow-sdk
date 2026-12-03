@@ -74,7 +74,7 @@ function importGraph(entry: string): { files: string[]; externals: Set<string> }
 interface BrowserApi {
   workflowInputTypeOf(schema: unknown): string | null;
   workflowInputWarnings(inputSchema: unknown): { code: string; input: string; message: string }[];
-  WorkflowInputField: Record<string, (description: string, options: Record<string, unknown>) => unknown>;
+  WorkflowInputBuilder: Record<string, (description: string, options: Record<string, unknown>) => unknown>;
 }
 
 function bundleForBrowser(): string {
@@ -160,7 +160,7 @@ describe("a real browser bundle", () => {
     runInContext(code, context, { filename: "workflow-inputs.browser.js" });
     const api = context.WorkflowInputs as BrowserApi;
     expect(typeof api.workflowInputTypeOf).toBe("function");
-    expect(typeof api.WorkflowInputField.number).toBe("function");
+    expect(typeof api.WorkflowInputBuilder.number).toBe("function");
     expect(runInContext("typeof process", context)).toBe("undefined");
     expect(runInContext("typeof require", context)).toBe("undefined");
     expect(runInContext("typeof Buffer", context)).toBe("undefined");
@@ -170,7 +170,7 @@ describe("a real browser bundle", () => {
       if (testCase.helper) {
         const { description, ...rest } = testCase.args as { description: string };
         const key = testCase.helper.replace(/_([a-z])/g, (_match, letter: string) => letter.toUpperCase());
-        schema = api.WorkflowInputField[key](description, rest) as Record<string, unknown>;
+        schema = api.WorkflowInputBuilder[key](description, rest) as Record<string, unknown>;
         expect(schema, testCase.name).toEqual(testCase.schema);
       }
       const label = `${testCase.name} (browser bundle)`;
