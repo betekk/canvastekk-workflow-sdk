@@ -13,12 +13,14 @@ produces the body and validates it before writing.
 | `ifc.consolidation/1.0.0.json` | Which member IFC file each element of a consolidated model came from (`member_files`, `element_sources`, `duplicate_global_ids`). An intermediate node artifact: never the run's result, never the reserved `result_file` output or `__end__` key. Loader: `canvastekk_workflow_sdk.ifc_consolidation` (#300). |
 | `model_check.suggestion/0.2.0.json` | Body of a `model_check.suggestion` 0.2.0 result file as the suggestion validator ships it: `source` (the advised check run), `workflow_definition_version`, `ai{provider, prompt_overridden}` and `checks[{check, suggestions[{text, implication}]}]` (1 to 6 per check, 400 characters per field). No verdict. 0.2.0 does not define what `checks[].check` refers to; shipped files carry a legacy requirement id. Loader: `canvastekk_workflow_sdk.model_check_suggestion` (#330). |
 | `model_check.suggestion/0.3.0.json` | The same body with the meaning of `checks[].check` fixed (a `body.checks[].check` key whose verdict is FAIL in the advised run; a contract the schema cannot check) and the optional `checks[].requirement` added for the legacy requirement id. Additive: every 0.2.0 body is a valid 0.3.0 body. |
+| `point_cloud_check.check/2.0.0.json` | Point Cloud Checker body. A deviation-report (`check.kind` `deviation-report`): one `measurements[]` row per IFC element, user surface, skipped element or dropped duplicate, in the model-check vocabulary, with signed deviation statistics as sparse counts on the shared `histogram_bins_mm` edges; no verdict, no tolerance, `parameters.scan_file_ids` is a list, one `result-layer` file. The Absolute Deviation old-input path is written in the same shape (`check.kind` `deviation-scalar`) with its verdict and 1.0.0 counts. Never per-point data: the points live in the LAS. Loader: `canvastekk_workflow_sdk.point_cloud_check` (#353); guide [`docs/RESULT-FILE.md`](../../docs/RESULT-FILE.md#point_cloud_checkcheck-body-200-353). |
 
 Copies: the Python wheel ships them under
 `python/canvastekk_workflow_sdk/data/schemas/result-body/`; the TypeScript
 package embeds them in `typescript/src/check-verdict.ts`
-(`model_check.check`) and `typescript/src/model-check-suggestion.ts`
-(`model_check.suggestion`). Tests fail when a copy drifts. Never edit a
+(`model_check.check`), `typescript/src/model-check-suggestion.ts`
+(`model_check.suggestion`) and `typescript/src/point-cloud-check.ts`
+(`point_cloud_check.check`). Tests fail when a copy drifts. Never edit a
 released schema in place; add a new version file.
 
 `model_check.suggestion` 0.2.0 is today's file, read by the frontend
@@ -35,6 +37,16 @@ allows (SDK 1.3.0, #285): a top-level `extra` object holding the check's
 viewer evidence (`CheckNodeBase.body_extra`), and `checks[].cross_reference`
 naming the check that measures a cross-referenced one, which then counts
 nowhere in the run verdict or counts.
+
+`point_cloud_check.check` 2.0.0 ships with three synthetic examples
+(`examples/`: a Scan-to-IFC report, an Absolute Deviation report on user
+surfaces, and the old-input path) and shared accept/refuse vectors
+(`vectors/bodies.json`) that the Python and TypeScript validators both run.
+The header `summary` keys are published as the schema's `summary` definition.
+The two files a surface deviation run passes between nodes are published
+beside this folder: the surface bundle metadata
+([`schemas/surface-bundle/`](../surface-bundle/README.md)) and the
+split-into-triangles vectors ([`schemas/surface-triangles/`](../surface-triangles/README.md)).
 
 Use layout `1.1.0` for body `2.0.0`. Identify a finding by `(workflow_run_id,
 check, original measurement index)`: the index is flat in `1.0.0`, local to

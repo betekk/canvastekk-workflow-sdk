@@ -231,6 +231,43 @@ export {
 } from "./check-verdict.js";
 export { MODEL_CHECK_FLOOR_GROUP_TEST_VECTORS } from "./model-check-floor-group-vectors.js";
 export {
+  MIN_SURFACE_VERTICES,
+  SURFACE_MAX_VERTICES,
+  SURFACE_SPLIT_ERROR_CODES,
+  SURFACE_TRIANGLE_SPLIT_SCHEMA,
+  SURFACE_TRIANGLE_TEST_VECTORS,
+  SurfaceSplitError,
+  splitIntoTriangles,
+} from "./surface-triangles.js";
+export type { SurfacePoint, SurfaceSplitErrorCode, SurfaceTriangle } from "./surface-triangles.js";
+export {
+  DEVIATION_HISTOGRAM_BIN_COUNT,
+  DEVIATION_HISTOGRAM_BINS_MM,
+  DEVIATION_HISTOGRAM_OVERFLOW_ABOVE_INDEX,
+  DEVIATION_HISTOGRAM_OVERFLOW_BELOW_INDEX,
+  DEVIATION_REPORT_KIND,
+  DEVIATION_SCALAR_KIND,
+  POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0,
+  POINT_CLOUD_CHECK_SCHEMA,
+  POINT_CLOUD_CHECK_SCHEMA_VERSION,
+  POINT_CLOUD_CHECK_SCHEMA_VERSIONS,
+  POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0,
+  PointCloudCheckError,
+  deviationHistogramBinIndex,
+  validatePointCloudCheckBody,
+  validatePointCloudCheckSummary,
+} from "./point-cloud-check.js";
+export {
+  SURFACE_BUNDLE_SCHEMA,
+  SURFACE_BUNDLE_SCHEMA_VERSION,
+  SURFACE_BUNDLE_SCHEMA_VERSIONS,
+  SURFACE_BUNDLE_SOURCE_IFC,
+  SURFACE_BUNDLE_SOURCE_USER,
+  SURFACE_BUNDLE_SCHEMA_1_0_0,
+  SurfaceBundleError,
+  validateSurfaceBundleMetadata,
+} from "./surface-bundle.js";
+export {
   MODEL_CHECK_SUGGESTION_SCHEMA,
   MODEL_CHECK_SUGGESTION_SCHEMA_VERSION_0_2_0,
   MODEL_CHECK_SUGGESTION_SCHEMA_VERSION_0_3_0,

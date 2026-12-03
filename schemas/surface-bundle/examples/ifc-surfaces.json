@@ -1,0 +1,84 @@
+{
+  "bundle_version": "1.0.0",
+  "source": "ifc",
+  "coordinate_unit": "m",
+  "arrays": {
+    "vertices": {
+      "file": "vertices.f32",
+      "dtype": "float32",
+      "shape": [1804, 3]
+    },
+    "triangles": {
+      "file": "triangles.u32",
+      "dtype": "uint32",
+      "shape": [1200, 3]
+    },
+    "triangle_surface_index": {
+      "file": "triangle_surface_index.u32",
+      "dtype": "uint32",
+      "shape": [1200]
+    }
+  },
+  "elements": [
+    {
+      "element_index": 1,
+      "element_id": "2h7VCQmP56uPcWBc9vN$1A",
+      "element_id_type": "ifc_guid",
+      "element_name": "Basic Wall: Wall-1",
+      "ifc_type": "IfcWall",
+      "element_id_source_file": 77,
+      "source_file_name": "architecture.ifc",
+      "geometry": "closed"
+    },
+    {
+      "element_index": 2,
+      "element_id": "2h7VCQmP56uPcWBc9vN$1B",
+      "element_id_type": "ifc_guid",
+      "element_name": "Column: C1",
+      "ifc_type": "IfcColumn",
+      "element_id_source_file": 77,
+      "source_file_name": "architecture.ifc",
+      "geometry": "open"
+    }
+  ],
+  "surfaces": [
+    {
+      "surface_index": 1,
+      "element_index": 1,
+      "triangle_count": 500,
+      "normal": [0.0, 1.0, 0.0],
+      "area_m2": 12.5
+    },
+    {
+      "surface_index": 2,
+      "element_index": 1,
+      "triangle_count": 500,
+      "normal": [0.0, -1.0, 0.0],
+      "area_m2": 12.5
+    },
+    {"surface_index": 3, "element_index": 2, "triangle_count": 200, "area_m2": 4.2}
+  ],
+  "skipped": [
+    {
+      "element_id": "2h7VCQmP56uPcWBc9vN$1C",
+      "element_id_type": "ifc_guid",
+      "element_name": "Stair: Stair-2",
+      "element_id_source_file": 78,
+      "reason": {"code": "GEOMETRY_UNREADABLE", "message": "STEP #247 has no triangulable face set"}
+    }
+  ],
+  "duplicates_dropped": [
+    {
+      "kept": {"element_id": "2h7VCQmP56uPcWBc9vN$1D", "element_id_source_file": 77, "source_file_name": "architecture.ifc"},
+      "dropped": {"element_id": "2h7VCQmP56uPcWBc9vN$1D", "element_id_source_file": 78, "source_file_name": "structure.ifc"},
+      "max_difference_mm": 0.0
+    }
+  ],
+  "ifc": {
+    "sha256": "3f7a1c9e2b8d4f6a0c5e7b9d1a3f5c7e9b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a",
+    "member_files": [
+      {"file_id": 77, "fingerprint": "9b2f4d6a8c0e1a3b5d7f9c1e3a5b7d9f2b4d6a8c0e2f4a6b8d0c2e4f6a8b0d"},
+      {"file_id": 78, "fingerprint": "4e6d8c0a2b4f6e8d0c1a3b5d7f9e2b4d6a8c0f2e4b6d8a0c1e3f5b7d9e"}
+    ]
+  }
+}
