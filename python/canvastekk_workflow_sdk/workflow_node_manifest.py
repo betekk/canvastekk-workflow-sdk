@@ -22,6 +22,7 @@ from canvastekk_workflow_sdk._version import __version__ as _sdk_version_stamp
 from canvastekk_workflow_sdk.check_verdict import CheckSpec, marked_inputs, verdict_mark_errors
 from canvastekk_workflow_sdk.exceptions import WorkflowNodeManifestValidationError
 from canvastekk_workflow_sdk.result_file import result_file_declaration_errors
+from canvastekk_workflow_sdk.workflow_inputs import WorkflowInputWarning, workflow_input_warnings
 
 
 def _stamped_sdk_version() -> str:
@@ -516,6 +517,19 @@ class WorkflowNodeManifest(BaseModel):
         if not (v.startswith("http://") or v.startswith("https://")):
             raise ValueError(f"URL must use http(s) scheme. Got: '{v}'")
         return v
+
+    @property
+    def input_warnings(self) -> list[WorkflowInputWarning]:
+        """Problems with the declared inputs (#357): a missing or mismatching ``x-input-type``,
+        ``x-allowed`` that disagrees with the standard keywords, a missing ``description`` or
+        an invalid ``default``.
+
+        Read-only and derived. A plain property on purpose, never a computed field, so it
+        stays out of ``model_dump``, the ``/manifest`` endpoint and the registration payload.
+        Never raises: SDK 1.x warns, it does not reject, so registration and
+        ``model_validate`` behave exactly as before.
+        """
+        return workflow_input_warnings(self.input_schema)
 
     @property
     def file_input_fields(self) -> list[str]:

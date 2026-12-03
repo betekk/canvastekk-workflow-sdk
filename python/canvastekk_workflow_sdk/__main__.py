@@ -85,6 +85,10 @@ def _validate_definition(definition) -> dict:
         field_report["extensions"] = extensions
         report["file_input_fields"].append(field_report)
 
+    # #357: input contract warnings (x-input-type, x-allowed, description, default).
+    # Warnings only: they never change the exit code.
+    report["warnings"].extend(str(warning) for warning in definition.input_warnings)
+
     for name in definition.file_output_fields:
         schema = definition.output_schema.get("properties", {}).get(name, {})
         field_report = {"name": name, "format": schema.get("format"), "type": schema.get("type")}

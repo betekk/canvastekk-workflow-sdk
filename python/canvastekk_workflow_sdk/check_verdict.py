@@ -42,6 +42,7 @@ from jsonschema import Draft7Validator
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from canvastekk_workflow_sdk.exceptions import NodeOutputValidationError
+from canvastekk_workflow_sdk.workflow_inputs import workflow_input_verdict_type_of
 
 VERDICT_MARK = "x-verdict"
 """Input-schema extension that marks an input as a verdict variable."""
@@ -217,27 +218,9 @@ def _placeholders(template: str) -> list[str]:
 # --- marks --------------------------------------------------------------------
 
 
-def _type_set(prop: Mapping[str, Any]) -> set[str]:
-    declared = prop.get("type")
-    types = set(declared) if isinstance(declared, list) else ({declared} if isinstance(declared, str) else set())
-    types.discard("null")
-    return types
-
-
-def _value_kind(prop: Mapping[str, Any]) -> str | None:
-    """Classify an input: ``number``, ``string``, ``boolean``, ``string_list`` or None."""
-    types = _type_set(prop)
-    if types and types <= {"number", "integer"}:
-        return "number"
-    if types == {"string"}:
-        return "string"
-    if types == {"boolean"}:
-        return "boolean"
-    if types == {"array"}:
-        items = prop.get("items")
-        if isinstance(items, Mapping) and _type_set(items) == {"string"}:
-            return "string_list"
-    return None
+# Inputs are classified for ``x-verdict`` by ``workflow_inputs.workflow_input_verdict_type_of``
+# (#357): one classifier for the whole SDK, shape-only so ``x-input-type`` never changes
+# which manifests validate. It replaced the private ``_value_kind`` unchanged.
 
 
 _ALLOWED_OPERATORS: dict[str, frozenset[str]] = {
@@ -316,34 +299,34 @@ def verdict_mark_errors(
             problems.append(f"{where}.role must be one of {list(TekkCheckRoleEnum.__members__)}.")
             continue
         operator = mark.get("operator")
-        kind = _value_kind(prop)
+        value_type = workflow_input_verdict_type_of(prop)
         if role in ("LIMIT", "WARNING_LIMIT"):
             if operator not in TekkCheckOperatorEnum.__members__:
                 problems.append(f"{where}.operator must be one of {list(TekkCheckOperatorEnum.__members__)}.")
-            elif kind is None:
+            elif value_type is None:
                 problems.append(f"{where}: a {role} needs a number, string, boolean or string-list input.")
-            elif operator not in _ALLOWED_OPERATORS[kind]:
+            elif operator not in _ALLOWED_OPERATORS[value_type]:
                 problems.append(
-                    f"{where}.operator {operator} does not fit a {kind} input; "
-                    f"allowed: {sorted(_ALLOWED_OPERATORS[kind])}."
+                    f"{where}.operator {operator} does not fit a {value_type} input; "
+                    f"allowed: {sorted(_ALLOWED_OPERATORS[value_type])}."
                 )
         elif operator is not None:
             problems.append(f"{where}: role {role} takes no operator.")
         if mark.get("ignore_case") is not None:
             if not isinstance(mark.get("ignore_case"), bool):
                 problems.append(f"{where}.ignore_case must be a boolean.")
-            elif kind not in ("string", "string_list") or role not in ("LIMIT", "WARNING_LIMIT"):
+            elif value_type not in ("string", "string_list") or role not in ("LIMIT", "WARNING_LIMIT"):
                 problems.append(f"{where}.ignore_case applies only to text limits.")
         if mark.get("applies_to") is not None and role != "TOLERANCE":
             problems.append(f"{where}.applies_to is only for TOLERANCE.")
         if role == "TOLERANCE":
-            if kind != "number":
+            if value_type != "number":
                 problems.append(f"{where}: a TOLERANCE must be a number input.")
             default = prop.get("default")
             if isinstance(default, (int, float)) and not isinstance(default, bool) and default < 0:
                 problems.append(f"{where}: a TOLERANCE default must be >= 0.")
         for check in mark_checks:
-            roles_by_check.setdefault(check, []).append((name, role, kind))
+            roles_by_check.setdefault(check, []).append((name, role, value_type))
     for name, prop in marks.items():
         mark = prop.get(VERDICT_MARK)
         if not isinstance(mark, Mapping) or mark.get("role") != "TOLERANCE":
@@ -470,7 +453,7 @@ def rules_from_inputs(input_schema: Mapping[str, Any], inputs: Mapping[str, Any]
                     for n, p in marks.items()
                     if check in _mark_checks(p[VERDICT_MARK])
                     and p[VERDICT_MARK].get("role") == "LIMIT"
-                    and _value_kind(p) == "number"
+                    and workflow_input_verdict_type_of(p) == "number"
                 ]
             for target in targets:
                 tolerances[(check, target)] = value
@@ -489,10 +472,10 @@ def rules_from_inputs(input_schema: Mapping[str, Any], inputs: Mapping[str, Any]
                 if role == "WARNING_LIMIT":
                     continue
                 raise CheckVerdictError(f"Limit '{name}' of check {check!r} has no value in this run")
-            kind = _value_kind(prop)
-            if kind == "number" and not _is_number(value):
+            value_type = workflow_input_verdict_type_of(prop)
+            if value_type == "number" and not _is_number(value):
                 raise CheckVerdictError(f"Limit '{name}' must be a number, got {value!r}")
-            if kind == "string_list" and not (isinstance(value, list) and all(isinstance(v, str) for v in value)):
+            if value_type == "string_list" and not (isinstance(value, list) and all(isinstance(v, str) for v in value)):
                 raise CheckVerdictError(f"Limit '{name}' must be a list of strings, got {value!r}")
             rules.append(
                 Rule(

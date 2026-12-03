@@ -52,7 +52,8 @@
         "EQ",
         "NE"
       ],
-      "default_allowed": true
+      "default_allowed": true,
+      "value_help": "a number"
     },
     "INTEGER": {
       "label": "Integer",
@@ -69,7 +70,8 @@
         "EQ",
         "NE"
       ],
-      "default_allowed": true
+      "default_allowed": true,
+      "value_help": "a whole number"
     },
     "BOOLEAN": {
       "label": "Boolean",
@@ -80,7 +82,8 @@
       "allowed_operators": [
         "EQ"
       ],
-      "default_allowed": true
+      "default_allowed": true,
+      "value_help": "true or false"
     },
     "CHOICE": {
       "label": "Choice",
@@ -96,7 +99,8 @@
         "IN",
         "EQ"
       ],
-      "default_allowed": true
+      "default_allowed": true,
+      "value_help": "a string"
     },
     "TEXT": {
       "label": "Text",
@@ -109,7 +113,8 @@
         "EQ",
         "NE"
       ],
-      "default_allowed": true
+      "default_allowed": true,
+      "value_help": "a string"
     },
     "TEXT_LIST": {
       "label": "Text list",
@@ -124,7 +129,8 @@
         "IN",
         "EQ"
       ],
-      "default_allowed": true
+      "default_allowed": true,
+      "value_help": "a list of strings"
     },
     "FILE": {
       "label": "File",
@@ -136,7 +142,8 @@
       "allowed_operators": [
         "EQ"
       ],
-      "default_allowed": false
+      "default_allowed": false,
+      "value_help": "a file ID"
     },
     "FILE_LIST": {
       "label": "File list",
@@ -151,7 +158,8 @@
       "allowed_operators": [
         "EQ"
       ],
-      "default_allowed": false
+      "default_allowed": false,
+      "value_help": "a list of file IDs"
     }
   },
   "operators": {

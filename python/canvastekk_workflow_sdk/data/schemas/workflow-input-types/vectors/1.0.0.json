@@ -453,11 +453,7 @@
             "a",
             "b"
           ]
-        },
-        "enum": [
-          "a",
-          "b"
-        ]
+        }
       },
       "input_type": "NUMBER",
       "warnings": [
@@ -599,11 +595,7 @@
             "a",
             "b"
           ]
-        },
-        "enum": [
-          "a",
-          "b"
-        ]
+        }
       },
       "input_type": "INTEGER",
       "warnings": [
@@ -770,11 +762,7 @@
             "a",
             "b"
           ]
-        },
-        "enum": [
-          "a",
-          "b"
-        ]
+        }
       },
       "input_type": "BOOLEAN",
       "warnings": [
@@ -1168,11 +1156,7 @@
             "a",
             "b"
           ]
-        },
-        "enum": [
-          "a",
-          "b"
-        ]
+        }
       },
       "input_type": "TEXT",
       "warnings": [
@@ -1549,11 +1533,7 @@
             "a",
             "b"
           ]
-        },
-        "enum": [
-          "a",
-          "b"
-        ]
+        }
       },
       "input_type": "FILE",
       "warnings": [
@@ -1762,11 +1742,7 @@
             "a",
             "b"
           ]
-        },
-        "enum": [
-          "a",
-          "b"
-        ]
+        }
       },
       "input_type": "FILE_LIST",
       "warnings": [
