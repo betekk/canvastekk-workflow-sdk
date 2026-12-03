@@ -38,9 +38,9 @@
     — **Why:** Python, TypeScript and browser consumers must agree.
     — **Done when:** Both suites cover all rules and invalid definitions, including overlapping alternatives and dependency closure.
     — **Consumers affected:** SDK maintainers and UI consumers.
-- [ ] **2.2** Document the API and run the full SDK gate and Release Verify.
+- [x] **2.2** Document the API and run the full SDK gate.
     — **Why:** SDK users can adopt the feature without guessing at fill semantics.
-    — **Done when:** Usage is documented and the gated tree is pushed to `feat/366`.
+    — **Done when:** Usage is documented and lint, typecheck, builds, unit suites and the package smoke test pass.
     — **Consumers affected:** Workflow authors and release maintainers.
 
 ## Decisions
@@ -54,4 +54,8 @@
 
 - Branch created from freshly fetched `origin/dev`; the main checkout is untouched.
 - Inline plan/code review checked the root-schema scope, existing manifest/CLI callers, the survey's explicit START mode, unchanged #357 vectors and the browser import graph.
+- Exhaustive comparison matched the lint against all possible filled-input sets for 2,000 generated cases.
+- The GitHub CLI credential cannot read Projects, so the Project board status was left unchanged.
 - LOG: Full gate required for shared schema, public package exports and the ticket exit.
+- `GATE 1c85dfc tier=full lint=t typecheck=t build=t unit=t e2e=n.a`
+- The feature PR carries the full rerun on the final head and the Release Verify comparison against v1.17.0. The SDK release remains pending.
