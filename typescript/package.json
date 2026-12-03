@@ -67,7 +67,7 @@
     "@types/jsonwebtoken": "^9",
     "@types/node": "^24",
     "@types/supertest": "^7",
-    "@vitest/coverage-v8": "^5.0.5",
+    "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
     "eslint": "^10",
     "express": "^5.3",
