@@ -1,0 +1,63 @@
+# PLAN: Share the workflow input wiring rule
+
+**Branch**: feat/362  
+**Issue**: https://github.com/betekk/canvastekk-workflow-sdk/issues/362  
+**Base**: dev (`ca7806c`)
+
+## Acceptance Criteria
+
+- [ ] Both SDKs compare shared declarations and resolved types; equivalent limit forms match.
+- [ ] Copy helpers return only declared contract keys, including descriptions and item limits.
+- [ ] The browser subpath exports the verdict role value and type and the verdict marker.
+- [ ] The installed Python survey command matches the old script on CWE `origin/dev`.
+- [ ] Docs and bundled skills describe wiring and survey; reports and manifest schemas remain compatible.
+- [ ] All Python, TypeScript, packaging, and compatibility gates pass.
+- Release 1.16.0 is owned by the orchestrator after merge.
+
+## Dependency & Consumer Map
+
+| Node | Depends on | Consumers | Risk |
+| --- | --- | --- | --- |
+| Python `workflow_inputs.py` and TypeScript `workflow-inputs.ts` | Existing type resolver, JSON equality and operator mapping | Future CWE save warnings and frontend START editor; no existing validation callers change | Medium |
+| SDK entry points and TypeScript browser subpath | Shared implementation and existing browser-safe `check-verdict.ts` | Installed SDK consumers; the separate `surface-triangles` build keeps its existing entry | Low |
+| Shared vectors and parity/browser/pack tests | SDK entry points and bundled test data | CI and authors adopting the wiring rule | Low |
+| Python survey implementation, `__main__.py`, and original script | Existing input warnings | Registry maintainers calling the installed CLI or original script | Low |
+| READMEs and skill mirrors | Public names, copy semantics and survey CLI | SDK and registry maintainers | Low |
+
+## Implementation Phases
+
+### Phase 1: Wiring contract
+
+- [ ] **1.1** Implement and export the comparison and copy helpers in both SDKs.  
+    — **Why:** CWE and the editor need one rule that tolerates partial contracts without losing start input metadata.  
+    — **Done when:** Both runtimes pass the same byte-checked vectors for comparison and copy.  
+    — **Consumers affected:** CWE definition service and frontend START editor in follow-up tickets.
+- [ ] **1.2** Re-export verdict vocabulary from the TypeScript browser subpath.  
+    — **Why:** The frontend should use the SDK's verdict vocabulary directly.  
+    — **Done when:** Browser, declaration, and package checks exercise the new exports and the separate triangles subpath still works.  
+    — **Consumers affected:** Browser consumers of `@betekk/canvastekk-workflow-sdk/workflow-inputs`.
+
+### Phase 2: Survey and docs
+
+- [ ] **2.1** Route the installed Python survey command to the existing reporting logic.  
+    — **Why:** Registry maintainers need the same report outside the SDK repository.  
+    — **Done when:** Module and original script output match byte-for-byte in human and JSON modes over an archive of CWE `origin/dev`.  
+    — **Consumers affected:** Registry maintainers and existing script callers.
+- [ ] **2.2** Document the public helpers, copy merge semantics and survey command.  
+    — **Why:** Adopters need to know which metadata to preserve.  
+    — **Done when:** Root and language README usage is current and the bundled skills mirror matches.  
+    — **Consumers affected:** SDK authors and adopters in CWE and the frontend.
+- [ ] **2.3** Run the full ticket exit gate and inline review.  
+    — **Why:** Existing validation gates and packaged browser imports must survive the upgrade.  
+    — **Done when:** CI-equivalent Python and TS checks, pack smoke, skill mirror, and schema stability are green.  
+    — **Consumers affected:** Existing validation, report and browser package consumers.
+
+## Technical Notes
+
+- Compare values on shared paths with the existing JSON equality helper. Resolved types can participate even without explicit declarations; descriptions only participate in copying.
+- Match alternate limit forms using the existing operator-to-keyword mapping; never infer keys for copying. Item limits are a partial nested `items` patch.
+- Keep the existing script as a wrapper and leave `validate` and `probe` report paths unchanged.
+
+## Trace
+
+- Revalidated ticket against `origin/dev` `ca7806c` and inspected the future CWE and frontend call sites.
