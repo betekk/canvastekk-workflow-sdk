@@ -113,6 +113,8 @@ MIRROR_PAIRS: dict[tuple[str, str], dict[str, str]] = {
         "WorkflowInputBuilder": "WorkflowInputBuilder",
         "json_text": "jsonText",
         "json_equal": "jsonEqual",
+        "read_workflow_input_requirements": "readWorkflowInputRequirements",
+        "validate_workflow_input_requirements": "validateWorkflowInputRequirements",
         "workflow_input_contract_differences": "workflowInputContractDifferences",
         "workflow_input_contract_to_copy": "workflowInputContractToCopy",
         "workflow_input_type_of": "workflowInputTypeOf",
@@ -145,6 +147,12 @@ PY_ONLY = {
     "load_workflow_input_types",
     # #357: py warning entries are a frozen dataclass; the ts shape is an interface (type-only export).
     "WorkflowInputWarning",
+    # #366: Python dataclasses mirror TypeScript's type-only requirement interfaces.
+    "WorkflowInputRequirementField",
+    "WorkflowInputRequirementGroup",
+    "WorkflowInputRequirementRead",
+    "WorkflowInputRequirementRule",
+    "WorkflowInputRequirementValidation",
 }
 TS_ONLY = {
     # exported by #237 for the probe wiring; py keeps _version_tuple private (visibility asymmetry, accepted).

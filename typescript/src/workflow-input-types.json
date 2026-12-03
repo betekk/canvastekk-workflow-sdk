@@ -1,9 +1,16 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "urn:canvastekk:workflow-input-types:1.0.0",
+  "$id": "urn:canvastekk:workflow-input-types:1.1.0",
   "title": "Workflow input types",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "The workflow input contract shared by the Python and TypeScript SDK (#357). An input declares its type with x-input-type and its allowed values with x-allowed, using the x-verdict operators. The standard JSON Schema keywords stay and remain what validators enforce; x-allowed only restates them so readers can show inclusive versus exclusive limits. Python reads this file from the package data; the TypeScript copy must stay byte-identical. Adding a member here is an additive change: bump this file's minor version and the copy with it.",
+  "cross_input_requirements": {
+    "scope": "__start__.input_schema",
+    "anyOf": "At least one required group must be filled.",
+    "oneOf": "Exactly one required group must be filled.",
+    "dependentRequired": "Filling the trigger input requires every input in its group.",
+    "filled": "An input is filled when the value set contains a non-null value for it. Defaults are not applied."
+  },
   "marks": {
     "input_type": "x-input-type",
     "allowed": "x-allowed",

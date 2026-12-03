@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 
 import splitVectors from "../src/surface-triangles-vectors.json" with { type: "json" };
 import type * as SurfaceTriangles from "../src/surface-triangles.js";
+import requirementVectors from "../src/workflow-input-requirement-vectors.json" with { type: "json" };
 import vectors from "../src/workflow-input-vectors.json" with { type: "json" };
 import type * as WiringApi from "../src/workflow-inputs.js";
 
@@ -72,9 +73,16 @@ function importGraph(entry: string): { files: string[]; externals: Set<string> }
   return { files, externals };
 }
 
-interface BrowserApi extends Pick<typeof WiringApi, "TekkCheckRoleEnum" | "VERDICT_MARK" | "workflowInputContractDifferences" | "workflowInputContractToCopy"> {
+interface BrowserApi extends Pick<typeof WiringApi,
+  | "TekkCheckRoleEnum"
+  | "VERDICT_MARK"
+  | "readWorkflowInputRequirements"
+  | "validateWorkflowInputRequirements"
+  | "workflowInputContractDifferences"
+  | "workflowInputContractToCopy"
+  | "workflowInputWarnings"
+> {
   workflowInputTypeOf(schema: unknown): string | null;
-  workflowInputWarnings(inputSchema: unknown): { code: string; input: string; message: string }[];
   WorkflowInputBuilder: Record<string, (description: string, options: Record<string, unknown>) => unknown>;
 }
 
@@ -193,6 +201,35 @@ describe("a real browser bundle", () => {
       expect(api.workflowInputContractDifferences(start, node), name).toEqual(differences);
       expect(api.workflowInputContractToCopy(node), name).toEqual(copy);
     }
+  });
+
+  it("reads and validates the shared START requirement vectors in the browser", () => {
+    if (bundleError) throw bundleError;
+    const context = createContext({});
+    runInContext(code, context, { filename: "workflow-inputs.browser.js" });
+    const api = context.WorkflowInputs as BrowserApi;
+    type RuleVector = [string, string, string | null, string[][], string[][]];
+    const titles: Readonly<Record<string, string>> = requirementVectors.titles;
+    const field = (name: string) => ({ name, title: Object.hasOwn(titles, name) ? titles[name] : name });
+    for (const testCase of requirementVectors.cases) {
+      const schema = { type: "object", properties: requirementVectors.properties, ...testCase.schema };
+      const expectedRules = (testCase.rules as RuleVector[]).map(([keyword, status, trigger, required, missing]) => ({
+        keyword,
+        trigger: trigger === null ? null : field(trigger),
+        groups: required.map((group, index) => ({ required: group.map(field), missing: missing[index].map(field) })),
+        status,
+      }));
+      const warnings = testCase.warnings;
+      expect(api.workflowInputWarnings(schema), testCase.name).toEqual([]);
+      expect(api.workflowInputWarnings(schema, { start: true }), testCase.name).toEqual(warnings);
+      expect(api.readWorkflowInputRequirements(schema, testCase.values), testCase.name).toEqual({ rules: expectedRules, warnings });
+      const unmet = expectedRules.filter(({ status }) => status === "missing" || status === "conflict");
+      expect(api.validateWorkflowInputRequirements(schema, testCase.values), testCase.name).toEqual({
+        valid: warnings.length === 0 && unmet.length === 0, warnings, unmet,
+      });
+    }
+    const schema = { properties: requirementVectors.properties, anyOf: [{ required: ["a"] }] };
+    expect(api.validateWorkflowInputRequirements(schema, { a: undefined }).valid).toBe(false);
   });
 });
 

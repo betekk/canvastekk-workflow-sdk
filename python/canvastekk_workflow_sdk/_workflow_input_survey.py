@@ -81,7 +81,7 @@ def survey(paths: list[Path]) -> dict[str, Any]:
         for label, input_schema in schemas.items():
             properties = input_schema.get("properties")
             inputs += len(properties) if isinstance(properties, dict) else 0
-            for warning in workflow_input_warnings(input_schema):
+            for warning in workflow_input_warnings(input_schema, start=label == "spec.input_schema"):
                 by_code[warning.code] += 1
                 items.append({
                     "file": str(file),

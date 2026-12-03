@@ -1,0 +1,199 @@
+{
+  "version": "1.1.0",
+  "properties": {
+    "a": {"type": ["number", "null"], "x-input-type": "NUMBER", "description": "A.", "title": "First input", "default": 5},
+    "b": {"anyOf": [{"type": "boolean"}, {"type": "null"}], "x-input-type": "BOOLEAN", "description": "B.", "title": " "},
+    "c": {"type": "string", "x-input-type": "TEXT", "description": "C.", "title": "Third input"},
+    "d": {"type": "array", "items": {"type": "string"}, "x-input-type": "TEXT_LIST", "description": "D."},
+    "null_only": {"type": "null", "description": "Null only."},
+    "project_id": {"type": "integer", "description": "Project context."},
+    "injected": {"type": "object", "x-engine-injected": true, "description": "Injected."},
+    "constructor": {"type": "string", "x-input-type": "TEXT", "description": "Own property."}
+  },
+  "titles": {"a": "First input", "c": "Third input"},
+  "cases": [
+    {
+      "name": "no_rules_keeps_old_behavior",
+      "schema": {"required": ["c"]},
+      "values": {},
+      "rules": [],
+      "warnings": []
+    },
+    {
+      "name": "missing_and_null_do_not_match_and_default_is_not_applied",
+      "schema": {"anyOf": [{"required": ["a"]}, {"required": ["b", "c"]}]},
+      "values": {"b": null, "c": "given"},
+      "rules": [["anyOf", "missing", null, [["a"], ["b", "c"]], [["a"], ["b"]]]],
+      "warnings": []
+    },
+    {
+      "name": "any_of_accepts_multiple_groups_and_falsy_values",
+      "schema": {"anyOf": [{"required": ["a"]}, {"required": ["b", "c", "d"]}]},
+      "values": {"a": 0, "b": false, "c": "", "d": []},
+      "rules": [["anyOf", "met", null, [["a"], ["b", "c", "d"]], [[], []]]],
+      "warnings": []
+    },
+    {
+      "name": "one_of_accepts_only_one_filled_group",
+      "schema": {"oneOf": [{"required": ["a"]}, {"required": ["b"]}]},
+      "values": {"a": 0, "b": null},
+      "rules": [["oneOf", "met", null, [["a"], ["b"]], [[], ["b"]]]],
+      "warnings": []
+    },
+    {
+      "name": "one_of_reports_conflict_even_when_no_input_is_missing",
+      "schema": {"oneOf": [{"required": ["a"]}, {"required": ["b"]}]},
+      "values": {"a": 0, "b": false},
+      "rules": [["oneOf", "conflict", null, [["a"], ["b"]], [[], []]]],
+      "warnings": []
+    },
+    {
+      "name": "one_of_reports_missing_on_zero_matches",
+      "schema": {"oneOf": [{"required": ["a"]}, {"required": ["b"]}]},
+      "values": {},
+      "rules": [["oneOf", "missing", null, [["a"], ["b"]], [["a"], ["b"]]]],
+      "warnings": []
+    },
+    {
+      "name": "dependency_null_trigger_is_inactive_falsy_trigger_is_active",
+      "schema": {"dependentRequired": {"b": ["c", "d"], "a": ["c"]}},
+      "values": {"a": null, "b": false, "d": []},
+      "rules": [
+        ["dependentRequired", "inactive", "a", [["c"]], [["c"]]],
+        ["dependentRequired", "missing", "b", [["c", "d"]], [["c"]]]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "dependency_cycle_with_filled_values_is_satisfiable",
+      "schema": {"dependentRequired": {"a": ["b"], "b": ["a"]}},
+      "values": {"a": 0, "b": false},
+      "rules": [
+        ["dependentRequired", "met", "a", [["b"]], [[]]],
+        ["dependentRequired", "met", "b", [["a"]], [[]]]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "inherited_input_is_not_filled",
+      "schema": {"anyOf": [{"required": ["constructor"]}]},
+      "values": {},
+      "rules": [["anyOf", "missing", null, [["constructor"]], [["constructor"]]]],
+      "warnings": []
+    },
+    {
+      "name": "unconditional_group_and_empty_dependency_are_legal",
+      "schema": {"anyOf": [{"required": []}], "dependentRequired": {"a": []}},
+      "values": {"a": 0},
+      "rules": [
+        ["anyOf", "met", null, [[]], [[]]],
+        ["dependentRequired", "met", "a", [[]], [[]]]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "unknown_names_cannot_use_inherited_properties",
+      "schema": {"anyOf": [{"required": ["toString"]}], "dependentRequired": {"missing": ["other"]}},
+      "values": {},
+      "rules": [],
+      "warnings": [
+        {"code": "requirement_unknown_input", "input": "toString", "message": "anyOf[0]: unknown input \"toString\"."},
+        {"code": "requirement_unknown_input", "input": "missing", "message": "dependentRequired[\"missing\"]: unknown input \"missing\"."},
+        {"code": "requirement_unknown_input", "input": "other", "message": "dependentRequired[\"missing\"]: unknown input \"other\"."}
+      ]
+    },
+    {
+      "name": "platform_and_engine_inputs_are_excluded_in_every_role",
+      "schema": {"oneOf": [{"required": ["project_id"]}], "dependentRequired": {"injected": ["project_id"]}},
+      "values": {},
+      "rules": [],
+      "warnings": [
+        {"code": "requirement_non_user_input", "input": "project_id", "message": "oneOf[0]: input \"project_id\" is filled by the platform or engine."},
+        {"code": "requirement_non_user_input", "input": "injected", "message": "dependentRequired[\"injected\"]: input \"injected\" is filled by the platform or engine."},
+        {"code": "requirement_non_user_input", "input": "project_id", "message": "dependentRequired[\"injected\"]: input \"project_id\" is filled by the platform or engine."}
+      ]
+    },
+    {
+      "name": "malformed_rule_shapes",
+      "schema": {"anyOf": [], "oneOf": [{"required": ["a", "a"]}, {"required": ["b"], "type": "object"}], "dependentRequired": {"a": "c"}},
+      "values": {},
+      "rules": [],
+      "warnings": [
+        {"code": "requirement_invalid", "input": "", "message": "anyOf: expected a non-empty array of required groups."},
+        {"code": "requirement_invalid", "input": "", "message": "oneOf[0]: expected an object with only \"required\", an array of unique input names."},
+        {"code": "requirement_invalid", "input": "", "message": "oneOf[1]: expected an object with only \"required\", an array of unique input names."},
+        {"code": "requirement_invalid", "input": "a", "message": "dependentRequired[\"a\"]: expected an array of unique input names."}
+      ]
+    },
+    {
+      "name": "malformed_dependency_container",
+      "schema": {"dependentRequired": null},
+      "values": {},
+      "rules": [],
+      "warnings": [
+        {"code": "requirement_invalid", "input": "", "message": "dependentRequired: expected an object mapping input names to required groups."}
+      ]
+    },
+    {
+      "name": "duplicate_exclusive_alternatives_are_impossible",
+      "schema": {"oneOf": [{"required": ["a", "b"]}, {"required": ["b", "a"]}]},
+      "values": {},
+      "rules": [["oneOf", "missing", null, [["a", "b"], ["b", "a"]], [["a", "b"], ["b", "a"]]]],
+      "warnings": [
+        {"code": "requirement_unsatisfiable", "input": "", "message": "START input requirements: no filled input set can satisfy all rules."}
+      ]
+    },
+    {
+      "name": "contradiction_across_both_choices_and_transitive_dependencies",
+      "schema": {"anyOf": [{"required": ["d"]}], "oneOf": [{"required": ["a"]}, {"required": ["b"]}], "dependentRequired": {"d": ["c"], "c": ["a", "b"]}},
+      "values": {"d": []},
+      "rules": [
+        ["anyOf", "met", null, [["d"]], [[]]],
+        ["oneOf", "missing", null, [["a"], ["b"]], [["a"], ["b"]]],
+        ["dependentRequired", "inactive", "c", [["a", "b"]], [["a", "b"]]],
+        ["dependentRequired", "missing", "d", [["c"]], [["c"]]]
+      ],
+      "warnings": [
+        {"code": "requirement_unsatisfiable", "input": "", "message": "START input requirements: no filled input set can satisfy all rules."}
+      ]
+    },
+    {
+      "name": "dead_exclusive_group_and_unreachable_trigger",
+      "schema": {"oneOf": [{"required": ["a"]}, {"required": ["a", "b"]}], "dependentRequired": {"d": ["b"]}},
+      "values": {"a": 0},
+      "rules": [
+        ["oneOf", "met", null, [["a"], ["a", "b"]], [[], ["b"]]],
+        ["dependentRequired", "inactive", "d", [["b"]], [["b"]]]
+      ],
+      "warnings": [
+        {"code": "requirement_unsatisfiable", "input": "", "message": "oneOf[1]: this group cannot be filled while satisfying all rules."},
+        {"code": "requirement_unsatisfiable", "input": "d", "message": "dependentRequired[\"d\"]: the trigger cannot be filled while satisfying all rules."}
+      ]
+    },
+    {
+      "name": "root_nonnullable_required_inputs_can_force_a_conflict",
+      "schema": {"required": ["c", "d"], "oneOf": [{"required": ["c"]}, {"required": ["d"]}]},
+      "values": {"c": "", "d": []},
+      "rules": [["oneOf", "conflict", null, [["c"], ["d"]], [[], []]]],
+      "warnings": [
+        {"code": "requirement_unsatisfiable", "input": "", "message": "START input requirements: no filled input set can satisfy all rules."}
+      ]
+    },
+    {
+      "name": "root_required_nullable_inputs_need_not_be_filled",
+      "schema": {"required": ["a", "b"], "oneOf": [{"required": ["a"]}, {"required": ["b"]}]},
+      "values": {"a": null, "b": false},
+      "rules": [["oneOf", "met", null, [["a"], ["b"]], [["a"], []]]],
+      "warnings": []
+    },
+    {
+      "name": "null_only_input_cannot_fill_an_alternative",
+      "schema": {"anyOf": [{"required": ["a"]}, {"required": ["null_only"]}]},
+      "values": {"a": 0, "null_only": null},
+      "rules": [["anyOf", "met", null, [["a"], ["null_only"]], [[], ["null_only"]]]],
+      "warnings": [
+        {"code": "requirement_unsatisfiable", "input": "", "message": "anyOf[1]: this group cannot be filled while satisfying all rules."}
+      ]
+    }
+  ]
+}

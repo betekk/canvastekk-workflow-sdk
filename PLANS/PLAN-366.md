@@ -6,9 +6,9 @@
 
 ## Acceptance Criteria
 
-- [ ] Both SDKs lint and evaluate START `anyOf`, `oneOf` and `dependentRequired` against shared vectors.
-- [ ] The browser subpath reports rule groups, titles, missing inputs and exclusive-rule conflicts in the browser `vm` test.
-- [ ] Existing definitions without rules and node manifest validation keep their behavior. No semantic annotations.
+- [x] Both SDKs lint and evaluate START `anyOf`, `oneOf` and `dependentRequired` against shared vectors.
+- [x] The browser subpath reports rule groups, titles, missing inputs and exclusive-rule conflicts in the browser `vm` test.
+- [x] Existing definitions without rules and node manifest validation keep their behavior. No semantic annotations.
 - [ ] Record the minor release on the issue after the feature PR merges.
 
 ## Dependency & Consumer Map
@@ -23,18 +23,18 @@
 
 ### Phase 1: Version and evaluation
 
-- [ ] **1.1** Publish a versioned 1.1.0 contract and mirror it in TypeScript.
+- [x] **1.1** Publish a versioned 1.1.0 contract and mirror it in TypeScript.
     — **Why:** Consumers can detect support for cross-input rules.
     — **Done when:** The current contract is byte-identical in both SDKs and 1.0.0 remains intact.
     — **Consumers affected:** SDK contract readers.
-- [ ] **1.2** Implement shared-semantics START rule lint, reader and validator in both SDKs.
+- [x] **1.2** Implement shared-semantics START rule lint, reader and validator in both SDKs.
     — **Why:** Authors and UIs can rely on one interpretation of each rule.
     — **Done when:** The same rule representation drives warnings and value evaluation without changing per-property validation.
     — **Consumers affected:** Definition lint, survey and browser consumers.
 
 ### Phase 2: Verification and handoff
 
-- [ ] **2.1** Verify rule lint and evaluation with shared vectors and the real browser bundle.
+- [x] **2.1** Verify rule lint and evaluation with shared vectors and the real browser bundle.
     — **Why:** Python, TypeScript and browser consumers must agree.
     — **Done when:** Both suites cover all rules and invalid definitions, including overlapping alternatives and dependency closure.
     — **Consumers affected:** SDK maintainers and UI consumers.
@@ -53,3 +53,5 @@
 ## Trace
 
 - Branch created from freshly fetched `origin/dev`; the main checkout is untouched.
+- Inline plan/code review checked the root-schema scope, existing manifest/CLI callers, the survey's explicit START mode, unchanged #357 vectors and the browser import graph.
+- LOG: Full gate required for shared schema, public package exports and the ticket exit.

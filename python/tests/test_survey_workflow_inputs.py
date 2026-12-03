@@ -59,6 +59,18 @@ def test_reads_exported_manifests_too(tmp_path: Path) -> None:
     assert report["warnings"] == 1 and report["items"][0]["schema"] == "input_schema"
 
 
+def test_only_workflow_definition_schemas_get_start_requirement_warnings(tmp_path: Path) -> None:
+    schema = {"type": "object", "properties": {}, "anyOf": [{"required": ["missing"]}]}
+    (tmp_path / "definition.json").write_text(json.dumps({"spec": {"input_schema": schema}}), encoding="utf-8")
+    (tmp_path / "manifest.json").write_text(json.dumps({"input_schema": schema}), encoding="utf-8")
+    result = _run(str(tmp_path), "--json")
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert report["files"] == 2
+    assert report["by_code"] == {"requirement_unknown_input": 1}
+    assert report["items"][0]["schema"] == "spec.input_schema"
+
+
 def test_text_report_and_always_zero_exit(tmp_path: Path) -> None:
     _definition(tmp_path / "a.json", {"ratio": {"type": "number", "default": 0.5, "description": "Ratio."}})
     result = _run(str(tmp_path))

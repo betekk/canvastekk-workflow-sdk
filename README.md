@@ -164,6 +164,27 @@ Python's `ctk validate` and both SDKs' `ctk probe` print input warnings as `INPU
 
 For inputs wired directly from START to a node, `workflow_input_contract_differences` / `workflowInputContractDifferences` compares the limits both sides declare and the input types when both resolve. Equivalent keyword and `x-allowed` forms match. Descriptions may use different wording and are never compared. `workflow_input_contract_to_copy` / `workflowInputContractToCopy` returns only the node's declared contract keys, including its description when present. Merge the returned keys over the START input and merge any nested `items` patch into the existing `items` schema. See the `canvastekk-node-patterns` skill, "Declaring inputs", for the operator table and wiring rules.
 
+#### Cross-input requirements
+
+Since `workflow-input-types` 1.1.0, START's `input_schema` can declare how its user inputs must be filled together. At the schema root, alongside `properties`:
+
+```json
+{
+  "anyOf": [{"required": ["zone"]}, {"required": ["level"]}],
+  "dependentRequired": {"level": ["datum"]}
+}
+```
+
+This accepts a zone, a level with a datum, or both. Use `oneOf` in place of `anyOf` if exactly one group must be filled. A group matches when all its inputs are filled; a dependency applies only when its trigger is filled. Every referenced name must be declared in `properties` and available for the user to fill.
+
+The SDK checks the supplied values: missing and null are empty, while `0`, `false`, `""` and `[]` count as filled. Defaults are not applied by the SDK's rule reader. Continue to validate property types and bounds separately. Plain JSON Schema `required` tests key presence (so it counts null), and Draft 7 does not evaluate `dependentRequired`; use the SDK validator for the fill semantics above.
+
+- Lint the START schema with `workflow_input_warnings(schema, start=True)` or `workflowInputWarnings(schema, { start: true })`.
+- Read rules for a form with `read_workflow_input_requirements(schema, values)` or `readWorkflowInputRequirements(schema, values)`. Each group lists its required and missing inputs by name and title (falling back to the name). Rule status is `met`, `missing`, `conflict` (multiple `oneOf` matches), or `inactive` (dependency trigger is empty).
+- Validate the rules with `validate_workflow_input_requirements(schema, values)` or `validateWorkflowInputRequirements(schema, values)`. Check `valid` to accept the value set, `warnings` for declaration problems and `unmet` for missing or conflicting rules.
+
+The Python functions are in `canvastekk_workflow_sdk.workflow_inputs`; TypeScript offers the same API on `@betekk/canvastekk-workflow-sdk/workflow-inputs` for browser use.
+
 ### Template Variable Substitution
 
 The workflow engine automatically resolves `{{variable}}` placeholders in string node inputs after edge resolution. Node authors receive fully resolved strings — no code changes needed.
