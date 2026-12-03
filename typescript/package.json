@@ -20,6 +20,11 @@
       "types": "./dist/workflow-inputs.d.ts",
       "import": "./dist/workflow-inputs.js",
       "require": "./dist/workflow-inputs.cjs"
+    },
+    "./surface-triangles": {
+      "types": "./dist/surface-triangles.d.ts",
+      "import": "./dist/surface-triangles.js",
+      "require": "./dist/surface-triangles.cjs"
     }
   },
   "engines": {
@@ -33,7 +38,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsup && tsup --config tsup.workflow-inputs.config.ts",
+    "build": "tsup && tsup --config tsup.workflow-inputs.config.ts && tsup --config tsup.surface-triangles.config.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint src/ tests/",
