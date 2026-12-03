@@ -1,7 +1,9 @@
 # PLAN: Share the workflow input wiring rule
 
-**Branch**: feat/362  
-**Issue**: https://github.com/betekk/canvastekk-workflow-sdk/issues/362  
+**Branch**: feat/362
+
+**Issue**: https://github.com/betekk/canvastekk-workflow-sdk/issues/362
+
 **Base**: dev (`ca7806c`)
 
 ## Acceptance Criteria
@@ -28,30 +30,32 @@
 
 ### Phase 1: Wiring contract
 
-- [x] **1.1** Implement and export the comparison and copy helpers in both SDKs.  
-    — **Why:** CWE and the editor need one rule that tolerates partial contracts without losing start input metadata.  
-    — **Done when:** Both runtimes pass the same byte-checked vectors for comparison and copy.  
-    — **Consumers affected:** CWE definition service and frontend START editor in follow-up tickets.  
+- [x] **1.1** Implement and export the comparison and copy helpers in both SDKs.
+    — **Why:** CWE and the editor need one rule that tolerates partial contracts without losing start input metadata.
+    — **Done when:** Both runtimes pass the same byte-checked vectors for comparison and copy.
+    — **Consumers affected:** CWE definition service and frontend START editor in follow-up tickets.
     — **Done:** Python and TypeScript share 12 wiring vectors with canonical JSON expectations; files: SDK input modules, entry points and parity tests; fixes: none.
-- [x] **1.2** Re-export verdict vocabulary from the TypeScript browser subpath.  
-    — **Why:** The frontend should use the SDK's verdict vocabulary directly.  
-    — **Done when:** Browser, declaration, and package checks exercise the new exports and the separate triangles subpath still works.  
-    — **Consumers affected:** Browser consumers of `@betekk/canvastekk-workflow-sdk/workflow-inputs`.  
+- [x] **1.2** Re-export verdict vocabulary from the TypeScript browser subpath.
+    — **Why:** The frontend should use the SDK's verdict vocabulary directly.
+    — **Done when:** Browser, declaration, and package checks exercise the new exports and the separate triangles subpath still works.
+    — **Consumers affected:** Browser consumers of `@betekk/canvastekk-workflow-sdk/workflow-inputs`.
     — **Done:** Browser VM, TypeScript test typecheck and installed npm tarball tests verify the exports; files: TypeScript subpath, browser test and pack smoke; fixes: none.
 
 ### Phase 2: Survey and docs
 
-- [ ] **2.1** Route the installed Python survey command to the existing reporting logic.  
-    — **Why:** Registry maintainers need the same report outside the SDK repository.  
-    — **Done when:** Module and original script output match byte-for-byte in human and JSON modes over an archive of CWE `origin/dev`.  
+- [x] **2.1** Route the installed Python survey command to the existing reporting logic.
+    — **Why:** Registry maintainers need the same report outside the SDK repository.
+    — **Done when:** Module and original script output match byte-for-byte in human and JSON modes over an archive of CWE `origin/dev`.
     — **Consumers affected:** Registry maintainers and existing script callers.
-- [ ] **2.2** Document the public helpers, copy merge semantics and survey command.  
-    — **Why:** Adopters need to know which metadata to preserve.  
-    — **Done when:** Root and language README usage is current and the bundled skills mirror matches.  
+    — **Done:** Base script, wrapper, and module CLI match in both modes on CWE `72773f23`; files: Python CLI, packaged survey, compatibility script, CLI test; fixes: sorted wrapper imports.
+- [x] **2.2** Document the public helpers, copy merge semantics and survey command.
+    — **Why:** Adopters need to know which metadata to preserve.
+    — **Done when:** Root and language README usage is current and the bundled skills mirror matches.
     — **Consumers affected:** SDK authors and adopters in CWE and the frontend.
-- [ ] **2.3** Run the full ticket exit gate and inline review.  
-    — **Why:** Existing validation gates and packaged browser imports must survive the upgrade.  
-    — **Done when:** CI-equivalent Python and TS checks, pack smoke, skill mirror, and schema stability are green.  
+    — **Done:** READMEs and the two skills document wiring and the survey; files: root and language READMEs, source skills and bundled mirrors; fixes: none.
+- [ ] **2.3** Run the full ticket exit gate and inline review.
+    — **Why:** Existing validation gates and packaged browser imports must survive the upgrade.
+    — **Done when:** CI-equivalent Python and TS checks, pack smoke, skill mirror, and schema stability are green.
     — **Consumers affected:** Existing validation, report and browser package consumers.
 
 ## Technical Notes
@@ -65,3 +69,4 @@
 - Revalidated ticket against `origin/dev` `ca7806c` and inspected the future CWE and frontend call sites.
 - Inline plan review: accepted the dependency order. Existing report and validator callers use their original code paths; the browser re-exports reuse the existing `check-verdict.ts` dependency.
 - Phase 1: targeted Ruff and pytest (272), ESLint, both TypeScript typechecks, targeted Vitest, all three tsup builds, and pack smoke passed.
+- `GATE 37dabf6 tier=light lint=t typecheck=t build=t unit=t e2e=n.a`

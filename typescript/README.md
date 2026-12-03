@@ -583,6 +583,10 @@ Options are `{ allowed, default, nullable }` plus any other JSON Schema keyword 
 
 Upgrading the SDK alone needs no node version bump; adopting the keys or adding descriptions changes manifest data, so bump the node version (the manifest diff treats both keys as annotations). `ctk probe` prints input warnings as `INPUT:` lines, or under `input_warnings` with `--json`. The existing `warnings` list and exit code are unchanged.
 
+For a direct START-to-node connection, pass the two property schemas to `workflowInputContractDifferences(startProperty, nodeProperty)`. It compares shared limits and types when both resolve, recognizes equivalent keyword and `x-allowed` limits, and ignores descriptions so each schema can use its own wording. The result contains keys such as `x-input-type` and `items.enum`. `workflowInputContractToCopy(nodeProperty)` returns only declared contract keys, including the node description when present. Merge the result over START and merge any nested `items` patch separately.
+
+The same browser subpath exports `TekkCheckRoleEnum`, its type `TekkCheckRole`, and `VERDICT_MARK` (`"x-verdict"`). Registry surveys use the Python command `python -m canvastekk_workflow_sdk survey <dir> [--json]`.
+
 ## SDK Components
 
 ### WorkflowNodeManifest
