@@ -2,6 +2,35 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.14.0] - 2026-12-03
+
+### Features
+
+- **node**: Enforce engine output limits in TypeScript (#340) (#345)
+- **release-verify**: Compare published Python and TS node HTTP contracts, gate the release (#339) (#346)
+- **point-cloud-check**: Publish result body 2.0.0, surface bundle metadata, split-into-triangles (#354)
+
+
+### Bug Fixes
+
+- **registry**: Accept convergence on the last round (#336) (#342)
+- **verify**: Validate dry-run requests and results (#337) (#343)
+- **manifest**: Detect incompatible schema field changes (#338) (#344)
+- **release**: Let node authors choose when to deploy an SDK (#348)
+- **release**: Restore the same-repository SDK tagger (#350)
+- **release**: Clean up the local dev-only tagger (#351)
+
+
+### Documentation
+
+- **registry**: Explain explicit deployment and retirement (#352)
+
+
+### Miscellaneous Tasks
+
+- **release**: Adopt the shared tagger for SDK releases (#349)
+
+
 ## [1.13.0] - 2026-12-01
 
 ### Features
