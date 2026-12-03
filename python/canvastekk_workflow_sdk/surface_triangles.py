@@ -27,22 +27,15 @@ MIN_SURFACE_VERTICES = 3
 SURFACE_MAX_VERTICES = 1000
 SURFACE_TRIANGLE_SPLIT_SCHEMA = "surface-triangles-split/v1"
 
-TOO_FEW_POINTS = "TOO_FEW_POINTS"
-TOO_MANY_POINTS = "TOO_MANY_POINTS"
-INVALID_POINT = "INVALID_POINT"
-REPEATED_POINT = "REPEATED_POINT"
-ZERO_AREA = "ZERO_AREA"
-SELF_INTERSECTING = "SELF_INTERSECTING"
-ZERO_AREA_TRIANGLE = "ZERO_AREA_TRIANGLE"
-
+#: Every :class:`SurfaceSplitError` code, as ``error.code`` reports it.
 SURFACE_SPLIT_ERROR_CODES = (
-    TOO_FEW_POINTS,
-    TOO_MANY_POINTS,
-    INVALID_POINT,
-    REPEATED_POINT,
-    ZERO_AREA,
-    SELF_INTERSECTING,
-    ZERO_AREA_TRIANGLE,
+    "TOO_FEW_POINTS",
+    "TOO_MANY_POINTS",
+    "INVALID_POINT",
+    "REPEATED_POINT",
+    "ZERO_AREA",
+    "SELF_INTERSECTING",
+    "ZERO_AREA_TRIANGLE",
 )
 
 SurfacePoint = Mapping[str, Any]
@@ -80,8 +73,8 @@ def split_into_triangles(points: Sequence[SurfacePoint]) -> list[SurfaceTriangle
     normal = _newell(xyz)
     if normal == (0.0, 0.0, 0.0):
         if _collinear(xyz):
-            raise SurfaceSplitError("the points lie on one line, so the surface has no area", ZERO_AREA)
-        raise SurfaceSplitError("the outline crosses itself, so its area cancels out", SELF_INTERSECTING)
+            raise SurfaceSplitError("the points lie on one line, so the surface has no area", "ZERO_AREA")
+        raise SurfaceSplitError("the outline crosses itself, so its area cancels out", "SELF_INTERSECTING")
     flat = _project(xyz, normal)
     _reject_crossing_edges(flat)
     return _clip_ears(flat)
@@ -91,25 +84,25 @@ def _coordinates(points: Sequence[SurfacePoint]) -> list[tuple[float, float, flo
     count = len(points)
     if count < MIN_SURFACE_VERTICES:
         raise SurfaceSplitError(
-            f"a surface needs at least {MIN_SURFACE_VERTICES} points; got {count}", TOO_FEW_POINTS
+            f"a surface needs at least {MIN_SURFACE_VERTICES} points; got {count}", "TOO_FEW_POINTS"
         )
     if count > SURFACE_MAX_VERTICES:
         raise SurfaceSplitError(
-            f"a surface takes at most {SURFACE_MAX_VERTICES} points; got {count}", TOO_MANY_POINTS
+            f"a surface takes at most {SURFACE_MAX_VERTICES} points; got {count}", "TOO_MANY_POINTS"
         )
     xyz: list[tuple[float, float, float]] = []
     for index, point in enumerate(points):
         try:
             raw = (point["x"], point["y"], point["z"])
         except (KeyError, TypeError, IndexError) as exc:
-            raise SurfaceSplitError(f"point {index} needs x, y and z; got {point!r}", INVALID_POINT) from exc
+            raise SurfaceSplitError(f"point {index} needs x, y and z; got {point!r}", "INVALID_POINT") from exc
         values: list[float] = []
         for axis, value in zip("xyz", raw, strict=True):
             if isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise SurfaceSplitError(f"point {index} {axis} is not a number; got {value!r}", INVALID_POINT)
+                raise SurfaceSplitError(f"point {index} {axis} is not a number; got {value!r}", "INVALID_POINT")
             number = float(value)
             if not math.isfinite(number):
-                raise SurfaceSplitError(f"point {index} {axis} is not finite; got {value!r}", INVALID_POINT)
+                raise SurfaceSplitError(f"point {index} {axis} is not finite; got {value!r}", "INVALID_POINT")
             values.append(number)
         xyz.append((values[0], values[1], values[2]))
     for i in range(count):
@@ -118,9 +111,9 @@ def _coordinates(points: Sequence[SurfacePoint]) -> list[tuple[float, float, flo
                 if j == count - 1 and i == 0:
                     raise SurfaceSplitError(
                         f"point {j} repeats point {i}; give each point once, without closing the ring",
-                        REPEATED_POINT,
+                        "REPEATED_POINT",
                     )
-                raise SurfaceSplitError(f"point {j} repeats point {i}", REPEATED_POINT)
+                raise SurfaceSplitError(f"point {j} repeats point {i}", "REPEATED_POINT")
     return xyz
 
 
@@ -212,7 +205,7 @@ def _reject_crossing_edges(flat: Sequence[tuple[float, float]]) -> None:
             c, d = flat[j], flat[(j + 1) % count]
             if _segments_touch(a, b, c, d):
                 raise SurfaceSplitError(
-                    f"edge {i}-{i + 1} meets edge {j}-{j + 1}; the outline crosses itself", SELF_INTERSECTING
+                    f"edge {i}-{i + 1} meets edge {j}-{j + 1}; the outline crosses itself", "SELF_INTERSECTING"
                 )
 
 
@@ -240,7 +233,7 @@ def _clip_ears(flat: Sequence[tuple[float, float]]) -> list[SurfaceTriangle]:
             break
         if ear is None:
             raise SurfaceSplitError(
-                "no triangle with an area is left to cut; the outline folds flat", ZERO_AREA_TRIANGLE
+                "no triangle with an area is left to cut; the outline folds flat", "ZERO_AREA_TRIANGLE"
             )
         triangles.append((ear[0], ear[1], ear[2]))
         del vertices[ear[3]]
@@ -249,18 +242,11 @@ def _clip_ears(flat: Sequence[tuple[float, float]]) -> list[SurfaceTriangle]:
 
 
 __all__ = [
-    "INVALID_POINT",
     "MIN_SURFACE_VERTICES",
-    "REPEATED_POINT",
-    "SELF_INTERSECTING",
     "SURFACE_MAX_VERTICES",
     "SURFACE_SPLIT_ERROR_CODES",
     "SURFACE_TRIANGLE_SPLIT_SCHEMA",
     "SurfaceSplitError",
-    "TOO_FEW_POINTS",
-    "TOO_MANY_POINTS",
     "SurfaceTriangle",
-    "ZERO_AREA",
-    "ZERO_AREA_TRIANGLE",
     "split_into_triangles",
 ]

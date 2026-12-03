@@ -1,0 +1,38 @@
+{
+  "bundle_version": "1.0.0",
+  "source": "user",
+  "coordinate_unit": "m",
+  "arrays": {
+    "vertices": {
+      "file": "vertices.f64",
+      "dtype": "float64",
+      "shape": [8, 3]
+    },
+    "triangles": {
+      "file": "triangles.u16",
+      "dtype": "uint16",
+      "shape": [4, 3]
+    },
+    "triangle_surface_index": {
+      "file": "triangle_surface_index.u16",
+      "dtype": "uint16",
+      "shape": [4]
+    }
+  },
+  "surfaces": [
+    {
+      "surface_index": 1,
+      "name": "Slab",
+      "triangle_count": 2,
+      "normal": [0.0, 0.0, 1.0],
+      "area_m2": 16.0
+    },
+    {
+      "surface_index": 2,
+      "name": "Lift",
+      "triangle_count": 2,
+      "normal": [0.0, 0.0, 1.0],
+      "area_m2": 12.0
+    }
+  ]
+}

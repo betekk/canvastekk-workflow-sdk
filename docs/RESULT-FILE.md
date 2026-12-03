@@ -466,6 +466,54 @@ output name (for example `element_sources_file`). The body schema is
 load and validate it with `canvastekk_workflow_sdk.ifc_consolidation`
 (`load_ifc_consolidation_schema`, `validate_ifc_consolidation_body`).
 
+## Surface bundle metadata 1.0.0 (#353)
+
+The triangles a deviation run measures against travel between nodes as a
+**surface bundle**: one metadata document (published here:
+[`schemas/surface-bundle/1.0.0.json`](../schemas/surface-bundle/1.0.0.json))
+plus the node-owned array files it describes. The producer is the IFC
+surfaces node (IFC geometry grouped into surfaces) or the node that splits
+user surfaces with `split_into_triangles`; the reader is the shared
+measurement node. The SDK validates the metadata and never touches the
+arrays, so it needs no numpy.
+
+A bundle has one `source`:
+
+| | `ifc` | `user` |
+|---|---|---|
+| Triangles | IFC element faces, grouped into the element's real surfaces | the SDK split of each drawn outline |
+| Beyond the edges | measured to the nearest edge or corner | not measured |
+| `elements[]` | the `element_index` table: `element_id` (GlobalId), `element_name`, `ifc_type`, `element_id_source_file`, `source_file_name`, `geometry` (`closed` / `open`) | absent |
+| `surfaces[]` | `surface_index`, `element_index`, `triangle_count`, `area_m2`, unit `normal` (planar only) | `surface_index`, `name`, `triangle_count`, `area_m2`, `normal` |
+| `skipped[]`, `duplicates_dropped[]` | elements without triangles and why; exact duplicates dropped | absent |
+| `ifc` | `sha256` of the consolidated IFC and its `member_files` | absent |
+
+`arrays` names the three files that hold the geometry, each with its `file`
+(name inside the bundle), `dtype` and `shape`: `vertices` (`[n, 3]`, float),
+`triangles` (three vertex indices per triangle, anticlockwise seen from the
+positive side) and `triangle_surface_index` (the owning `surface_index` of
+each triangle). The surface `triangle_count` values add up to the triangle
+array's length. `coordinate_unit` is the unit of the vertex coordinates;
+`area_m2` is square metres.
+
+```python
+from canvastekk_workflow_sdk.surface_bundle import validate_surface_bundle_metadata
+
+validate_surface_bundle_metadata(metadata)   # SurfaceBundleError names the path
+```
+
+```ts
+import { validateSurfaceBundleMetadata } from "@betekk/canvastekk-workflow-sdk";
+```
+
+The validator states the schema plus the rules a schema cannot: indices rise
+from row to row with no repeated element, the arrays describe the same
+triangle count, an IFC surface names a known element and every element has a
+surface, every integer source file is a member file, a dropped copy has the
+kept copy's GlobalId, and a user bundle carries nothing of the IFC side. Two
+synthetic examples and the shared accept/refuse vectors live beside the
+schema ([`schemas/surface-bundle/`](../schemas/surface-bundle/README.md)).
+
 ## Split into triangles (#353)
 
 A user surface is an ordered outline of points, anticlockwise seen from the

@@ -258,6 +258,16 @@ export {
   validatePointCloudCheckSummary,
 } from "./point-cloud-check.js";
 export {
+  SURFACE_BUNDLE_SCHEMA,
+  SURFACE_BUNDLE_SCHEMA_VERSION,
+  SURFACE_BUNDLE_SCHEMA_VERSIONS,
+  SURFACE_BUNDLE_SOURCE_IFC,
+  SURFACE_BUNDLE_SOURCE_USER,
+  SURFACE_BUNDLE_SCHEMA_1_0_0,
+  SurfaceBundleError,
+  validateSurfaceBundleMetadata,
+} from "./surface-bundle.js";
+export {
   MODEL_CHECK_SUGGESTION_SCHEMA,
   MODEL_CHECK_SUGGESTION_SCHEMA_VERSION_0_2_0,
   MODEL_CHECK_SUGGESTION_SCHEMA_VERSION_0_3_0,

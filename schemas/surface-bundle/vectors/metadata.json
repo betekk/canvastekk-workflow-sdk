@@ -1,0 +1,399 @@
+{
+  "schema": "surface-bundle-metadata/v1",
+  "description": "Shared accept and refuse cases for surface bundle metadata 1.0.0, run by the Python and TypeScript validators. A case starts from an example, applies set (path to value; an array index equal to the length appends) and remove (paths), then must validate or be refused at path.",
+  "examples": ["ifc-surfaces.json", "user-surfaces.json"],
+  "bases": {"ifc": "ifc-surfaces.json", "user": "user-surfaces.json"},
+  "cases": [
+    {
+      "name": "unknown_top_level_key",
+      "base": "ifc",
+      "set": {
+        "geometry": {}
+      },
+      "path": "geometry",
+      "valid": false
+    },
+    {
+      "name": "another_bundle_version",
+      "base": "ifc",
+      "set": {"bundle_version": "0.9.0"},
+      "path": "bundle_version",
+      "valid": false
+    },
+    {
+      "name": "unknown_source",
+      "base": "ifc",
+      "set": {"source": "laser"},
+      "path": "source",
+      "valid": false
+    },
+    {
+      "name": "unknown_coordinate_unit",
+      "base": "ifc",
+      "set": {"coordinate_unit": "cm"},
+      "path": "coordinate_unit",
+      "valid": false
+    },
+    {
+      "name": "missing_surfaces",
+      "base": "ifc",
+      "remove": ["surfaces"],
+      "path": "surfaces",
+      "valid": false
+    },
+    {
+      "name": "no_surfaces",
+      "base": "ifc",
+      "set": {
+        "surfaces": []
+      },
+      "path": "surfaces",
+      "valid": false
+    },
+    {
+      "name": "missing_arrays",
+      "base": "ifc",
+      "remove": ["arrays"],
+      "path": "arrays",
+      "valid": false
+    },
+    {
+      "name": "missing_triangle_surface_index_array",
+      "base": "ifc",
+      "remove": ["arrays/triangle_surface_index"],
+      "path": "arrays/triangle_surface_index",
+      "valid": false
+    },
+    {
+      "name": "unknown_array",
+      "base": "ifc",
+      "set": {
+        "arrays/normals": {
+          "file": "normals.f32",
+          "dtype": "float32",
+          "shape": [1200, 3]
+        }
+      },
+      "path": "arrays/normals",
+      "valid": false
+    },
+    {
+      "name": "array_file_with_a_directory_part",
+      "base": "ifc",
+      "set": {"arrays/vertices/file": "bin/vertices.f32"},
+      "path": "arrays/vertices/file",
+      "valid": false
+    },
+    {
+      "name": "float_dtype_for_indices",
+      "base": "ifc",
+      "set": {"arrays/triangles/dtype": "float32"},
+      "path": "arrays/triangles/dtype",
+      "valid": false
+    },
+    {
+      "name": "array_shape_with_three_dimensions",
+      "base": "ifc",
+      "set": {
+        "arrays/vertices/shape": [1804, 3, 1]
+      },
+      "path": "arrays/vertices/shape",
+      "valid": false
+    },
+    {
+      "name": "array_file_named_twice",
+      "base": "ifc",
+      "set": {"arrays/triangle_surface_index/file": "triangles.u32"},
+      "path": "arrays/triangle_surface_index/file",
+      "valid": false
+    },
+    {
+      "name": "vertices_not_three_wide",
+      "base": "ifc",
+      "set": {
+        "arrays/vertices/shape": [1804, 4]
+      },
+      "path": "arrays/vertices/shape",
+      "valid": false
+    },
+    {
+      "name": "triangles_not_three_wide",
+      "base": "ifc",
+      "set": {
+        "arrays/triangles/shape": [3600]
+      },
+      "path": "arrays/triangles/shape",
+      "valid": false
+    },
+    {
+      "name": "triangle_arrays_of_different_lengths",
+      "base": "ifc",
+      "set": {
+        "arrays/triangle_surface_index/shape": [1199]
+      },
+      "path": "arrays/triangle_surface_index/shape",
+      "valid": false
+    },
+    {
+      "name": "triangle_counts_do_not_add_up",
+      "base": "ifc",
+      "set": {"surfaces/0/triangle_count": 499},
+      "path": "arrays/triangles/shape",
+      "valid": false
+    },
+    {
+      "name": "surface_triangle_count_zero",
+      "base": "ifc",
+      "set": {"surfaces/0/triangle_count": 0},
+      "path": "surfaces/0/triangle_count",
+      "valid": false
+    },
+    {
+      "name": "surface_indices_out_of_order",
+      "base": "ifc",
+      "set": {"surfaces/1/surface_index": 1},
+      "path": "surfaces/1/surface_index",
+      "valid": false
+    },
+    {
+      "name": "element_indices_out_of_order",
+      "base": "ifc",
+      "set": {"elements/1/element_index": 1},
+      "path": "elements/1/element_index",
+      "valid": false
+    },
+    {
+      "name": "element_index_zero",
+      "base": "ifc",
+      "set": {"elements/0/element_index": 0},
+      "path": "elements/0/element_index",
+      "valid": false
+    },
+    {
+      "name": "element_ids_repeated",
+      "base": "ifc",
+      "set": {"elements/1/element_id": "2h7VCQmP56uPcWBc9vN$1A"},
+      "path": "elements/1/element_id",
+      "valid": false
+    },
+    {
+      "name": "surface_names_an_unknown_element",
+      "base": "ifc",
+      "set": {"surfaces/2/element_index": 7},
+      "path": "surfaces/2/element_index",
+      "valid": false
+    },
+    {
+      "name": "surface_without_an_element",
+      "base": "ifc",
+      "remove": ["surfaces/2/element_index"],
+      "path": "surfaces/2/element_index",
+      "valid": false
+    },
+    {
+      "name": "element_without_surfaces",
+      "base": "ifc",
+      "set": {"surfaces/2/element_index": 1},
+      "path": "elements/1/element_index",
+      "valid": false
+    },
+    {
+      "name": "element_without_geometry",
+      "base": "ifc",
+      "remove": ["elements/0/geometry"],
+      "path": "elements/0/geometry",
+      "valid": false
+    },
+    {
+      "name": "element_id_not_a_guid",
+      "base": "ifc",
+      "set": {"elements/0/element_id": "wall-1"},
+      "path": "elements/0/element_id",
+      "valid": false
+    },
+    {
+      "name": "unknown_source_file",
+      "base": "ifc",
+      "set": {"elements/0/element_id_source_file": 79},
+      "path": "elements/0/element_id_source_file",
+      "valid": false
+    },
+    {
+      "name": "member_file_repeated",
+      "base": "ifc",
+      "set": {"ifc/member_files/1/file_id": 77},
+      "path": "ifc/member_files/1/file_id",
+      "valid": false
+    },
+    {
+      "name": "sha256_not_hex",
+      "base": "ifc",
+      "set": {"ifc/sha256": "not-a-digest"},
+      "path": "ifc/sha256",
+      "valid": false
+    },
+    {
+      "name": "ifc_bundle_without_provenance",
+      "base": "ifc",
+      "remove": ["ifc"],
+      "path": "ifc",
+      "valid": false
+    },
+    {
+      "name": "ifc_bundle_without_elements",
+      "base": "ifc",
+      "remove": ["elements"],
+      "path": "elements",
+      "valid": false
+    },
+    {
+      "name": "skipped_element_without_reason",
+      "base": "ifc",
+      "remove": ["skipped/0/reason"],
+      "path": "skipped/0/reason",
+      "valid": false
+    },
+    {
+      "name": "reason_code_not_upper_case",
+      "base": "ifc",
+      "set": {"skipped/0/reason/code": "geometry unreadable"},
+      "path": "skipped/0/reason/code",
+      "valid": false
+    },
+    {
+      "name": "duplicate_copies_disagree",
+      "base": "ifc",
+      "set": {"duplicates_dropped/0/dropped/element_id": "2h7VCQmP56uPcWBc9vN$1B"},
+      "path": "duplicates_dropped/0/dropped/element_id",
+      "valid": false
+    },
+    {
+      "name": "duplicate_copy_without_a_file",
+      "base": "ifc",
+      "remove": ["duplicates_dropped/0/kept/element_id_source_file"],
+      "path": "duplicates_dropped/0/kept/element_id_source_file",
+      "valid": false
+    },
+    {
+      "name": "duplicate_copy_from_a_non_member_file",
+      "base": "ifc",
+      "set": {"duplicates_dropped/0/dropped/element_id_source_file": 79},
+      "path": "duplicates_dropped/0/dropped/element_id_source_file",
+      "valid": false
+    },
+    {
+      "name": "surface_normal_with_two_numbers",
+      "base": "ifc",
+      "set": {
+        "surfaces/0/normal": [0.0, 1.0]
+      },
+      "path": "surfaces/0/normal",
+      "valid": false
+    },
+    {
+      "name": "user_bundle_with_an_ifc_block",
+      "base": "user",
+      "set": {
+        "ifc": {
+          "sha256": "3f7a1c9e2b8d4f6a0c5e7b9d1a3f5c7e9b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a",
+          "member_files": [
+            {"file_id": 77, "fingerprint": "9b2f4d6a8c0e1a3b5d7f9c1e3a5b7d9f2b4d6a8c0e2f4a6b8d0c2e4f6a8b0d"},
+            {"file_id": 78, "fingerprint": "4e6d8c0a2b4f6e8d0c1a3b5d7f9e2b4d6a8c0f2e4b6d8a0c1e3f5b7d9e"}
+          ]
+        }
+      },
+      "path": "ifc",
+      "valid": false
+    },
+    {
+      "name": "user_bundle_with_elements",
+      "base": "user",
+      "set": {
+        "elements": [
+          {
+            "element_index": 1,
+            "element_id": "2h7VCQmP56uPcWBc9vN$1A",
+            "element_id_type": "ifc_guid",
+            "element_name": "Basic Wall: Wall-1",
+            "ifc_type": "IfcWall",
+            "element_id_source_file": 77,
+            "source_file_name": "architecture.ifc",
+            "geometry": "closed"
+          },
+          {
+            "element_index": 2,
+            "element_id": "2h7VCQmP56uPcWBc9vN$1B",
+            "element_id_type": "ifc_guid",
+            "element_name": "Column: C1",
+            "ifc_type": "IfcColumn",
+            "element_id_source_file": 77,
+            "source_file_name": "architecture.ifc",
+            "geometry": "open"
+          }
+        ]
+      },
+      "path": "elements",
+      "valid": false
+    },
+    {
+      "name": "user_bundle_with_skipped_elements",
+      "base": "user",
+      "set": {
+        "skipped": [
+          {
+            "element_id": "2h7VCQmP56uPcWBc9vN$1C",
+            "element_id_type": "ifc_guid",
+            "element_name": "Stair: Stair-2",
+            "element_id_source_file": 78,
+            "reason": {"code": "GEOMETRY_UNREADABLE", "message": "STEP #247 has no triangulable face set"}
+          }
+        ]
+      },
+      "path": "skipped",
+      "valid": false
+    },
+    {
+      "name": "user_surface_owned_by_an_element",
+      "base": "user",
+      "set": {"surfaces/0/element_index": 1},
+      "path": "surfaces/0/element_index",
+      "valid": false
+    },
+    {
+      "name": "ifc_bundle_without_skips_or_duplicates",
+      "base": "ifc",
+      "remove": ["skipped", "duplicates_dropped"],
+      "valid": true
+    },
+    {
+      "name": "skipped_element_without_a_name",
+      "base": "ifc",
+      "remove": ["skipped/0/element_name", "skipped/0/element_id_source_file"],
+      "valid": true
+    },
+    {
+      "name": "element_without_optional_names",
+      "base": "ifc",
+      "remove": ["elements/1/element_name", "elements/1/ifc_type", "elements/1/source_file_name"],
+      "valid": true
+    },
+    {
+      "name": "surface_without_a_normal",
+      "base": "user",
+      "remove": ["surfaces/0/normal"],
+      "valid": true
+    },
+    {
+      "name": "user_surface_without_a_name",
+      "base": "user",
+      "remove": ["surfaces/1/name"],
+      "valid": true
+    },
+    {
+      "name": "ifc_bundle_in_millimetres",
+      "base": "ifc",
+      "set": {"coordinate_unit": "mm"},
+      "valid": true
+    }
+  ]
+}

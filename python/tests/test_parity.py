@@ -61,6 +61,41 @@ MIRROR_PAIRS: dict[tuple[str, str], dict[str, str]] = {
     ("__main__.py", "cli.ts"): {
         "main": "cliMain",
     },
+    # Surface deviation (#353): the splitter must give the same triangles in both
+    # runtimes, and the result-body and bundle validators must judge alike.
+    ("surface_triangles.py", "surface-triangles.ts"): {
+        "split_into_triangles": "splitIntoTriangles",
+        "SurfaceSplitError": "SurfaceSplitError",
+        "MIN_SURFACE_VERTICES": "MIN_SURFACE_VERTICES",
+        "SURFACE_MAX_VERTICES": "SURFACE_MAX_VERTICES",
+        "SURFACE_SPLIT_ERROR_CODES": "SURFACE_SPLIT_ERROR_CODES",
+        "SURFACE_TRIANGLE_SPLIT_SCHEMA": "SURFACE_TRIANGLE_SPLIT_SCHEMA",
+    },
+    ("point_cloud_check.py", "point-cloud-check.ts"): {
+        "validate_point_cloud_check_body": "validatePointCloudCheckBody",
+        "validate_point_cloud_check_summary": "validatePointCloudCheckSummary",
+        "deviation_histogram_bin_index": "deviationHistogramBinIndex",
+        "PointCloudCheckError": "PointCloudCheckError",
+        "POINT_CLOUD_CHECK_SCHEMA": "POINT_CLOUD_CHECK_SCHEMA",
+        "POINT_CLOUD_CHECK_SCHEMA_VERSION": "POINT_CLOUD_CHECK_SCHEMA_VERSION",
+        "POINT_CLOUD_CHECK_SCHEMA_VERSIONS": "POINT_CLOUD_CHECK_SCHEMA_VERSIONS",
+        "POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0": "POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0",
+        "DEVIATION_REPORT_KIND": "DEVIATION_REPORT_KIND",
+        "DEVIATION_SCALAR_KIND": "DEVIATION_SCALAR_KIND",
+        "DEVIATION_HISTOGRAM_BINS_MM": "DEVIATION_HISTOGRAM_BINS_MM",
+        "DEVIATION_HISTOGRAM_BIN_COUNT": "DEVIATION_HISTOGRAM_BIN_COUNT",
+        "DEVIATION_HISTOGRAM_OVERFLOW_BELOW_INDEX": "DEVIATION_HISTOGRAM_OVERFLOW_BELOW_INDEX",
+        "DEVIATION_HISTOGRAM_OVERFLOW_ABOVE_INDEX": "DEVIATION_HISTOGRAM_OVERFLOW_ABOVE_INDEX",
+    },
+    ("surface_bundle.py", "surface-bundle.ts"): {
+        "validate_surface_bundle_metadata": "validateSurfaceBundleMetadata",
+        "SurfaceBundleError": "SurfaceBundleError",
+        "SURFACE_BUNDLE_SCHEMA": "SURFACE_BUNDLE_SCHEMA",
+        "SURFACE_BUNDLE_SCHEMA_VERSION": "SURFACE_BUNDLE_SCHEMA_VERSION",
+        "SURFACE_BUNDLE_SCHEMA_VERSIONS": "SURFACE_BUNDLE_SCHEMA_VERSIONS",
+        "SURFACE_BUNDLE_SOURCE_IFC": "SURFACE_BUNDLE_SOURCE_IFC",
+        "SURFACE_BUNDLE_SOURCE_USER": "SURFACE_BUNDLE_SOURCE_USER",
+    },
 }
 
 # Documented asymmetries inside the mirror modules. Adding an entry here
@@ -77,6 +112,12 @@ PY_ONLY = {
     # invoke-type gates: py uses module constants; ts uses a private Set in workflow-node-registry.ts.
     "VALID_INVOKE_TYPES",
     "UNSUPPORTED_INVOKE_TYPES",
+    # #353 splitter type aliases; ts exports them with `export type` (not a runtime export).
+    "SurfacePoint",
+    "SurfaceTriangle",
+    # #353 loaders: py reads the packaged schema file; ts embeds it as a constant (TS_ONLY below).
+    "load_point_cloud_check_schema",
+    "load_surface_bundle_schema",
 }
 TS_ONLY = {
     # exported by #237 for the probe wiring; py keeps _version_tuple private (visibility asymmetry, accepted).
@@ -95,6 +136,11 @@ TS_ONLY = {
     "applyRegistryDiff",
     "buildEngineRequest",
     "probeManifest",
+    # #353 embedded schema constants (py keeps the JSON file as the source and loads it).
+    "POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0",
+    "SURFACE_BUNDLE_SCHEMA_1_0_0",
+    # #353 shared split vectors as a runtime export for frontend preview tests (py reads the packaged file).
+    "SURFACE_TRIANGLE_TEST_VECTORS",
 }
 
 

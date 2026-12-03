@@ -7,9 +7,9 @@
 
 ## Acceptance Criteria
 
-- [ ] Copy-drift tests pass for the Python, wheel and TS copies; `schemas/result-body/README.md` lists the schema.
+- [x] Copy-drift tests pass for the Python, wheel and TS copies; `schemas/result-body/README.md` lists the schema.
 - [x] The 2.0.0 example validates; a body with per-point arrays in `measurements` is rejected; an Absolute Deviation old-path body (today's `value` row with `points_checked` / `points_failed` / `pass_rate` plus `verdict`) validates.
-- [ ] Bundle metadata: valid/invalid fixtures pass/fail; SDK dependency list unchanged (pydantic, httpx, jsonschema).
+- [x] Bundle metadata: valid/invalid fixtures pass/fail; SDK dependency list unchanged (pydantic, httpx, jsonschema).
 - [x] Shared vector file: square → (A,B,C)+(A,C,D); reordered → B–D fold; concave L-shape splits; invalid inputs rejected; Python and TS outputs identical on every vector.
 - [ ] Release published (wheel + TS tarball); version recorded on the epic — **held for confirmation**: the repo's release is a separate labelled release PR merged to `dev` (README "Cutting a release"); a publish is not part of the normal feature-merge flow, so this plan lands 1.1–1.3 and reports the release recipe (plan step 1.4) under NEEDS_CONFIRMATION.
 
@@ -79,18 +79,21 @@
 
 ### Phase 3: Surface bundle metadata 1.0.0 (plan step 1.2)
 
-- [ ] **3.1** Add `schemas/surface-bundle/1.0.0.json`, its `README.md`, wheel copy, and `examples/ifc-surfaces.json`, `examples/user-surfaces.json`, `vectors/metadata.json`.
+- [x] **3.1** Add `schemas/surface-bundle/1.0.0.json`, its `README.md`, wheel copy, and `examples/ifc-surfaces.json`, `examples/user-surfaces.json`, `vectors/metadata.json`.
     — **Why:** one bundle contract for user and IFC surfaces without numpy in the SDK.
     — **Done when:** the schema validates as draft-07; canonical and wheel copies match; both examples validate in both runtimes; Ajv strict compiles it without warnings.
     — **Consumers affected:** CISA 4.x (writer), CPCA 5.x (reader).
-- [ ] **3.2** Add `python/canvastekk_workflow_sdk/surface_bundle.py` (`load_surface_bundle_schema`, `validate_surface_bundle_metadata`, `SurfaceBundleError`) and `typescript/src/surface-bundle.ts` (`SURFACE_BUNDLE_SCHEMA_1_0_0`, `validateSurfaceBundleMetadata`, `SurfaceBundleError`), exported from `index.ts`.
+    — **Done:** closed schema (`if/then` on `source`), README, wheel copy, two examples and 48 patch-based vectors; Ajv strict compiles without warnings; files: `schemas/surface-bundle/1.0.0.json`, `schemas/surface-bundle/README.md`, `schemas/surface-bundle/examples/*.json`, `schemas/surface-bundle/vectors/metadata.json` (+ wheel copies); fixes: none
+- [x] **3.2** Add `python/canvastekk_workflow_sdk/surface_bundle.py` (`load_surface_bundle_schema`, `validate_surface_bundle_metadata`, `SurfaceBundleError`) and `typescript/src/surface-bundle.ts` (`SURFACE_BUNDLE_SCHEMA_1_0_0`, `validateSurfaceBundleMetadata`, `SurfaceBundleError`), exported from `index.ts`.
     — **Why:** the cross-table rules (index tables strictly increasing, array shapes agree with the surface triangle counts, every surface names a known element, member file ids known, kept and dropped copies share a GlobalId) cannot be stated in JSON Schema.
     — **Done when:** every accept vector passes and every refuse vector fails in both runtimes at the named path; the dependency list is unchanged.
     — **Consumers affected:** CISA, CPCA.
-- [ ] **3.3** Register the three module pairs in `python/tests/test_parity.py` `MIRROR_PAIRS` so a new export on one side without the other fails.
+    — **Done:** Python module and TypeScript mirror with the cross-table rules, both refusing at the same path on all 48 shared vectors; mirrored tests (Python 11, TypeScript 8); dependency list unchanged; files: `python/canvastekk_workflow_sdk/surface_bundle.py`, `python/tests/test_surface_bundle.py`, `typescript/src/surface-bundle.ts`, `typescript/tests/surface-bundle.test.ts`, `typescript/src/index.ts`; fixes: none
+- [x] **3.3** Register the three module pairs in `python/tests/test_parity.py` `MIRROR_PAIRS` so a new export on one side without the other fails.
     — **Why:** the parity guard has teeth only for modules listed as mirrors.
     — **Done when:** `test_parity.py` passes with the new pairs and no unlisted names.
     — **Consumers affected:** SDK maintainers.
+    — **Done:** three mirror pairs registered with commented py-only (loaders, type aliases) and ts-only (embedded constants, vector export) entries; files: `python/tests/test_parity.py`; fixes: Python error codes folded into `SURFACE_SPLIT_ERROR_CODES` so both sides expose the same names
 
 ### Phase 4: Docs sweep and exit gate
 
@@ -124,3 +127,5 @@
 
 GATE ab7f2ff tier=full lint=t typecheck=t build=t unit=t e2e=n.a
 LOG full gate: Phase 1 touched the package entry point `typescript/src/index.ts` (critical-area anchor)
+GATE 69112f4 tier=full lint=t typecheck=t build=t unit=t e2e=n.a
+LOG full gate: Phase 2 touched the package entry point `typescript/src/index.ts` (critical-area anchor)
