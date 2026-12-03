@@ -126,26 +126,31 @@
 
 ### Phase 2: Python module, `_value_kind` replacement, manifest property, CLI (ticket part 2)
 
-- [ ] **2.1** Add `canvastekk_workflow_sdk/workflow_inputs.py` as a leaf module: constants, `TekkWorkflowInputTypeEnum`, data loading, `WorkflowInputWarning`, `workflow_input_type_of`, `workflow_input_warnings`, the `WorkflowInputField` helpers, the private shape-only verdict view, the message formatter.
+- [x] **2.1** Add `canvastekk_workflow_sdk/workflow_inputs.py` as a leaf module: constants, `TekkWorkflowInputTypeEnum`, data loading, `WorkflowInputWarning`, `workflow_input_type_of`, `workflow_input_warnings`, the `WorkflowInputField` helpers, the private shape-only verdict view, the message formatter.
     — **Why:** the Python half of the contract; 2.2–2.4 build on it. A leaf keeps the dependency direction one-way.
     — **Done when:** `python -c "import canvastekk_workflow_sdk.workflow_inputs"` succeeds, the module imports no other SDK module (`grep -n "^from canvastekk_workflow_sdk" workflow_inputs.py` is empty), and every helper returns a schema with zero warnings.
     — **Consumers affected:** `check_verdict`, `workflow_node_manifest`, `__main__`, package root.
-- [ ] **2.2** Remove `_value_kind`/`_type_set` from `check_verdict.py` and route the five call sites through the shape-only view with a plain top-level import.
+    — **Done:** added workflow_inputs.py as a leaf module (contract loader, TekkWorkflowInputTypeEnum, WorkflowInputWarning, workflow_input_type_of, workflow_input_verdict_type_of, workflow_input_warnings, WorkflowInputField helpers, JavaScript-identical number text); value_help added to the data file; vectors regenerated (IN on non-list types writes no keyword); files: python/canvastekk_workflow_sdk/workflow_inputs.py, python/canvastekk_workflow_sdk/data/schemas/workflow-input-types/1.0.0.json, python/canvastekk_workflow_sdk/data/schemas/workflow-input-types/vectors/1.0.0.json; fixes: json_equal treated str as a Sequence (infinite recursion); _number_text printed the exact binary value for large whole floats (now Decimal.normalize, JS-identical); file(default=) now says the type takes no default
+- [x] **2.2** Remove `_value_kind`/`_type_set` from `check_verdict.py` and route the five call sites through the shape-only view with a plain top-level import.
     — **Why:** ticket AC5; one classifier, and no import cycle because `workflow_inputs` is a leaf.
     — **Done when:** `grep -c _value_kind python/canvastekk_workflow_sdk` is 0 and `tests/test_check_verdict.py` passes unchanged.
     — **Consumers affected:** `verdict_mark_errors`, `rules_from_inputs`, check nodes.
-- [ ] **2.3** Add `WorkflowNodeManifest.input_warnings` as a plain `@property`.
+    — **Done:** removed _type_set and _value_kind from check_verdict.py; the five call sites classify with workflow_input_verdict_type_of through a top-level import (leaf module, no cycle); tests/test_check_verdict.py unchanged and green; files: python/canvastekk_workflow_sdk/check_verdict.py; fixes: none
+- [x] **2.3** Add `WorkflowNodeManifest.input_warnings` as a plain `@property`.
     — **Why:** ticket AC6/AC11; a plain property keeps every serialized shape unchanged.
     — **Done when:** `WorkflowNodeManifest.model_computed_fields` has no `input_warnings` and `model_json_schema()` is unchanged from base.
     — **Consumers affected:** `/manifest`, registry payload, export, CI schema-stability job.
-- [ ] **2.4** Extend `__main__._validate_definition` to append the input warnings; export the new public names from the package root `__init__`.
+    — **Done:** added WorkflowNodeManifest.input_warnings as a plain @property; model_computed_fields is still [id, sdk_version] and the key is absent from model_dump(), model_dump(mode='json') and model_json_schema(); files: python/canvastekk_workflow_sdk/workflow_node_manifest.py; fixes: none
+- [x] **2.4** Extend `__main__._validate_definition` to append the input warnings; export the new public names from the package root `__init__`.
     — **Why:** ticket AC6 (`validate` CLI reports them) and discoverability.
     — **Done when:** `ctk validate … --json` lists the warnings and still exits 0 for a valid manifest.
     — **Consumers affected:** `ctk validate` / `ctk probe`, `canvastekk_workflow_sdk` importers.
-- [ ] **2.5** Add `python/tests/test_workflow_inputs.py` (data-file pins, vectors, helper rules, property-absence proofs, CLI, upgrade-safety both ways, classifier parity on the synthetic corpus).
+    — **Done:** _validate_definition appends the input warnings (validate and probe); the package root exports the contract names and lists them in __all__; ctk validate --json lists the warnings and exits 0; files: python/canvastekk_workflow_sdk/__main__.py, python/canvastekk_workflow_sdk/__init__.py; fixes: ruff I001 import order (ruff --fix, import block moved to sorted position)
+- [x] **2.5** Add `python/tests/test_workflow_inputs.py` (data-file pins, vectors, helper rules, property-absence proofs, CLI, upgrade-safety both ways, classifier parity on the synthetic corpus).
     — **Why:** proves AC2–AC6, AC11, AC13, AC14 in Python.
     — **Done when:** the new tests and the full existing suite pass.
     — **Consumers affected:** CI `lint-and-test`.
+    — **Done:** added test_workflow_inputs.py and test_workflow_input_upgrade_safety.py: 257 tests over contract pins, the 180 vectors, vector coverage, helper rules, never-raises, JSON text parity; property absence on four serialized forms, AST source guard, classifier parity against the verbatim 1.14 classifier (1594 synthetic shapes + existing check_verdict shapes), 57k with/without-key validation comparisons, both-direction compatibility; files: python/tests/test_workflow_inputs.py, python/tests/test_workflow_input_upgrade_safety.py; fixes: test-authoring slips (identity compare on a second json.loads, unpack of two warnings, default is a named helper parameter)
 
 ### Phase 3: TypeScript module and root re-export (ticket part 3)
 
