@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import importlib
 import json
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, asdict
 from importlib import resources
 from typing import Any
 
@@ -29,6 +29,8 @@ from canvastekk_workflow_sdk.workflow_inputs import (
     WorkflowInputWarning,
     json_text,
     load_workflow_input_types,
+    read_workflow_input_requirements,
+    validate_workflow_input_requirements,
     workflow_input_type_of,
     workflow_input_verdict_type_of,
     workflow_input_warnings,
@@ -40,8 +42,9 @@ def _packaged(*parts: str) -> dict:
 
 
 CONTRACT = _packaged(f"{WORKFLOW_INPUT_TYPES_VERSION}.json")
-VECTORS = _packaged("vectors", f"{WORKFLOW_INPUT_TYPES_VERSION}.json")["cases"]
-WIRING_VECTORS = _packaged("vectors", f"{WORKFLOW_INPUT_TYPES_VERSION}.json")["wiring"]
+VECTORS = _packaged("vectors", "1.0.0.json")["cases"]
+WIRING_VECTORS = _packaged("vectors", "1.0.0.json")["wiring"]
+REQUIREMENT_VECTORS = _packaged("vectors", "1.1.0.json")
 OPERATORS = list(TekkCheckOperatorEnum)
 INPUT_TYPES = list(TekkWorkflowInputTypeEnum)
 
@@ -60,6 +63,14 @@ def test_contract_pins_the_code_constants() -> None:
     assert load_workflow_input_types() is load_workflow_input_types()  # cached: one read per process
     assert load_workflow_input_types() == CONTRACT
     assert _VERDICT_MARK == check_verdict.VERDICT_MARK  # the leaf module cannot import it; pinned instead
+
+
+def test_requirement_contract_keeps_the_previous_tables() -> None:
+    previous = _packaged("1.0.0.json")
+    assert REQUIREMENT_VECTORS["version"] == WORKFLOW_INPUT_TYPES_VERSION == "1.1.0"
+    assert set(CONTRACT["cross_input_requirements"]) == {"scope", "anyOf", "oneOf", "dependentRequired", "filled"}
+    for key in previous.keys() - {"$id", "version"}:
+        assert CONTRACT[key] == previous[key], key
 
 
 def test_operator_keyword_table_is_the_tickets() -> None:
@@ -129,6 +140,44 @@ def test_wiring_vectors_match_canonical_json(case: dict) -> None:
     assert json_text(to_copy(case["node"])) == json_text(case["copy"])
 
 
+@pytest.mark.parametrize("case", REQUIREMENT_VECTORS["cases"], ids=lambda case: case["name"])
+def test_start_requirement_vectors(case: dict) -> None:
+    schema = {"type": "object", "properties": REQUIREMENT_VECTORS["properties"], **case["schema"]}
+    result = read_workflow_input_requirements(schema, case["values"])
+    expected_warnings = case["warnings"]
+    assert workflow_input_warnings(schema) == []
+    assert [asdict(warning) for warning in workflow_input_warnings(schema, start=True)] == expected_warnings
+    assert [asdict(warning) for warning in result.warnings] == expected_warnings
+
+    titles = REQUIREMENT_VECTORS["titles"]
+
+    def field(name: str) -> dict[str, str]:
+        return {"name": name, "title": titles.get(name, name)}
+
+    expected_rules = [
+        {
+            "keyword": keyword,
+            "trigger": field(trigger) if trigger is not None else None,
+            "groups": [
+                {"required": [field(name) for name in group], "missing": [field(name) for name in empty]}
+                for group, empty in zip(required, missing, strict=True)
+            ],
+            "status": status,
+        }
+        for keyword, status, trigger, required, missing in case["rules"]
+    ]
+    assert [asdict(rule) for rule in result.rules] == expected_rules
+    unmet = [rule for rule in expected_rules if rule["status"] in ("missing", "conflict")]
+    assert asdict(validate_workflow_input_requirements(schema, case["values"])) == {
+        "valid": not expected_warnings and not unmet, "warnings": expected_warnings, "unmet": unmet,
+    }
+
+
+def test_start_requirement_lint_rejects_non_string_python_mapping_keys() -> None:
+    (warning,) = workflow_input_warnings({"dependentRequired": {1: []}}, start=True)
+    assert warning.code == "requirement_invalid"
+
+
 def test_vectors_cover_the_tickets_list() -> None:
     cases = {case["name"]: case for case in VECTORS}
     declared_valid = {case["input_type"] for case in cases.values() if case["name"].startswith("type_") and not case["warnings"]}
@@ -145,7 +194,7 @@ def test_vectors_cover_the_tickets_list() -> None:
     assert {case["helper"] for case in VECTORS if "helper" in case} == {
         name for name in dir(WorkflowInputBuilder) if not name.startswith("_")
     }
-    exercised = {w["code"] for case in VECTORS for w in case["warnings"]}
+    exercised = {w["code"] for case in [*VECTORS, *REQUIREMENT_VECTORS["cases"]] for w in case["warnings"]}
     assert exercised == WORKFLOW_INPUT_WARNING_CODES - {"check_failed"}
 
 

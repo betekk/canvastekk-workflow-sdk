@@ -3,7 +3,7 @@
  *
  * TypeScript mirror of the Python `workflow_inputs` module. Both read one data file
  * (`workflow-input-types.json`, a byte-identical copy of the Python package's
- * `data/schemas/workflow-input-types/1.0.0.json`) and produce identical input types,
+ * versioned `data/schemas/workflow-input-types/` contract) and produce identical input types,
  * warnings and messages for the shared vectors.
  *
  * - `INPUT_TYPE_MARK` (`x-input-type`): one of `TekkWorkflowInputTypeEnum`.
@@ -78,10 +78,14 @@ export const WORKFLOW_INPUT_WARNING_CODES = [
   "default_not_allowed_by",
   "default_invalid",
   "check_failed",
+  "requirement_invalid",
+  "requirement_unknown_input",
+  "requirement_non_user_input",
+  "requirement_unsatisfiable",
 ] as const;
 export type WorkflowInputWarningCode = (typeof WORKFLOW_INPUT_WARNING_CODES)[number];
 
-/** One problem with one input's declaration: a stable code, the input's name, the problem in words. */
+/** A declaration problem; `input` is empty for rule-level problems without a single input. */
 export interface WorkflowInputWarning {
   code: WorkflowInputWarningCode;
   input: string;
@@ -155,6 +159,10 @@ type Schema = Record<string, unknown>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isPlatformFilled(name: string, property: unknown): boolean {
+  return PLATFORM_FILLED_INPUTS.has(name) || (isRecord(property) && Boolean(property[ENGINE_INJECTED_MARK]));
 }
 
 function spec(inputType: TekkWorkflowInputType): Readonly<WorkflowInputTypeSpec> {
@@ -691,9 +699,8 @@ function defaultWarnings(name: string, schema: Schema, inputType: TekkWorkflowIn
 function inputWarnings(name: string, schema: Schema): WorkflowInputWarning[] {
   try {
     const out: WorkflowInputWarning[] = [];
-    const platformFilled = PLATFORM_FILLED_INPUTS.has(name) || Boolean(schema[ENGINE_INJECTED_MARK]);
     const inputType = workflowInputTypeOf(schema);
-    if (!platformFilled) {
+    if (!isPlatformFilled(name, schema)) {
       out.push(...inputTypeWarnings(name, schema));
       if (ALLOWED_MARK in schema) out.push(...allowedWarnings(name, schema, inputType));
       out.push(...verdictFitWarnings(name, schema));
@@ -727,14 +734,232 @@ function inputWarnings(name: string, schema: Schema): WorkflowInputWarning[] {
  * Platform-filled names and `x-engine-injected` inputs get only the description and
  * default checks. Node files and inputs with no end-user input type never get an
  * "x-input-type missing" warning.
+ * Pass `{ start: true }` to also check cross-input rules on START's input schema.
  */
-export function workflowInputWarnings(inputSchema: unknown): WorkflowInputWarning[] {
-  if (!isRecord(inputSchema) || !isRecord(inputSchema.properties)) return [];
+export function workflowInputWarnings(inputSchema: unknown, { start = false } = {}): WorkflowInputWarning[] {
+  if (!isRecord(inputSchema)) return [];
   const out: WorkflowInputWarning[] = [];
-  for (const [name, schema] of Object.entries(inputSchema.properties)) {
+  for (const [name, schema] of Object.entries(inputProperties(inputSchema))) {
     if (isRecord(schema)) out.push(...inputWarnings(name, schema));
   }
+  if (start) out.push(...parseRequirements(inputSchema).warnings);
   return out;
+}
+
+// --- START cross-input requirements --------------------------------------------------------------
+
+type ChoiceKeyword = "anyOf" | "oneOf";
+type RequirementRule =
+  | { keyword: ChoiceKeyword; groups: string[][]; trigger: null }
+  | { keyword: "dependentRequired"; groups: [string[]]; trigger: string };
+
+export interface WorkflowInputRequirementField {
+  name: string;
+  title: string;
+}
+
+export interface WorkflowInputRequirementGroup {
+  required: WorkflowInputRequirementField[];
+  missing: WorkflowInputRequirementField[];
+}
+
+export interface WorkflowInputRequirementRule {
+  keyword: RequirementRule["keyword"];
+  trigger: WorkflowInputRequirementField | null;
+  groups: WorkflowInputRequirementGroup[];
+  status: "met" | "missing" | "conflict" | "inactive";
+}
+
+export interface WorkflowInputRequirementRead {
+  rules: WorkflowInputRequirementRule[];
+  warnings: WorkflowInputWarning[];
+}
+
+export interface WorkflowInputRequirementValidation {
+  valid: boolean;
+  unmet: WorkflowInputRequirementRule[];
+  warnings: WorkflowInputWarning[];
+}
+
+function inputProperties(schema: Schema): Schema {
+  return isRecord(schema.properties) ? schema.properties : {};
+}
+
+function nameList(value: unknown): value is string[] {
+  if (!Array.isArray(value)) return false;
+  const names = new Set(value);
+  return names.size === value.length && [...names].every((name) => typeof name === "string");
+}
+
+function requirementWarning(code: WorkflowInputWarningCode, path: string, message: string, input = ""): WorkflowInputWarning {
+  return { code, input, message: `${path}: ${message}` };
+}
+
+function checkRequirementNames(names: string[], properties: Schema, path: string): WorkflowInputWarning[] {
+  const warnings: WorkflowInputWarning[] = [];
+  for (const name of new Set(names)) {
+    if (!Object.hasOwn(properties, name)) {
+      warnings.push(requirementWarning("requirement_unknown_input", path, `unknown input ${jsonText(name)}.`, name));
+    } else if (isPlatformFilled(name, properties[name])) {
+      warnings.push(requirementWarning("requirement_non_user_input", path, `input ${jsonText(name)} is filled by the platform or engine.`, name));
+    }
+  }
+  return warnings;
+}
+
+function parseRequirements(schema: Schema): { rules: RequirementRule[]; warnings: WorkflowInputWarning[] } {
+  const rules: RequirementRule[] = [];
+  const warnings: WorkflowInputWarning[] = [];
+  const properties = inputProperties(schema);
+  for (const keyword of ["anyOf", "oneOf"] as const) {
+    if (!Object.hasOwn(schema, keyword)) continue;
+    const branches = schema[keyword];
+    if (!Array.isArray(branches) || branches.length === 0) {
+      warnings.push(requirementWarning("requirement_invalid", keyword, "expected a non-empty array of required groups."));
+      continue;
+    }
+    const groups: string[][] = [];
+    for (const [index, branch] of branches.entries()) {
+      const path = `${keyword}[${index}]`;
+      if (!isRecord(branch) || Object.keys(branch).length !== 1 || !Object.hasOwn(branch, "required") || !nameList(branch.required)) {
+        warnings.push(requirementWarning("requirement_invalid", path, 'expected an object with only "required", an array of unique input names.'));
+        continue;
+      }
+      const issues = checkRequirementNames(branch.required, properties, path);
+      warnings.push(...issues);
+      if (issues.length === 0) groups.push(branch.required);
+    }
+    if (groups.length === branches.length) rules.push({ keyword, trigger: null, groups });
+  }
+  if (Object.hasOwn(schema, "dependentRequired")) {
+    const dependencies = schema.dependentRequired;
+    if (!isRecord(dependencies)) {
+      warnings.push(requirementWarning("requirement_invalid", "dependentRequired", "expected an object mapping input names to required groups."));
+    } else {
+      for (const trigger of Object.keys(dependencies).sort()) {
+        const path = `dependentRequired[${jsonText(trigger)}]`;
+        const group = dependencies[trigger];
+        if (!nameList(group)) {
+          warnings.push(requirementWarning("requirement_invalid", path, "expected an array of unique input names.", trigger));
+          continue;
+        }
+        const issues = checkRequirementNames([trigger, ...group], properties, path);
+        warnings.push(...issues);
+        if (issues.length === 0) rules.push({ keyword: "dependentRequired", trigger, groups: [group] });
+      }
+    }
+  }
+  if (warnings.length === 0 && rules.length > 0) warnings.push(...satisfiabilityWarnings(schema, properties, rules));
+  return { rules, warnings };
+}
+
+/** The only two presence classes the linter needs to infer from a property. */
+function rejectsPresence(property: unknown, filled: boolean): boolean {
+  if (property === false) return true;
+  if (!isRecord(property)) return false;
+  const types = Array.isArray(property.type) ? property.type : [property.type];
+  const matches = (value: unknown): boolean => (value !== null) === filled;
+  return (typeof property.type === "string" || Array.isArray(property.type)) && !types.some((type) => (type !== "null") === filled)
+    || Object.hasOwn(property, "const") && !matches(property.const)
+    || Array.isArray(property.enum) && !property.enum.some(matches);
+}
+
+function satisfiabilityWarnings(schema: Schema, properties: Schema, rules: RequirementRule[]): WorkflowInputWarning[] {
+  const any = rules.find((rule) => rule.keyword === "anyOf")?.groups ?? [[]];
+  const one = rules.find((rule) => rule.keyword === "oneOf")?.groups;
+  const dependencies = new Map<string, string[]>();
+  const mentioned = new Set<string>();
+  for (const rule of rules) {
+    if (rule.trigger !== null) {
+      dependencies.set(rule.trigger, rule.groups[0]);
+      mentioned.add(rule.trigger);
+    }
+    for (const group of rule.groups) for (const name of group) mentioned.add(name);
+  }
+  const propertyOf = (name: string): unknown => properties[name];
+  const required = nameList(schema.required)
+    ? schema.required.filter((name) => mentioned.has(name) && rejectsPresence(propertyOf(name), false))
+    : [];
+  const impossible = new Set([...mentioned].filter((name) => rejectsPresence(propertyOf(name), true)));
+  const meets = (group: string[], filled: Set<string>): boolean => group.every((name) => filled.has(name));
+  const close = (seed: Iterable<string>): Set<string> => {
+    const filled = new Set(seed);
+    // A Set iterator visits names added during traversal; each name expands once, even in cycles.
+    for (const name of filled) for (const dependency of dependencies.get(name) ?? []) filled.add(dependency);
+    return filled;
+  };
+  const viable = (filled: Set<string>): boolean =>
+    ![...filled].some((name) => impossible.has(name)) &&
+    (one === undefined || one.filter((group) => meets(group, filled)).length === 1);
+
+  // Every solution includes one group from each choice. The smallest such candidate
+  // includes root requirements and transitive dependencies; adding more can only add matches.
+  const witnesses: Set<string>[] = [];
+  for (const alternative of any) {
+    for (const exclusive of one ?? [[]]) {
+      const filled = close([...required, ...alternative, ...exclusive]);
+      if (viable(filled)) witnesses.push(filled);
+    }
+  }
+  if (witnesses.length === 0) {
+    return [requirementWarning("requirement_unsatisfiable", "START input requirements", "no filled input set can satisfy all rules.")];
+  }
+  const warnings: WorkflowInputWarning[] = [];
+  for (const rule of rules) {
+    if (rule.trigger !== null) {
+      const trigger = rule.trigger;
+      const activated = close([trigger]);
+      if (!witnesses.some((filled) => viable(new Set([...filled, ...activated])))) {
+        warnings.push(requirementWarning("requirement_unsatisfiable", `dependentRequired[${jsonText(trigger)}]`, "the trigger cannot be filled while satisfying all rules.", trigger));
+      }
+    } else {
+      for (const [index, group] of rule.groups.entries()) {
+        if (!witnesses.some((filled) => meets(group, filled))) {
+          warnings.push(requirementWarning("requirement_unsatisfiable", `${rule.keyword}[${index}]`, "this group cannot be filled while satisfying all rules."));
+        }
+      }
+    }
+  }
+  return warnings;
+}
+
+/**
+ * Read the rules on START's `input_schema` for the supplied values. Missing, null and
+ * undefined are empty; defaults are not applied. A oneOf conflict has multiple groups
+ * with nothing missing. Check `warnings` before using rules from an invalid schema.
+ */
+export function readWorkflowInputRequirements(inputSchema: unknown, values: unknown): WorkflowInputRequirementRead {
+  if (!isRecord(inputSchema)) return { rules: [], warnings: [] };
+  const { rules, warnings } = parseRequirements(inputSchema);
+  const properties = inputProperties(inputSchema);
+  const filled = (name: string): boolean => isRecord(values) && Object.hasOwn(values, name) && values[name] != null;
+  const field = (name: string): WorkflowInputRequirementField => {
+    const property = properties[name];
+    const title = isRecord(property) ? property.title : undefined;
+    return { name, title: typeof title === "string" && title.trim() !== "" ? title : name };
+  };
+  return {
+    warnings,
+    rules: rules.map(({ keyword, groups, trigger }) => {
+      const evaluated = groups.map((group) => {
+        const required = group.map(field);
+        return { required, missing: required.filter(({ name }) => !filled(name)) };
+      });
+      const matches = evaluated.filter((group) => group.missing.length === 0).length;
+      let status: WorkflowInputRequirementRule["status"] = "met";
+      if (trigger !== null && !filled(trigger)) status = "inactive";
+      else if (matches === 0) status = "missing";
+      else if (keyword === "oneOf" && matches > 1) status = "conflict";
+      return { keyword, trigger: trigger === null ? null : field(trigger), groups: evaluated, status };
+    }),
+  };
+}
+
+/** Validate START's cross-input rules. Ordinary property and value validation is separate. */
+export function validateWorkflowInputRequirements(inputSchema: unknown, values: unknown): WorkflowInputRequirementValidation {
+  const { rules, warnings } = readWorkflowInputRequirements(inputSchema, values);
+  const unmet = rules.filter(({ status }) => status === "missing" || status === "conflict");
+  return { valid: warnings.length === 0 && unmet.length === 0, unmet, warnings };
 }
 
 // --- helpers ------------------------------------------------------------------------------------

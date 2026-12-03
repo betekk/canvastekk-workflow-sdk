@@ -15,7 +15,7 @@ module is the one place the SDK classifies those properties:
   standard keywords together, so they cannot disagree.
 
 The rules live in one data file shared with the TypeScript SDK
-(``data/schemas/workflow-input-types/1.0.0.json``). ``x-verdict`` validation
+(``data/schemas/workflow-input-types/``). ``x-verdict`` validation
 (``check_verdict``) classifies through the shape-only :func:`workflow_input_verdict_type_of`
 so that declaring ``x-input-type`` can never change which manifests validate.
 """
@@ -45,7 +45,7 @@ ALLOWED_MARK = "x-allowed"
 ENGINE_INJECTED_MARK = "x-engine-injected"
 """Input-schema extension marking an input the engine fills, not the user."""
 
-WORKFLOW_INPUT_TYPES_VERSION = "1.0.0"
+WORKFLOW_INPUT_TYPES_VERSION = "1.1.0"
 """Version of the shared workflow input contract this SDK reads."""
 
 _VERDICT_MARK = "x-verdict"
@@ -86,6 +86,10 @@ WorkflowInputWarningCode = Literal[
     "default_not_allowed_by",
     "default_invalid",
     "check_failed",
+    "requirement_invalid",
+    "requirement_unknown_input",
+    "requirement_non_user_input",
+    "requirement_unsatisfiable",
 ]
 """Stable identifiers of :func:`workflow_input_warnings` entries."""
 
@@ -129,6 +133,10 @@ PLATFORM_FILLED_INPUTS: frozenset[str] = frozenset(_CONTRACT["platform_filled_in
 
 _INPUT_TYPE_NAMES = list(TekkWorkflowInputTypeEnum.__members__)
 _OPERATOR_NAMES = list(WORKFLOW_INPUT_OPERATORS)
+
+
+def _is_platform_filled(name: str, prop: Any) -> bool:
+    return name in PLATFORM_FILLED_INPUTS or (isinstance(prop, Mapping) and bool(prop.get(ENGINE_INJECTED_MARK)))
 
 
 def _input_type_spec(input_type: TekkWorkflowInputTypeEnum) -> Mapping[str, Any]:
@@ -479,11 +487,11 @@ def workflow_input_contract_to_copy(node_property: Any) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class WorkflowInputWarning:
-    """One problem with one input's declaration.
+    """One problem with an input declaration.
 
     Attributes:
         code: A :data:`WorkflowInputWarningCode`; stable, for tests and backfills.
-        input: The input's name.
+        input: The input's name, or empty for a rule-level problem without a single input.
         message: The problem in words, identical in the TypeScript SDK.
     """
 
@@ -774,9 +782,8 @@ def _default_warnings(name: str, schema: Mapping[str, Any], input_type: TekkWork
 def _input_warnings(name: str, schema: Mapping[str, Any]) -> list[WorkflowInputWarning]:
     try:
         out: list[WorkflowInputWarning] = []
-        platform_filled = name in PLATFORM_FILLED_INPUTS or bool(schema.get(ENGINE_INJECTED_MARK))
         input_type = workflow_input_type_of(schema)
-        if not platform_filled:
+        if not _is_platform_filled(name, schema):
             out.extend(_input_type_warnings(name, schema))
             if ALLOWED_MARK in schema:
                 out.extend(_allowed_warnings(name, schema, input_type))
@@ -794,7 +801,7 @@ def _input_warnings(name: str, schema: Mapping[str, Any]) -> list[WorkflowInputW
     return out
 
 
-def workflow_input_warnings(input_schema: Mapping[str, Any]) -> list[WorkflowInputWarning]:
+def workflow_input_warnings(input_schema: Mapping[str, Any], *, start: bool = False) -> list[WorkflowInputWarning]:
     """Return every problem with the inputs declared in ``input_schema``. Never raises.
 
     Per input, in this order:
@@ -814,18 +821,268 @@ def workflow_input_warnings(input_schema: Mapping[str, Any]) -> list[WorkflowInp
 
     Args:
         input_schema: A node's or a definition's input JSON Schema.
+        start: Also check cross-input rules when this is the START input schema.
 
     Returns:
         One entry per problem, each naming its input.
     """
-    properties = input_schema.get("properties") if isinstance(input_schema, Mapping) else None
-    if not isinstance(properties, Mapping):
+    if not isinstance(input_schema, Mapping):
         return []
     out: list[WorkflowInputWarning] = []
-    for name, schema in properties.items():
+    for name, schema in _input_properties(input_schema).items():
         if isinstance(schema, Mapping):
             out.extend(_input_warnings(str(name), schema))
+    if start:
+        _, warnings = _parse_requirements(input_schema)
+        out.extend(warnings)
     return out
+
+
+# --- START cross-input requirements ------------------------------------------------------------
+
+_RequirementKeyword = Literal["anyOf", "oneOf", "dependentRequired"]
+
+
+@dataclass(frozen=True)
+class _RequirementRule:
+    keyword: _RequirementKeyword
+    groups: list[list[str]]
+    trigger: str | None = None
+
+
+@dataclass(frozen=True)
+class WorkflowInputRequirementField:
+    """Stable input name and display title."""
+
+    name: str
+    title: str
+
+
+@dataclass(frozen=True)
+class WorkflowInputRequirementGroup:
+    """The inputs in one group and the subset the current values leave empty."""
+
+    required: list[WorkflowInputRequirementField]
+    missing: list[WorkflowInputRequirementField]
+
+
+@dataclass(frozen=True)
+class WorkflowInputRequirementRule:
+    """An evaluated rule; a conflict means more than one ``oneOf`` group matches."""
+
+    keyword: _RequirementKeyword
+    trigger: WorkflowInputRequirementField | None
+    groups: list[WorkflowInputRequirementGroup]
+    status: Literal["met", "missing", "conflict", "inactive"]
+
+
+@dataclass(frozen=True)
+class WorkflowInputRequirementRead:
+    """Rules for the current values, alongside any START schema warnings."""
+
+    rules: list[WorkflowInputRequirementRule]
+    warnings: list[WorkflowInputWarning]
+
+
+@dataclass(frozen=True)
+class WorkflowInputRequirementValidation:
+    """Whether START requirements pass, and schema warnings and unmet rules if any."""
+
+    valid: bool
+    unmet: list[WorkflowInputRequirementRule]
+    warnings: list[WorkflowInputWarning]
+
+
+def _input_properties(schema: Mapping[str, Any]) -> Mapping[str, Any]:
+    properties = schema.get("properties")
+    return properties if isinstance(properties, Mapping) else {}
+
+
+def _name_list(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(name, str) for name in value) and len(set(value)) == len(value)
+
+
+def _requirement_warning(
+    code: WorkflowInputWarningCode, path: str, message: str, name: str = "",
+) -> WorkflowInputWarning:
+    return WorkflowInputWarning(code, name, f"{path}: {message}")
+
+
+def _check_requirement_names(
+    names: list[str], properties: Mapping[str, Any], path: str,
+) -> list[WorkflowInputWarning]:
+    warnings: list[WorkflowInputWarning] = []
+    for name in dict.fromkeys(names):
+        if name not in properties:
+            warnings.append(_requirement_warning("requirement_unknown_input", path, f"unknown input {json_text(name)}.", name))
+        elif _is_platform_filled(name, properties[name]):
+            warnings.append(_requirement_warning(
+                "requirement_non_user_input", path, f"input {json_text(name)} is filled by the platform or engine.", name,
+            ))
+    return warnings
+
+
+def _parse_requirements(schema: Mapping[str, Any]) -> tuple[list[_RequirementRule], list[WorkflowInputWarning]]:
+    rules: list[_RequirementRule] = []
+    warnings: list[WorkflowInputWarning] = []
+    properties = _input_properties(schema)
+    for keyword in ("anyOf", "oneOf"):
+        if keyword not in schema:
+            continue
+        branches = schema[keyword]
+        if not isinstance(branches, list) or not branches:
+            warnings.append(_requirement_warning("requirement_invalid", keyword, "expected a non-empty array of required groups."))
+            continue
+        groups: list[list[str]] = []
+        for index, branch in enumerate(branches):
+            path = f"{keyword}[{index}]"
+            if not isinstance(branch, Mapping) or branch.keys() != {"required"} or not _name_list(branch["required"]):
+                warnings.append(_requirement_warning(
+                    "requirement_invalid", path, 'expected an object with only "required", an array of unique input names.',
+                ))
+                continue
+            issues = _check_requirement_names(branch["required"], properties, path)
+            warnings.extend(issues)
+            if not issues:
+                groups.append(branch["required"])
+        if len(groups) == len(branches):
+            rules.append(_RequirementRule(keyword, groups))
+    if "dependentRequired" in schema:
+        dependencies = schema["dependentRequired"]
+        if not isinstance(dependencies, Mapping) or not all(isinstance(name, str) for name in dependencies):
+            warnings.append(_requirement_warning("requirement_invalid", "dependentRequired", "expected an object mapping input names to required groups."))
+        else:
+            # Match JavaScript's string sort, including astral characters.
+            for trigger in sorted(dependencies, key=lambda name: name.encode("utf-16-be", "surrogatepass")):
+                path = f"dependentRequired[{json_text(trigger)}]"
+                group = dependencies[trigger]
+                if not _name_list(group):
+                    warnings.append(_requirement_warning("requirement_invalid", path, "expected an array of unique input names.", trigger))
+                    continue
+                issues = _check_requirement_names([trigger, *group], properties, path)
+                warnings.extend(issues)
+                if not issues:
+                    rules.append(_RequirementRule("dependentRequired", [group], trigger))
+    if not warnings and rules:
+        warnings.extend(_satisfiability_warnings(schema, properties, rules))
+    return rules, warnings
+
+
+def _rejects_presence(prop: Any, *, filled: bool) -> bool:
+    """Whether direct property constraints rule out null or all non-null values."""
+    if prop is False:
+        return True
+    if not isinstance(prop, Mapping):
+        return False
+    declared = prop.get("type")
+    types = declared if isinstance(declared, list) else [declared]
+    return (
+        isinstance(declared, (str, list)) and not any((name != "null") == filled for name in types)
+        or "const" in prop and (prop["const"] is not None) != filled
+        or isinstance(prop.get("enum"), list) and not any((value is not None) == filled for value in prop["enum"])
+    )
+
+
+def _satisfiability_warnings(
+    schema: Mapping[str, Any], properties: Mapping[str, Any], rules: list[_RequirementRule],
+) -> list[WorkflowInputWarning]:
+    alternatives = next((rule.groups for rule in rules if rule.keyword == "anyOf"), [[]])
+    exclusive = next((rule.groups for rule in rules if rule.keyword == "oneOf"), None)
+    dependencies = {rule.trigger: rule.groups[0] for rule in rules if rule.trigger is not None}
+    mentioned = {name for rule in rules for group in rule.groups for name in group} | dependencies.keys()
+    required = schema.get("required")
+    mandatory = {
+        name for name in required if name in mentioned and _rejects_presence(properties[name], filled=False)
+    } if _name_list(required) else set()
+    impossible = {name for name in mentioned if _rejects_presence(properties[name], filled=True)}
+
+    def close(seed: set[str]) -> set[str]:
+        filled = set(seed)
+        pending = list(seed)
+        while pending:
+            for name in dependencies.get(pending.pop(), []):
+                if name not in filled:
+                    filled.add(name)
+                    pending.append(name)
+        return filled
+
+    def viable(filled: set[str]) -> bool:
+        return not impossible.intersection(filled) and (
+            exclusive is None or sum(filled.issuperset(group) for group in exclusive) == 1
+        )
+
+    # Each solution includes one group from each choice. This minimal closure is
+    # enough to test it: adding other inputs can only increase the matching count.
+    witnesses = []
+    for alternative in alternatives:
+        for group in exclusive if exclusive is not None else [[]]:
+            filled = close(mandatory.union(alternative, group))
+            if viable(filled):
+                witnesses.append(filled)
+    if not witnesses:
+        return [_requirement_warning("requirement_unsatisfiable", "START input requirements", "no filled input set can satisfy all rules.")]
+    warnings: list[WorkflowInputWarning] = []
+    for rule in rules:
+        if rule.trigger is not None:
+            activated = close({rule.trigger})
+            if not any(viable(filled | activated) for filled in witnesses):
+                warnings.append(_requirement_warning(
+                    "requirement_unsatisfiable", f"dependentRequired[{json_text(rule.trigger)}]",
+                    "the trigger cannot be filled while satisfying all rules.", rule.trigger,
+                ))
+        else:
+            for index, group in enumerate(rule.groups):
+                if not any(filled.issuperset(group) for filled in witnesses):
+                    warnings.append(_requirement_warning(
+                        "requirement_unsatisfiable", f"{rule.keyword}[{index}]", "this group cannot be filled while satisfying all rules.",
+                    ))
+    return warnings
+
+
+def read_workflow_input_requirements(input_schema: Any, values: Any) -> WorkflowInputRequirementRead:
+    """Read rules on START's ``input_schema`` and evaluate them for the supplied values.
+
+    Missing and None are empty. Defaults are not applied. Check ``warnings`` before
+    using rules from an invalid schema. A ``oneOf`` conflict has multiple groups
+    with nothing missing.
+    """
+    if not isinstance(input_schema, Mapping):
+        return WorkflowInputRequirementRead([], [])
+    rules, warnings = _parse_requirements(input_schema)
+    properties = _input_properties(input_schema)
+
+    def filled(name: str) -> bool:
+        return isinstance(values, Mapping) and values.get(name) is not None
+
+    def field(name: str) -> WorkflowInputRequirementField:
+        prop = properties[name]
+        title = prop.get("title") if isinstance(prop, Mapping) else None
+        return WorkflowInputRequirementField(name, title if isinstance(title, str) and title.strip() else name)
+
+    evaluated: list[WorkflowInputRequirementRule] = []
+    for rule in rules:
+        groups = []
+        for group in rule.groups:
+            required = [field(name) for name in group]
+            groups.append(WorkflowInputRequirementGroup(required, [item for item in required if not filled(item.name)]))
+        matches = sum(not group.missing for group in groups)
+        status: Literal["met", "missing", "conflict", "inactive"] = "met"
+        if rule.trigger is not None and not filled(rule.trigger):
+            status = "inactive"
+        elif matches == 0:
+            status = "missing"
+        elif rule.keyword == "oneOf" and matches > 1:
+            status = "conflict"
+        trigger = field(rule.trigger) if rule.trigger is not None else None
+        evaluated.append(WorkflowInputRequirementRule(rule.keyword, trigger, groups, status))
+    return WorkflowInputRequirementRead(evaluated, warnings)
+
+
+def validate_workflow_input_requirements(input_schema: Any, values: Any) -> WorkflowInputRequirementValidation:
+    """Validate START's cross-input rules. Ordinary property and value validation is separate."""
+    result = read_workflow_input_requirements(input_schema, values)
+    unmet = [rule for rule in result.rules if rule.status in ("missing", "conflict")]
+    return WorkflowInputRequirementValidation(not result.warnings and not unmet, unmet, result.warnings)
 
 
 # --- helpers -----------------------------------------------------------------------------------
@@ -1021,12 +1278,19 @@ __all__ = [
     "WORKFLOW_INPUT_WARNING_CODES",
     "TekkWorkflowInputTypeEnum",
     "WorkflowInputBuilder",
+    "WorkflowInputRequirementField",
+    "WorkflowInputRequirementGroup",
+    "WorkflowInputRequirementRead",
+    "WorkflowInputRequirementRule",
+    "WorkflowInputRequirementValidation",
     "WorkflowInputWarning",
     "WorkflowInputWarningCode",
     "WorkflowInputVerdictType",
     "json_equal",
     "json_text",
     "load_workflow_input_types",
+    "read_workflow_input_requirements",
+    "validate_workflow_input_requirements",
     "workflow_input_contract_differences",
     "workflow_input_contract_to_copy",
     "workflow_input_type_of",

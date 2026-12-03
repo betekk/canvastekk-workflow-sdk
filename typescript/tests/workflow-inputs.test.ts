@@ -35,6 +35,7 @@ import {
   workflowInputWarnings,
 } from "../src/workflow-inputs.js";
 import contractJson from "../src/workflow-input-types.json" with { type: "json" };
+import requirementVectors from "../src/workflow-input-requirement-vectors.json" with { type: "json" };
 import vectorsJson from "../src/workflow-input-vectors.json" with { type: "json" };
 import { TekkCheckOperatorEnum as OperatorEnumFromCheckVerdict } from "../src/check-verdict.js";
 
@@ -98,8 +99,9 @@ describe("workflow input vectors (shared with the Python SDK)", () => {
 });
 
 describe("byte-identical copies of the Python data files", () => {
-  it("workflow-input-types.json equals the Python package's 1.0.0.json", () => {
-    const python = readFileSync(join(PY, "1.0.0.json"));
+  it("workflow-input-types.json equals the Python package's current contract", () => {
+    expect(WORKFLOW_INPUT_TYPES_VERSION).toBe("1.1.0");
+    const python = readFileSync(join(PY, `${WORKFLOW_INPUT_TYPES_VERSION}.json`));
     const copy = readFileSync(join(TS, "workflow-input-types.json"));
     expect(copy.equals(python)).toBe(true);
   });
@@ -107,6 +109,12 @@ describe("byte-identical copies of the Python data files", () => {
   it("workflow-input-vectors.json equals the Python package's vectors/1.0.0.json", () => {
     const python = readFileSync(join(PY, "vectors", "1.0.0.json"));
     const copy = readFileSync(join(TS, "workflow-input-vectors.json"));
+    expect(copy.equals(python)).toBe(true);
+  });
+
+  it("workflow-input-requirement-vectors.json equals the Python package's vectors/1.1.0.json", () => {
+    const python = readFileSync(join(PY, "vectors", "1.1.0.json"));
+    const copy = readFileSync(join(TS, "workflow-input-requirement-vectors.json"));
     expect(copy.equals(python)).toBe(true);
   });
 
@@ -149,7 +157,8 @@ describe("the contract", () => {
     expect(inputTypes).toEqual(Object.keys(contract.input_types as object));
     expect(operators).toEqual(Object.keys(contract.operators as object));
     expect(WORKFLOW_INPUT_WARNING_CODES).toContain("check_failed");
-    expect(new Set(cases.flatMap((c) => c.warnings.map((w) => w.code)))).toEqual(new Set([...WORKFLOW_INPUT_WARNING_CODES].filter((c) => c !== "check_failed")));
+    const exercised = [...cases, ...requirementVectors.cases].flatMap((c) => c.warnings.map((w) => w.code));
+    expect(new Set(exercised)).toEqual(new Set(WORKFLOW_INPUT_WARNING_CODES.filter((code) => code !== "check_failed")));
   });
 
   it.each(inputTypes)("%s's shape infers to itself", (inputType) => {
