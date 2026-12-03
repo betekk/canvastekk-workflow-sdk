@@ -40,6 +40,12 @@ tolerance; text and booleans take `EQ` / `NE`; a list of text takes `IN` /
 marked input with `const` (e.g. a fixed yes/no predicate). The manifest
 rejects a mark that breaks these rules (`verdict_mark_errors`).
 
+That type comes from the input's JSON shape alone
+(`workflow_inputs.workflow_input_verdict_type_of`). `x-input-type` is ignored
+here, so declaring an input's type with the [workflow input contract](../README.md#workflow-input-contract)
+(#357) never changes which marks validate. `x-allowed` only restates limits for
+readers; the verdict step keeps reading the standard keywords.
+
 | Operator | Passes when | With tolerance `t` |
 |---|---|---|
 | `GT` / `GTE` | actual > / ≥ limit | actual > / ≥ limit − t |

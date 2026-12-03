@@ -703,6 +703,77 @@ For the full guide including common variables, design considerations, and confli
 
 ---
 
+## Workflow Input Contract
+
+Inputs a user fills declare their type, their allowed values and a checked default (#357). The `WorkflowInputField` helpers in `canvastekk_workflow_sdk.workflow_inputs` write `x-input-type`, `x-allowed` and the standard keywords together, so they cannot disagree. `description` is required.
+
+```python
+from canvastekk_workflow_sdk import WorkflowNodeManifest, WorkflowNodeBase
+from canvastekk_workflow_sdk.workflow_inputs import (
+    TekkWorkflowInputTypeEnum,
+    WorkflowInputField,
+    workflow_input_type_of,
+    workflow_input_warnings,
+)
+
+manifest = WorkflowNodeManifest(
+    slug="room-check",
+    version="1.0.0",
+    name="Room Check",
+    description="Checks rooms against a guideline.",
+    input_schema={
+        "type": "object",
+        "properties": {
+            "min_confidence": WorkflowInputField.number(       # NUMBER  -> exclusiveMinimum, maximum
+                description="Smallest confidence a finding needs.",
+                allowed={"GT": 0, "LTE": 1}, default=0.6,
+            ),
+            "max_rooms": WorkflowInputField.integer(           # INTEGER
+                description="Most rooms to check.", allowed={"GTE": 1, "LTE": 50}, default=10,
+            ),
+            "verbose": WorkflowInputField.boolean(             # BOOLEAN
+                description="Print progress for every room.", default=False,
+            ),
+            "level": WorkflowInputField.choice(                # CHOICE  -> enum
+                description="How strict the check is.", choices=("low", "high"), default="low",
+            ),
+            "run_label": WorkflowInputField.text(              # TEXT    -> not: {const: ""}
+                description="A name for the run.", allowed={"NE": ""}, default="Run",
+            ),
+            "rooms": WorkflowInputField.text_list(             # TEXT_LIST -> items.enum
+                description="Rooms to include.", allowed={"IN": ["kitchen", "bath"]}, default=["kitchen"],
+            ),
+            "model_file": WorkflowInputField.file(             # FILE: a CDS file ID the user picks. No default.
+                description="The model to check.",
+            ),
+        },
+        "required": ["model_file"],
+    },
+    output_schema={"type": "object", "properties": {"ok": {"type": "boolean"}}},
+)
+
+assert workflow_input_warnings(manifest.input_schema) == []   # also: manifest.input_warnings
+assert workflow_input_type_of({"type": ["number", "null"]}) is TekkWorkflowInputTypeEnum.NUMBER
+```
+
+| Operator | Meaning | Keyword it restates | Input types |
+|---|---|---|---|
+| `GT` | more than (`>`) | `exclusiveMinimum` | `NUMBER`, `INTEGER` |
+| `GTE` | at least (`≥`) | `minimum` | `NUMBER`, `INTEGER` |
+| `LT` | less than (`<`) | `exclusiveMaximum` | `NUMBER`, `INTEGER` |
+| `LTE` | at most (`≤`) | `maximum` | `NUMBER`, `INTEGER` |
+| `EQ` | exactly (`=`) | `const` (a fixed input is not really an input; it warns) | any |
+| `NE` | not (`≠`) | `not: {const}` | `NUMBER`, `INTEGER`, `TEXT` |
+| `IN` | one of (`∈`) | `enum`, or `items.enum` on a `TEXT_LIST` | `CHOICE`, `TEXT_LIST` |
+| `NOT_IN` | none of (`∉`) | `not: {enum}` | `NUMBER`, `INTEGER`, `TEXT` |
+
+- **Warnings only.** `workflow_input_warnings(input_schema)` never raises and no validator reads the new keys: a manifest that validates today keeps validating. `WorkflowNodeManifest.input_warnings` is a plain property and never appears in `model_dump()`, `/manifest` or the registration payload.
+- **Default check.** The default is checked against the input type, then `x-allowed`, then the property's own keywords via Draft 7. `FILE` and `FILE_LIST` take no default (file IDs belong to one project). `nullable=True` lets an input be empty.
+- **Who is checked.** Platform-filled inputs (`project_id`, `report_id`, `run_id`, `started_at`) and `"x-engine-injected": true` inputs get the description and default checks only. A node's own file (`"format": "file"`) has no input type.
+- **CLI.** `python -m canvastekk_workflow_sdk validate handler:manifest` prints the warnings; the exit code still only reflects errors. `python scripts/survey_workflow_inputs.py <dir>` (from `python/`) surveys a directory of definitions or exported manifests.
+- **Versioning.** Upgrading the SDK alone needs no node version bump. Adopting `x-input-type` or `x-allowed`, or adding descriptions, changes manifest data: bump the node version. The manifest diff treats both keys as annotations, not breaking.
+- **`x-verdict`** classifies by the schema's shape and ignores `x-input-type`, so declaring a type never changes which manifests validate.
+
 ## Deploying a Node
 
 ### Uvicorn (Production)

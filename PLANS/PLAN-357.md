@@ -231,18 +231,21 @@
 
 ### Phase 7: Docs (ticket part 6, minus release)
 
-- [ ] **7.1** Add the "Workflow inputs" guidance to `.agents/skills/canvastekk-node-patterns/SKILL.md` and its bundled copy: one helper example per input type, the operator table, the default and description rules, the version-bump rule.
+- [x] **7.1** Add the "Workflow inputs" guidance to `.agents/skills/canvastekk-node-patterns/SKILL.md` and its bundled copy: one helper example per input type, the operator table, the default and description rules, the version-bump rule.
     — **Why:** AC9/AC15; the CI `skill-mirror-guard` requires both copies identical.
     — **Done when:** `diff -r .agents/skills python/canvastekk_workflow_sdk/data/skills` is empty.
     — **Consumers affected:** `ctk init` users, agents.
-- [ ] **7.2** Update `canvastekk-workflow-sdk-assistant` (both copies) and `data/templates/AGENTS.md` with the contract rules.
+    — **Done:** added "Declaring inputs" to canvastekk-node-patterns and its bundled copy (mirror diff empty): one helper example per input type, the operator table, the default and description rules, the version-bump rule and the TypeScript subpath; Patterns 1, 5 and 10 now use the helpers; every python block in both skills was executed and each pattern manifest yields zero warnings; files: .agents/skills/canvastekk-node-patterns/SKILL.md, python/canvastekk_workflow_sdk/data/skills/canvastekk-node-patterns/SKILL.md; fixes: pre-existing defect fixed at source: the patterns used a module-level manifest with the class attribute definition = definition (the alias was removed in 1.0.0, so the examples raised NameError and were rejected by WorkflowNodeBase.__init_subclass__); now manifest = manifest; a repo-only script was removed from the user-facing skill
+- [x] **7.2** Update `canvastekk-workflow-sdk-assistant` (both copies) and `data/templates/AGENTS.md` with the contract rules.
     — **Why:** the contract gate and the agent routing template must teach the helpers.
     — **Done when:** both copies identical; template names the helper rule.
     — **Consumers affected:** node authors' agents.
-- [ ] **7.3** Sweep the root `README.md`, `python/README.md` and `typescript/README.md` (the new module, the subpath, the CLI warnings).
+    — **Done:** canvastekk-workflow-sdk-assistant and its copy: the contract table and schema rules require the helpers, the offline gate names the input warnings, the audit checklist gains the input-contract check, the quick reference points at the subpath; AGENTS.md template: a routing row and convention 10; the structure rule no longer teaches the removed definition alias; files: .agents/skills/canvastekk-workflow-sdk-assistant/SKILL.md, python/canvastekk_workflow_sdk/data/skills/canvastekk-workflow-sdk-assistant/SKILL.md, python/canvastekk_workflow_sdk/data/templates/AGENTS.md; fixes: none
+- [x] **7.3** Sweep the root `README.md`, `python/README.md` and `typescript/README.md` (the new module, the subpath, the CLI warnings).
     — **Why:** repo rule "SDK changes sweep the root README in the same change".
     — **Done when:** each README documents the feature; `grep` exit-gate leg run.
     — **Consumers affected:** readers.
+    — **Done:** root, python and typescript READMEs document the module, the subpath and the CLI warnings (every snippet executed); docs/CHECK-VERDICT.md states that x-verdict classifies by shape; docs/EXTERNAL-AUTHOR-GUIDE.md points at the contract and its minimal-node example runs; README sweep grep run for WorkflowInputField, workflow-inputs, x-input-type; files: README.md, python/README.md, typescript/README.md, docs/CHECK-VERDICT.md, docs/EXTERNAL-AUTHOR-GUIDE.md; fixes: a drafting placeholder and an unimported name in the snippets, both caught by executing them; the guide taught the removed definition alias
 
 ### Phase 8: Review, learnings, exit gate, PR
 
@@ -296,3 +299,5 @@
 - GATE 72e8a1a tier=full lint=t typecheck=t build=t unit=t e2e=n.a
 - GATE dae8037 tier=light lint=t typecheck=n.a build=- unit=t e2e=n.a
 - LOG full gate (Phase 6): anchor — the manifest diff in both languages (`ctk diff`, probe registry diff, deploy pipelines), plus the new survey script.
+- GATE 1ccacb9 tier=full lint=t typecheck=t build=t unit=t e2e=n.a
+- LOG fix-on-fail (Phase 7, docs): executing the shipped examples showed the skills and the external author guide still teaching the class attribute `definition`, removed in SDK 1.0.0; corrected to `manifest`.
