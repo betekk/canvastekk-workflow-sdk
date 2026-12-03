@@ -150,14 +150,14 @@ def _number_text(value: float) -> str:
     Python's ``repr`` gives the same shortest digits; ``normalize()`` drops its trailing
     ``.0`` zero.
     """
-    if math.isnan(value):
-        return "NaN"
+    if not math.isfinite(value):
+        return "null"  # JSON.stringify prints NaN and infinity as null
     if value == 0:
         return "0"
     sign, digits, exponent = Decimal(repr(value)).normalize().as_tuple()
     digits_text = "".join(str(digit) for digit in digits)
     k = len(digits_text)
-    n = exponent + k
+    n = int(exponent) + k  # a str only for NaN and infinity, handled above
     if k <= n <= 21:
         body = digits_text + "0" * (n - k)
     elif 0 < n <= 21:
@@ -278,6 +278,8 @@ def workflow_input_verdict_type_of(schema: Mapping[str, Any]) -> WorkflowInputVe
     Returns:
         ``number``, ``string``, ``boolean``, ``string_list`` or None.
     """
+    if not isinstance(schema, Mapping):
+        return None
     types = _type_set(schema)
     if types and types <= {"number", "integer"}:
         return "number"
@@ -341,6 +343,8 @@ def workflow_input_type_of(schema: Mapping[str, Any]) -> TekkWorkflowInputTypeEn
     Returns:
         The input type, or None.
     """
+    if not isinstance(schema, Mapping):
+        return None
     declared = schema.get(INPUT_TYPE_MARK)
     if isinstance(declared, str) and declared in TekkWorkflowInputTypeEnum.__members__:
         return TekkWorkflowInputTypeEnum(declared)

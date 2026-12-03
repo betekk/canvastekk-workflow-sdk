@@ -149,6 +149,8 @@ describe("the contract", () => {
     [1e21, "1e+21"],
     [1.2345678901234568e20, "123456789012345680000"],
     [-0, "0"],
+    [Number.POSITIVE_INFINITY, "null"],
+    [Number.NaN, "null"],
     ["a\"b", '"a\\"b"'],
     [["a", 1, null, false], '["a",1,null,false]'],
   ])("jsonText(%j) is %s (the Python SDK prints the same)", (value, expected) => {

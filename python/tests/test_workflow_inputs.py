@@ -11,9 +11,10 @@ from typing import Any
 import pytest
 
 import canvastekk_workflow_sdk
-from canvastekk_workflow_sdk import TekkCheckOperatorEnum
+from canvastekk_workflow_sdk import TekkCheckOperatorEnum, check_verdict
 from canvastekk_workflow_sdk.check_verdict import _ALLOWED_OPERATORS
 from canvastekk_workflow_sdk.workflow_inputs import (
+    _VERDICT_MARK,
     ALLOWED_MARK,
     ENGINE_INJECTED_MARK,
     FILE_FORMAT,
@@ -29,6 +30,7 @@ from canvastekk_workflow_sdk.workflow_inputs import (
     json_text,
     load_workflow_input_types,
     workflow_input_type_of,
+    workflow_input_verdict_type_of,
     workflow_input_warnings,
 )
 
@@ -56,6 +58,7 @@ def test_contract_pins_the_code_constants() -> None:
     assert {name: frozenset(ops) for name, ops in WORKFLOW_INPUT_VERDICT_OPERATORS.items()} == _ALLOWED_OPERATORS
     assert load_workflow_input_types() is load_workflow_input_types()  # cached: one read per process
     assert load_workflow_input_types() == CONTRACT
+    assert _VERDICT_MARK == check_verdict.VERDICT_MARK  # the leaf module cannot import it; pinned instead
 
 
 def test_operator_keyword_table_is_the_tickets() -> None:
@@ -218,6 +221,10 @@ def test_declared_type_wins_and_an_unknown_value_falls_back() -> None:
     assert workflow_input_type_of({"type": "number", INPUT_TYPE_MARK: "FLOAT"}) is TekkWorkflowInputTypeEnum.NUMBER
     assert workflow_input_type_of({"type": "number", INPUT_TYPE_MARK: 5}) is TekkWorkflowInputTypeEnum.NUMBER
     assert workflow_input_type_of({"enum": ["a"], INPUT_TYPE_MARK: "CHOICE"}) is TekkWorkflowInputTypeEnum.CHOICE
+    # like the TypeScript SDK, anything that is not a schema object classifies as None
+    assert workflow_input_type_of(None) is None  # type: ignore[arg-type]
+    assert workflow_input_type_of("number") is None  # type: ignore[arg-type]
+    assert workflow_input_verdict_type_of(None) is None  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -277,6 +284,9 @@ def test_warning_entries_are_frozen_data() -> None:
         (123456789012345680000.0, "123456789012345680000"),
         (-2.5, "-2.5"),
         (-0.0, "0"),
+        (float("inf"), "null"),
+        (float("-inf"), "null"),
+        (float("nan"), "null"),
         (7, "7"),
         (True, "true"),
         (None, "null"),
