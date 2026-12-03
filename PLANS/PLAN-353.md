@@ -8,9 +8,9 @@
 ## Acceptance Criteria
 
 - [ ] Copy-drift tests pass for the Python, wheel and TS copies; `schemas/result-body/README.md` lists the schema.
-- [ ] The 2.0.0 example validates; a body with per-point arrays in `measurements` is rejected; an Absolute Deviation old-path body (today's `value` row with `points_checked` / `points_failed` / `pass_rate` plus `verdict`) validates.
+- [x] The 2.0.0 example validates; a body with per-point arrays in `measurements` is rejected; an Absolute Deviation old-path body (today's `value` row with `points_checked` / `points_failed` / `pass_rate` plus `verdict`) validates.
 - [ ] Bundle metadata: valid/invalid fixtures pass/fail; SDK dependency list unchanged (pydantic, httpx, jsonschema).
-- [ ] Shared vector file: square → (A,B,C)+(A,C,D); reordered → B–D fold; concave L-shape splits; invalid inputs rejected; Python and TS outputs identical on every vector.
+- [x] Shared vector file: square → (A,B,C)+(A,C,D); reordered → B–D fold; concave L-shape splits; invalid inputs rejected; Python and TS outputs identical on every vector.
 - [ ] Release published (wheel + TS tarball); version recorded on the epic — **held for confirmation**: the repo's release is a separate labelled release PR merged to `dev` (README "Cutting a release"); a publish is not part of the normal feature-merge flow, so this plan lands 1.1–1.3 and reports the release recipe (plan step 1.4) under NEEDS_CONFIRMATION.
 
 ## Dependency & Consumer Map
@@ -56,22 +56,26 @@
 
 ### Phase 2: `point_cloud_check.check` body 2.0.0 (plan step 1.1)
 
-- [ ] **2.1** Add `schemas/result-body/point_cloud_check.check/2.0.0.json` (closed objects, `if/then` on `check.kind`, histogram edges `const`, row `extra` as four closed shapes) and its wheel copy under `python/canvastekk_workflow_sdk/data/schemas/result-body/`.
+- [x] **2.1** Add `schemas/result-body/point_cloud_check.check/2.0.0.json` (closed objects, `if/then` on `check.kind`, histogram edges `const`, row `extra` as four closed shapes) and its wheel copy under `python/canvastekk_workflow_sdk/data/schemas/result-body/`.
     — **Why:** the PCC body is only described in CPCA markdown and FE zod; the SDK is the existing home for body schemas.
     — **Done when:** `Draft7Validator.check_schema` passes; the wheel copy is byte-identical to the canonical file; every object definition closes `additionalProperties`; Ajv in strict mode compiles it without warnings.
     — **Consumers affected:** CPCA publisher, CFN 2.0.0 parser.
-- [ ] **2.2** Add `python/canvastekk_workflow_sdk/point_cloud_check.py`: `load_point_cloud_check_schema`, `validate_point_cloud_check_body`, `validate_point_cloud_check_summary`, `DEVIATION_HISTOGRAM_BINS_MM`, `DEVIATION_HISTOGRAM_BIN_COUNT`, overflow indices, `deviation_histogram_bin_index`, `PointCloudCheckError`; mirror them in `typescript/src/point-cloud-check.ts` (`POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0`, label/version constants) and export from `index.ts`.
+    — **Done:** closed schema with `if/then` on `check.kind`, 501-edge `const`, four closed `extra` shapes, `summary` definition; Ajv strict compiles without warnings; files: `schemas/result-body/point_cloud_check.check/2.0.0.json` (+ wheel copy); fixes: `additionalItems` removed beside object-form `items` (Ajv strict); stale formatter input caught by the drift check
+- [x] **2.2** Add `python/canvastekk_workflow_sdk/point_cloud_check.py`: `load_point_cloud_check_schema`, `validate_point_cloud_check_body`, `validate_point_cloud_check_summary`, `DEVIATION_HISTOGRAM_BINS_MM`, `DEVIATION_HISTOGRAM_BIN_COUNT`, overflow indices, `deviation_histogram_bin_index`, `PointCloudCheckError`; mirror them in `typescript/src/point-cloud-check.ts` (`POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0`, label/version constants) and export from `index.ts`.
     — **Why:** consumers need one validator that states the schema plus the rules a schema cannot (histogram order, triangle indices, identity per row kind).
     — **Done when:** Python and TS validators accept and refuse the same shared vectors; the edges constant equals the schema `const` in both runtimes; the dependency list in `python/pyproject.toml` is unchanged.
     — **Consumers affected:** CPCA publisher, CISA, CFN.
-- [ ] **2.3** Add `examples/scan-to-ifc-2.0.0.json`, `examples/absolute-deviation-surfaces-2.0.0.json`, `examples/absolute-deviation-old-path-2.0.0.json` and `vectors/bodies.json` (patch-based accept and refuse cases: per-point arrays under several keys, scalar or empty `scan_file_ids`, missing `files`, a second file, tolerance parameter on a report, missing report fields, histogram out of range / unsorted / duplicate bin, unknown keys, row rules, old path without verdict; plus summary cases).
+    — **Done:** Python module (loader, body and summary validators, edges constant, bin index) and its TypeScript mirror exported from the index; mirrored tests (Python 32, TypeScript 25); dependency list unchanged; files: `python/canvastekk_workflow_sdk/point_cloud_check.py`, `python/tests/test_point_cloud_check.py`, `typescript/src/point-cloud-check.ts`, `typescript/tests/point-cloud-check.test.ts`, `typescript/src/index.ts`; fixes: `extra` pinned by `if/then` on `check` instead of `oneOf` so both runtimes name the unexpected key; Ajv `if` errors skipped as summaries; unused test imports
+- [x] **2.3** Add `examples/scan-to-ifc-2.0.0.json`, `examples/absolute-deviation-surfaces-2.0.0.json`, `examples/absolute-deviation-old-path-2.0.0.json` and `vectors/bodies.json` (patch-based accept and refuse cases: per-point arrays under several keys, scalar or empty `scan_file_ids`, missing `files`, a second file, tolerance parameter on a report, missing report fields, histogram out of range / unsorted / duplicate bin, unknown keys, row rules, old path without verdict; plus summary cases).
     — **Why:** the examples are the fixtures T5/T7/T13 import; the vectors prove both runtimes judge the same way.
     — **Done when:** every example validates under both runtimes; every refuse vector is refused by both at the named path; the per-point-array and old-path ACs are each a named vector.
     — **Consumers affected:** CPCA, CFN, CWE fixtures.
-- [ ] **2.4** List the schema in `schemas/result-body/README.md` and document the body, summary, histogram indexing and old-path rules in `docs/RESULT-FILE.md`.
+    — **Done:** three examples and 63 patch-based vectors (52 body, 11 summary), every refusal pinned to its path in both runtimes; files: `schemas/result-body/point_cloud_check.check/examples/*.json`, `schemas/result-body/point_cloud_check.check/vectors/bodies.json` (+ wheel copies); fixes: vector paths for `required` errors name the missing key
+- [x] **2.4** List the schema in `schemas/result-body/README.md` and document the body, summary, histogram indexing and old-path rules in `docs/RESULT-FILE.md`.
     — **Why:** the README table is the published index of body schemas; the doc is where producers and readers look.
     — **Done when:** the README table names `point_cloud_check.check/2.0.0.json` and its copies; `docs/RESULT-FILE.md` has a `point_cloud_check.check` 2.0.0 section.
     — **Consumers affected:** CPCA, CFN, CWE docs.
+    — **Done:** README table row plus copies and companions paragraph; `docs/RESULT-FILE.md` gains the 2.0.0 section (shapes, rows, histograms, summary, files, examples) and a Split into triangles section; files: `schemas/result-body/README.md`, `docs/RESULT-FILE.md`; fixes: none
 
 ### Phase 3: Surface bundle metadata 1.0.0 (plan step 1.2)
 
@@ -117,3 +121,6 @@
 - **Release blocked on confirmation**: T5/T6/T7 pin bumps wait for the release PR; the recipe is in the final report.
 
 ## Trace
+
+GATE ab7f2ff tier=full lint=t typecheck=t build=t unit=t e2e=n.a
+LOG full gate: Phase 1 touched the package entry point `typescript/src/index.ts` (critical-area anchor)

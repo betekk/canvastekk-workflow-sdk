@@ -1,0 +1,62 @@
+{
+  "check": {
+    "id": "absolute-deviation",
+    "label": "Absolute deviation",
+    "short_label": "Abs Dev",
+    "kind": "deviation-scalar",
+    "scalar_field": "deviation_mm",
+    "unit": "mm",
+    "sign": "+ above reference, - below",
+    "reference": "design level",
+    "color": [1.0, 0.85, 0.0]
+  },
+  "verdict": "PASS",
+  "overall_pass": true,
+  "parameters": {"absolute_tolerance_mm": 15, "target_z_m": 0.0, "assessment_mode": "planar"},
+  "measurements": [
+    {
+      "check": "absolute_deviation",
+      "subject_id": "floor_zone",
+      "kind": "value",
+      "actual": 12.5,
+      "unit": "mm",
+      "extra": {"points_checked": 250000, "points_failed": 120, "pass_rate": 0.9995}
+    },
+    {
+      "check": "floor_level",
+      "subject_id": "floor_zone",
+      "kind": "observation",
+      "actual": 0.0,
+      "unit": "m",
+      "extra": {"source": "provided"}
+    }
+  ],
+  "scan_identity": {"hardware": null},
+  "files": [
+    {
+      "role": "result-layer",
+      "check_id": "absolute-deviation",
+      "file_name": "file-las-absolute-deviation.las",
+      "format": "las",
+      "las_version": "1.4",
+      "point_format": 6,
+      "point_count": 250000,
+      "columns": [
+        {"name": "X", "source": "scan", "type": "float64", "extra_bytes": false},
+        {"name": "Y", "source": "scan", "type": "float64", "extra_bytes": false},
+        {"name": "Z", "source": "scan", "type": "float64", "extra_bytes": false},
+        {
+          "name": "deviation_mm",
+          "source": "check",
+          "type": "float32",
+          "extra_bytes": true,
+          "unit": "mm",
+          "description": "Absolute deviation from design level",
+          "no_data": "NaN",
+          "replaced_source": false
+        }
+      ],
+      "vlrs": []
+    }
+  ]
+}

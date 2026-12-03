@@ -1,0 +1,705 @@
+/**
+ * `point_cloud_check.check` result body schema 2.0.0 (#353).
+ *
+ * TypeScript mirror of the Python `point_cloud_check` module: the label, its
+ * published body version, the schema itself, the shared histogram edges and
+ * the validators. The schema constant equals the canonical file under
+ * `schemas/result-body/point_cloud_check.check/` (a test pins that), the way
+ * `model-check-suggestion.ts` embeds its body schemas.
+ *
+ * A Point Cloud Checker result file carries one body of this kind. A
+ * deviation-report (`check.kind` `deviation-report`) holds one `measurements[]`
+ * row per IFC element or user surface with signed deviation statistics on the
+ * shared histogram bins, and takes no verdict and no tolerance. The Absolute
+ * Deviation old-input path is written in the same shape with `check.kind`
+ * `deviation-scalar`, keeping its verdict and its 1.0.0 counts until that path
+ * is phased out. Never per-point data: every point lives in the one
+ * result-layer LAS the body's `files[]` describes.
+ */
+
+import AjvModule from "ajv";
+import type { ErrorObject, ValidateFunction } from "ajv";
+import { splitIntoTriangles, SurfaceSplitError, type SurfacePoint } from "./surface-triangles.js";
+
+const Ajv = AjvModule.default ?? AjvModule;
+
+/** Result-file label of the Point Cloud Checker body. */
+export const POINT_CLOUD_CHECK_SCHEMA = "point_cloud_check.check";
+
+/** First published body version: deviation-report and the old-input path in one shape. */
+export const POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0 = "2.0.0";
+
+/** Every body version this SDK ships. */
+export const POINT_CLOUD_CHECK_SCHEMA_VERSIONS: readonly string[] = [POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0];
+
+/** The version a validator runs when none is named: the latest. */
+export const POINT_CLOUD_CHECK_SCHEMA_VERSION = POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0;
+
+/** `check.kind` of a deviation report: statistics only. */
+export const DEVIATION_REPORT_KIND = "deviation-report";
+
+/** `check.kind` of the Absolute Deviation old-input path: judged against its tolerance. */
+export const DEVIATION_SCALAR_KIND = "deviation-scalar";
+
+/** Regular bins between the 501 shared edges. */
+export const DEVIATION_HISTOGRAM_BIN_COUNT = 500;
+
+/** Bin that holds values below the lowest shared edge. */
+export const DEVIATION_HISTOGRAM_OVERFLOW_BELOW_INDEX = 500;
+
+/** Bin that holds values at or above the highest shared edge. */
+export const DEVIATION_HISTOGRAM_OVERFLOW_ABOVE_INDEX = 501;
+
+function histogramBins(): number[] {
+  // 0.5 mm wide bins from -10 to +10, 1 mm wide to +-50, 5 mm wide to +-1000: 501 edges.
+  const edges: number[] = [];
+  for (const [start, stop, step] of [
+    [-1000, -50, 5],
+    [-49, -10, 1],
+    [-9.5, 10, 0.5],
+    [11, 50, 1],
+    [55, 1000, 5],
+  ] as const) {
+    for (let value = start; value <= stop; value += step) edges.push(value);
+  }
+  return edges;
+}
+
+/** The shared signed bin edges (millimetres) every 2.0.0 histogram counts into. */
+export const DEVIATION_HISTOGRAM_BINS_MM: readonly number[] = histogramBins();
+
+/** The body, the summary or the version is not valid; `path` names the first problem ("" is the root). */
+export class PointCloudCheckError extends Error {
+  readonly path: string | null;
+
+  constructor(message: string, path: string | null = null) {
+    super(message);
+    this.name = "PointCloudCheckError";
+    this.path = path;
+  }
+}
+
+const COUNT = { type: "integer", minimum: 0 };
+const NULLABLE_NUMBER = { oneOf: [{ type: "number" }, { type: "null" }] };
+const NON_NEGATIVE = { oneOf: [{ type: "number", minimum: 0 }, { type: "null" }] };
+const SHARE = { oneOf: [{ type: "number", minimum: 0, maximum: 1 }, { type: "null" }] };
+const IFC_GUID = { type: "string", pattern: "^[0-3][0-9A-Za-z_$]{21}$" };
+const SOURCE_FILE_ID = {
+  description: "Stored file ID the producer verified: a positive integer or a non-empty string.",
+  oneOf: [{ type: "integer", minimum: 1 }, { type: "string", minLength: 1 }],
+};
+const FILE_IDS = { type: "array", minItems: 1, uniqueItems: true, items: { type: "integer", minimum: 1 } };
+const HISTOGRAM = {
+  description:
+    "Sparse counts as [bin_index, count] pairs into histogram_bins_mm, at most one pair per bin, in rising bin_index order.",
+  type: "array",
+  maxItems: 502,
+  items: {
+    type: "array",
+    minItems: 2,
+    maxItems: 2,
+    additionalItems: false,
+    items: [
+      { type: "integer", minimum: 0, maximum: 501 },
+      { type: "integer", minimum: 0 },
+    ],
+  },
+};
+const VERDICT = { description: "The Point Cloud Checker verdict set (1.0.0). A deviation-report omits it.", enum: ["PASS", "FAIL", "NOT_EVALUABLE"] };
+
+const kindIs = (kind: string) => ({
+  type: "object",
+  required: ["check"],
+  properties: { check: { type: "object", required: ["kind"], properties: { kind: { const: kind } } } },
+});
+
+const bodySchema = {
+  $schema: "http://json-schema.org/draft-07/schema#",
+  $id: "urn:canvastekk:result-body:point_cloud_check.check:2.0.0",
+  title: "point_cloud_check.check body 2.0.0",
+  description:
+    "Body of a Point Cloud Checker result file. A deviation-report (check.kind deviation-report) holds one measurements[] row per IFC element or user surface with signed deviation statistics on the shared histogram_bins_mm edges; it carries no verdict and no tolerance, and records parameters.scan_file_ids as a list. The Absolute Deviation old-input path is written in the same shape with check.kind deviation-scalar, keeping its verdict, overall_pass, 1.0.0 counts and tolerance parameter until that path is phased out. Never per-point data: every point lives in the one result-layer LAS described by files[]. The header summary carries the flat counts (definitions.summary).",
+  type: "object",
+  required: ["check", "measurements", "files"],
+  additionalProperties: false,
+  properties: {
+    check: { $ref: "#/definitions/check" },
+    verdict: { $ref: "#/definitions/verdict" },
+    overall_pass: { description: "True only for verdict PASS. Absent on a deviation-report.", type: "boolean" },
+    parameters: { $ref: "#/definitions/parameters" },
+    histogram_bins_mm: { $ref: "#/definitions/histogram_bins_mm" },
+    measurements: {
+      description: "One row per element, user surface, skipped element or dropped duplicate; never per point.",
+      type: "array",
+      items: { $ref: "#/definitions/measurement" },
+    },
+    scan_identity: { $ref: "#/definitions/scan_identity" },
+    files: {
+      description: "Exactly one entry: the result layer (deviation.las), a full copy of the scan with the added columns.",
+      type: "array",
+      minItems: 1,
+      maxItems: 1,
+      items: { $ref: "#/definitions/file" },
+    },
+  },
+  allOf: [
+    {
+      description:
+        "A deviation-report says what it measured: the shared bin edges and its scans as a list. A report takes no tolerance parameter; the validator checks that.",
+      if: kindIs(DEVIATION_REPORT_KIND),
+      then: { type: "object", required: ["histogram_bins_mm", "parameters"], properties: { parameters: { type: "object", required: ["scan_file_ids"] } } },
+    },
+    {
+      description: "The old-input path is a judged check: it states its verdict.",
+      if: kindIs(DEVIATION_SCALAR_KIND),
+      then: { type: "object", required: ["verdict", "overall_pass"] },
+    },
+  ],
+  definitions: {
+    verdict: VERDICT,
+    reason: {
+      type: "object",
+      required: ["code"],
+      additionalProperties: false,
+      properties: { code: { type: "string", pattern: "^[A-Z][A-Z0-9_]*$" }, message: { type: "string" } },
+    },
+    ifc_guid: IFC_GUID,
+    source_file_id: SOURCE_FILE_ID,
+    check: {
+      type: "object",
+      required: ["id", "label", "short_label", "kind", "scalar_field", "unit"],
+      additionalProperties: false,
+      properties: {
+        id: { type: "string", minLength: 1, maxLength: 64 },
+        label: { type: "string", minLength: 1 },
+        short_label: { type: "string", minLength: 1 },
+        kind: {
+          description:
+            "deviation-report: statistics only, no verdict. deviation-scalar: the Absolute Deviation old-input path, judged against its tolerance.",
+          enum: ["deviation-report", "deviation-scalar"],
+        },
+        scalar_field: { const: "deviation_mm" },
+        unit: { const: "mm" },
+        sign: {
+          description:
+            "Which side of the reference reads positive. outward-positive: away from the IFC element. normal-positive: the side the anticlockwise user surface normal points to. The old-input path keeps its 1.0.0 text.",
+          enum: ["outward-positive", "normal-positive", "+ above reference, - below"],
+        },
+        reference: { enum: ["ifc-face", "user-surface", "design level"] },
+        color: {
+          description: "Display colour as RGB in 0..1 (1.0.0).",
+          type: "array",
+          minItems: 3,
+          maxItems: 3,
+          items: { type: "number", minimum: 0, maximum: 1 },
+        },
+      },
+    },
+    parameters: {
+      description:
+        "The inputs the result was produced with. scan_file_ids, ifc_file_ids and max_search_distance_mm belong to a deviation-report; the remaining keys are the old-input path's inputs (its tolerance is deprecated there and ignored on the surface path).",
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        scan_file_ids: { description: "Stored file IDs of the scans measured, a list even for one scan.", ...FILE_IDS },
+        ifc_file_ids: { description: "Stored file IDs of the IFC files (IFC reference only).", ...FILE_IDS },
+        max_search_distance_mm: {
+          description: "The search distance the node used, recorded for traceability.",
+          type: "number",
+          exclusiveMinimum: 0,
+        },
+        ruler_length_m: { type: "number", exclusiveMinimum: 0 },
+        local_tolerance_mm: { type: "number", exclusiveMinimum: 0 },
+        absolute_tolerance_mm: { type: "number", exclusiveMinimum: 0 },
+        target_z_m: { type: "number" },
+        assessment_mode: { enum: ["planar", "surface"] },
+        zone_boundary: {
+          description: "Plan corners {x, y} in metres, as drawn (old-input path).",
+          type: "array",
+          minItems: 3,
+          maxItems: 1000,
+          items: {
+            type: "object",
+            required: ["x", "y"],
+            additionalProperties: false,
+            properties: { x: { type: "number" }, y: { type: "number" } },
+          },
+        },
+      },
+    },
+    histogram_bins_mm: {
+      description:
+        "The shared signed bin edges in millimetres, fixed by the SDK: 0.5 mm wide bins from -10 to +10, 1 mm wide to +-50, 5 mm wide to +-1000. Bin i covers [edges[i], edges[i+1]) for i in 0..499; index 500 holds values below -1000 and index 501 values at or above +1000. Every histogram in the body counts into these bins.",
+      const: DEVIATION_HISTOGRAM_BINS_MM,
+    },
+    histogram: HISTOGRAM,
+    point3d: {
+      type: "object",
+      required: ["x", "y", "z"],
+      additionalProperties: false,
+      properties: { x: { type: "number" }, y: { type: "number" }, z: { type: "number" } },
+    },
+    index_triple: { type: "array", minItems: 3, maxItems: 3, items: { type: "integer", minimum: 0 } },
+    surface_stats: {
+      description: "Statistics of one surface of an IFC element (4.x surface grouping), so opposite faces do not cancel out.",
+      type: "object",
+      required: ["surface_index", "area_m2", "points", "mean_mm", "p95_abs_mm", "histogram"],
+      additionalProperties: false,
+      properties: {
+        surface_index: { type: "integer", minimum: 1 },
+        normal: {
+          description: "Unit normal of a planar surface, pointing to its positive side. Absent for a curved surface.",
+          type: "array",
+          minItems: 3,
+          maxItems: 3,
+          items: { type: "number" },
+        },
+        area_m2: { type: "number", minimum: 0 },
+        points: COUNT,
+        coverage_share: SHARE,
+        mean_mm: NULLABLE_NUMBER,
+        p95_abs_mm: NON_NEGATIVE,
+        histogram: { $ref: "#/definitions/histogram" },
+      },
+    },
+    deviation_extra: {
+      description: "Signed deviation statistics of one element or user surface. Values are null when the row has no points.",
+      type: "object",
+      required: ["points", "mean_mm", "std_mm", "rms_mm", "p50_mm", "p95_abs_mm", "max_abs_mm", "histogram"],
+      additionalProperties: false,
+      properties: {
+        ifc_type: { description: "IFC class name, for example IfcWall (IFC elements only).", type: "string", minLength: 1 },
+        source_file_name: { description: "File the element came from (IFC elements only).", type: "string", minLength: 1 },
+        geometry: { description: "Whether the element's mesh is a closed solid (IFC elements only).", enum: ["closed", "open"] },
+        points: { description: "Points measured against this element or surface.", ...COUNT },
+        face_points: COUNT,
+        edge_points: COUNT,
+        vertex_points: COUNT,
+        mean_mm: NULLABLE_NUMBER,
+        std_mm: NULLABLE_NUMBER,
+        rms_mm: NULLABLE_NUMBER,
+        p50_mm: NULLABLE_NUMBER,
+        p95_abs_mm: NON_NEGATIVE,
+        max_abs_mm: NON_NEGATIVE,
+        histogram: { $ref: "#/definitions/histogram" },
+        surfaces: {
+          description: "Per-surface rows of an IFC element.",
+          type: "array",
+          minItems: 1,
+          items: { $ref: "#/definitions/surface_stats" },
+        },
+        vertices: {
+          description: "The user surface's points as given, in the given order (user surfaces only).",
+          type: "array",
+          minItems: 3,
+          maxItems: 1000,
+          items: { $ref: "#/definitions/point3d" },
+        },
+        triangles: {
+          description:
+            "The triangles used, as vertex indices into vertices, each in the surface's order so every normal points to its positive side (user surfaces only).",
+          type: "array",
+          minItems: 1,
+          maxItems: 998,
+          items: { $ref: "#/definitions/index_triple" },
+        },
+      },
+    },
+    legacy_value_extra: {
+      description: "The old-input path's single value row (1.0.0 shape).",
+      type: "object",
+      required: ["points_checked", "points_failed", "pass_rate"],
+      additionalProperties: false,
+      properties: { points_checked: COUNT, points_failed: COUNT, pass_rate: { type: "number", minimum: 0, maximum: 1 } },
+    },
+    floor_level_extra: {
+      description: "Where the old-input path's reference level came from (1.0.0 shape).",
+      type: "object",
+      required: ["source"],
+      additionalProperties: false,
+      properties: { source: { enum: ["provided", "detected"] } },
+    },
+    duplicate_copy: {
+      type: "object",
+      required: ["element_id"],
+      additionalProperties: false,
+      properties: {
+        element_id: { $ref: "#/definitions/ifc_guid" },
+        element_id_type: { const: "ifc_guid" },
+        element_id_source_file: { $ref: "#/definitions/source_file_id" },
+        source_file_name: { type: "string", minLength: 1 },
+      },
+    },
+    duplicate_extra: {
+      description: "One exact duplicate that was dropped from the IFC set (duplicate_policy drop_identical).",
+      type: "object",
+      required: ["kept", "dropped", "max_difference_mm"],
+      additionalProperties: false,
+      properties: {
+        kept: { $ref: "#/definitions/duplicate_copy" },
+        dropped: { $ref: "#/definitions/duplicate_copy" },
+        max_difference_mm: { type: "number", minimum: 0 },
+      },
+    },
+    measurement: {
+      description:
+        "One row in the model-check vocabulary. check names the row kind: element_deviation (an IFC element), surface_deviation (a user surface), duplicate_dropped, or the old-input path's absolute_deviation and floor_level.",
+      type: "object",
+      required: ["check", "subject_id", "kind"],
+      additionalProperties: false,
+      dependencies: {
+        element_id: ["element_id_type"],
+        element_id_type: ["element_id"],
+        element_id_source_file: ["element_id", "element_id_type"],
+      },
+      properties: {
+        check: { enum: ["element_deviation", "surface_deviation", "duplicate_dropped", "absolute_deviation", "floor_level"] },
+        subject_id: {
+          description: "element_index as text for an IFC element; the surface name or index for a user surface.",
+          type: "string",
+          minLength: 1,
+          maxLength: 256,
+        },
+        kind: {
+          description:
+            "observation: a measured row that is shown, never judged. not_evaluable: an element that could not be measured, with reason. value: the old-input path's judged row.",
+          enum: ["observation", "not_evaluable", "value"],
+        },
+        actual: { description: "P95 of the absolute deviation in the row's unit; null without points.", ...NULLABLE_NUMBER },
+        unit: { type: "string", minLength: 1, maxLength: 16 },
+        verdict: { $ref: "#/definitions/verdict" },
+        reason: { $ref: "#/definitions/reason" },
+        element_name: { type: "string" },
+        element_id: { $ref: "#/definitions/ifc_guid" },
+        element_id_type: { const: "ifc_guid" },
+        element_id_source_file: { $ref: "#/definitions/source_file_id" },
+        extra: {
+          description:
+            "The row's detail. Its shape follows check: deviation statistics for element_deviation and surface_deviation, the dropped copy for duplicate_dropped, the 1.0.0 value for absolute_deviation, the level source for floor_level.",
+          type: "object",
+        },
+      },
+      allOf: [
+        {
+          description: "check decides the shape of extra.",
+          if: { type: "object", required: ["check"], properties: { check: { enum: ["element_deviation", "surface_deviation"] } } },
+          then: { type: "object", properties: { extra: { $ref: "#/definitions/deviation_extra" } } },
+        },
+        {
+          if: { type: "object", required: ["check"], properties: { check: { const: "duplicate_dropped" } } },
+          then: { type: "object", properties: { extra: { $ref: "#/definitions/duplicate_extra" } } },
+        },
+        {
+          if: { type: "object", required: ["check"], properties: { check: { const: "absolute_deviation" } } },
+          then: { type: "object", properties: { extra: { $ref: "#/definitions/legacy_value_extra" } } },
+        },
+        {
+          if: { type: "object", required: ["check"], properties: { check: { const: "floor_level" } } },
+          then: { type: "object", properties: { extra: { $ref: "#/definitions/floor_level_extra" } } },
+        },
+        {
+          if: { type: "object", required: ["kind"], properties: { kind: { const: "observation" } } },
+          then: { type: "object", required: ["extra"] },
+        },
+        {
+          if: { type: "object", required: ["kind"], properties: { kind: { const: "not_evaluable" } } },
+          then: { type: "object", required: ["reason"], not: { type: "object", required: ["extra"] } },
+        },
+        {
+          if: { type: "object", required: ["kind"], properties: { kind: { const: "value" } } },
+          then: { type: "object", required: ["actual", "unit", "extra"], properties: { actual: { type: "number" } } },
+        },
+      ],
+    },
+    scan_identity: {
+      description: "Scanner identity recorded by the old-input path (1.0.0 shape).",
+      type: "object",
+      required: ["hardware"],
+      additionalProperties: false,
+      properties: { hardware: { oneOf: [{ type: "string" }, { type: "null" }] } },
+    },
+    column: {
+      description:
+        "One column of the result layer. nan_meaning (no_data in 1.0.0) says what NaN reads as, for example not measured.",
+      type: "object",
+      required: ["name", "source"],
+      additionalProperties: false,
+      properties: {
+        name: { type: "string", minLength: 1 },
+        source: { description: "scan: copied from the scan. check: added by this check.", enum: ["scan", "check"] },
+        type: { description: "Data type as stored in the LAS (1.0.0 shape).", type: "string", minLength: 1 },
+        extra_bytes: { description: "Stored as an extra-bytes dimension (1.0.0 shape).", type: "boolean" },
+        unit: { type: "string", minLength: 1 },
+        description: { type: "string" },
+        nan_meaning: { type: "string", minLength: 1 },
+        no_data: { type: "string", minLength: 1 },
+        replaced_source: {
+          description: "True when the scan already had a column of this name and the check's values replaced it.",
+          type: "boolean",
+        },
+      },
+    },
+    vlr: {
+      type: "object",
+      required: ["user_id", "record_id", "description"],
+      additionalProperties: false,
+      properties: { user_id: { type: "string" }, record_id: { type: "integer" }, description: { type: "string" } },
+    },
+    file: {
+      description: "The result layer. file_id is filled in by the publisher from the stored file.",
+      type: "object",
+      required: ["role", "check_id", "file_name", "format", "las_version", "point_format", "point_count", "columns"],
+      additionalProperties: false,
+      properties: {
+        role: { enum: ["result-layer"] },
+        check_id: { type: "string", minLength: 1, maxLength: 64 },
+        file_id: { type: "integer", minimum: 1 },
+        file_name: { type: "string", minLength: 1, maxLength: 255 },
+        format: { const: "las" },
+        las_version: { type: "string", pattern: "^[0-9]+\\.[0-9]+$" },
+        point_format: { type: "integer", minimum: 0, maximum: 15 },
+        point_count: COUNT,
+        columns: { type: "array", minItems: 1, items: { $ref: "#/definitions/column" } },
+        vlrs: {
+          description: "Header variable-length records copied from the scan (1.0.0 shape).",
+          type: "array",
+          items: { $ref: "#/definitions/vlr" },
+        },
+      },
+    },
+    summary: {
+      description:
+        "The header summary of a 2.0.0 result file (flat scalars, read without a download). A deviation-report carries check_id, the scalar_field, labels and the new counts; the old-input path carries check_id, labels, verdict, the 1.0.0 counts and max_deviation_mm instead.",
+      type: "object",
+      required: ["check_id", "scalar_field", "label", "short_label"],
+      additionalProperties: false,
+      properties: {
+        check_id: { type: "string", minLength: 1, maxLength: 64 },
+        scalar_field: { const: "deviation_mm" },
+        label: { type: "string", minLength: 1 },
+        short_label: { type: "string", minLength: 1 },
+        points_total: { description: "Points in the scan.", ...COUNT },
+        points_measured: { description: "Points matched to a surface.", ...COUNT },
+        surfaces_measured: COUNT,
+        elements_measured: COUNT,
+        elements_without_points: COUNT,
+        elements_skipped: COUNT,
+        duplicates_dropped: COUNT,
+        coverage_share: { description: "points_measured / points_total; null without points.", ...SHARE },
+        p95_abs_deviation_mm: NON_NEGATIVE,
+        max_abs_deviation_mm: NON_NEGATIVE,
+        verdict: { $ref: "#/definitions/verdict" },
+        points_checked: COUNT,
+        points_failed: COUNT,
+        pass_rate: { type: "number", minimum: 0, maximum: 1 },
+        max_deviation_mm: { type: "number", minimum: 0 },
+        floor_level_m: { type: "number" },
+        floor_level_source: { enum: ["provided", "detected"] },
+      },
+    },
+  },
+};
+
+/** Published `point_cloud_check.check` 2.0.0 contract. */
+export const POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0: Readonly<Record<string, unknown>> = bodySchema;
+
+const validators = new Map<string, ValidateFunction>();
+let summaryValidator: ValidateFunction | undefined;
+
+function compiled(version: string): ValidateFunction {
+  const known = compiledVersion(version);
+  let validate = validators.get(known);
+  if (!validate) {
+    validate = new Ajv({ allErrors: true, strict: false }).compile(withoutId(POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0));
+    validators.set(known, validate);
+  }
+  return validate;
+}
+
+function compiledVersion(version: string): string {
+  if (!POINT_CLOUD_CHECK_SCHEMA_VERSIONS.includes(version)) {
+    throw new PointCloudCheckError(`Unsupported point_cloud_check.check body version '${version}'`);
+  }
+  return version;
+}
+
+function withoutId(schema: Record<string, unknown>): Record<string, unknown> {
+  const copy = structuredClone(schema) as Record<string, unknown>;
+  delete copy.$id;
+  return copy;
+}
+
+function compiledSummary(version: string): ValidateFunction {
+  compiledVersion(version);
+  if (!summaryValidator) {
+    summaryValidator = new Ajv({ allErrors: true, strict: false }).compile({
+      allOf: [{ $ref: "#/definitions/summary" }],
+      definitions: (POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0 as { definitions: Record<string, unknown> }).definitions,
+    });
+  }
+  return summaryValidator;
+}
+
+/** The location a schema error is about, with an unexpected or missing key named as its own last step. */
+function errorPath(error: ErrorObject): string {
+  const steps = error.instancePath.split("/").filter((step) => step !== "");
+  if (error.keyword === "additionalProperties") steps.push(String(error.params.additionalProperty));
+  if (error.keyword === "required") steps.push(String(error.params.missingProperty));
+  return steps.join("/");
+}
+
+function firstError(validate: ValidateFunction, what: string): PointCloudCheckError {
+  // An "if" error only repeats that its "then" branch failed; the branch's own errors name the problem.
+  const errors = (validate.errors ?? []).filter((error) => error.keyword !== "if");
+  const first = errors.sort((a, b) => comparePaths(errorPath(a), errorPath(b)))[0];
+  if (!first) return new PointCloudCheckError(`point_cloud_check.check ${what} is invalid`);
+  const path = errorPath(first);
+  return new PointCloudCheckError(`point_cloud_check.check ${what} is invalid at ${path || "(root)"}: ${first.message}`, path);
+}
+
+function comparePaths(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function refuse(path: string, message: string): PointCloudCheckError {
+  return new PointCloudCheckError(`point_cloud_check.check body is invalid at ${path}: ${message}`, path);
+}
+
+/**
+ * The shared histogram bin a signed deviation in millimetres counts into.
+ *
+ * Bin `i` covers `[edges[i], edges[i+1])` for `i` in `0..499`;
+ * {@link DEVIATION_HISTOGRAM_OVERFLOW_BELOW_INDEX} holds values below the lowest edge and
+ * {@link DEVIATION_HISTOGRAM_OVERFLOW_ABOVE_INDEX} values at or above the highest. Returns `null`
+ * for a value that is not finite (not measured).
+ */
+export function deviationHistogramBinIndex(valueMm: number): number | null {
+  if (!Number.isFinite(valueMm)) return null;
+  const edges = DEVIATION_HISTOGRAM_BINS_MM;
+  if (valueMm < edges[0]!) return DEVIATION_HISTOGRAM_OVERFLOW_BELOW_INDEX;
+  if (valueMm >= edges[edges.length - 1]!) return DEVIATION_HISTOGRAM_OVERFLOW_ABOVE_INDEX;
+  // bisect_right: the count of edges at or below the value, minus one.
+  let low = 0;
+  let high = edges.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (edges[middle]! <= valueMm) low = middle + 1;
+    else high = middle;
+  }
+  return low - 1;
+}
+
+/**
+ * Check a result file's header `summary` against the 2.0.0 definition.
+ *
+ * @throws {PointCloudCheckError} Naming the first problem found, by path
+ */
+export function validatePointCloudCheckSummary(
+  summary: unknown,
+  version: string = POINT_CLOUD_CHECK_SCHEMA_VERSION,
+): void {
+  if (!compiledSummary(version)(summary)) throw firstError(compiledSummary(version), "summary");
+}
+
+/**
+ * Check a body against its schema, then the rules a schema cannot state.
+ *
+ * The extra rules: a report takes no tolerance parameter; histogram pairs rise by bin index; an
+ * element or duplicate row names its element; a user-surface row carries no element identity and
+ * records the vertices and triangles the SDK split gives for them; face, edge and vertex point
+ * counts add up to the row's points.
+ *
+ * @throws {PointCloudCheckError} Naming the first problem found, by path
+ */
+export function validatePointCloudCheckBody(body: unknown, version: string = POINT_CLOUD_CHECK_SCHEMA_VERSION): void {
+  const validate = compiled(version);
+  if (!validate(body)) throw firstError(validate, "body");
+  const typed = body as PointCloudCheckBody;
+  if (typed.check.kind === DEVIATION_REPORT_KIND) {
+    for (const key of Object.keys(typed.parameters ?? {})) {
+      if (key.includes("tolerance")) {
+        throw refuse(
+          `parameters/${key}`,
+          "a deviation-report takes no tolerance parameter; tolerance is the user's choice on the results page",
+        );
+      }
+    }
+  }
+  typed.measurements.forEach((row, index) => checkRow(row, `measurements/${index}`));
+}
+
+interface DeviationExtra {
+  points: number;
+  face_points?: number;
+  edge_points?: number;
+  vertex_points?: number;
+  histogram: number[][];
+  surfaces?: { points: number; histogram: number[][] }[];
+  vertices?: SurfacePoint[];
+  triangles?: number[][];
+}
+
+interface Row {
+  check: string;
+  kind: string;
+  element_id?: string;
+  element_id_type?: string;
+  extra?: DeviationExtra;
+}
+
+interface PointCloudCheckBody {
+  check: { kind: string };
+  parameters?: Record<string, unknown>;
+  measurements: Row[];
+}
+
+function checkHistogram(pairs: number[][], where: string): void {
+  let previous = -1;
+  for (const pair of pairs) {
+    if (pair[0]! <= previous) throw refuse(where, "histogram pairs must rise by bin_index, one pair per bin");
+    previous = pair[0]!;
+  }
+}
+
+function checkTriangles(extra: DeviationExtra, where: string): void {
+  let expected: number[][];
+  try {
+    expected = splitIntoTriangles(extra.vertices ?? []).map((triangle) => [...triangle]);
+  } catch (error) {
+    if (error instanceof SurfaceSplitError) throw refuse(`${where}/vertices`, `the outline cannot be split: ${error.message}`);
+    throw error;
+  }
+  if (JSON.stringify(extra.triangles) !== JSON.stringify(expected)) {
+    throw refuse(`${where}/triangles`, "triangles must be the SDK split of vertices (splitIntoTriangles)");
+  }
+}
+
+function checkRow(row: Row, where: string): void {
+  const extra = row.extra;
+  if ((row.check === "element_deviation" || row.check === "duplicate_dropped") && row.element_id === undefined) {
+    throw refuse(where, `a ${row.check} row names its element with element_id and element_id_type`);
+  }
+  if (row.check === "surface_deviation" && row.element_id !== undefined) {
+    throw refuse(where, "a surface_deviation row describes a user surface and carries no element_id");
+  }
+  if (row.kind !== "observation" || extra === undefined || extra.points === undefined) return;
+  checkHistogram(extra.histogram, `${where}/extra/histogram`);
+  const counts = [extra.face_points, extra.edge_points, extra.vertex_points];
+  if (counts.every((count) => count !== undefined) && counts.reduce<number>((sum, count) => sum + (count ?? 0), 0) !== extra.points) {
+    throw refuse(where, `face_points + edge_points + vertex_points must equal points (${extra.points})`);
+  }
+  (extra.surfaces ?? []).forEach((surface, index) => {
+    const surfaceWhere = `${where}/extra/surfaces/${index}`;
+    checkHistogram(surface.histogram, `${surfaceWhere}/histogram`);
+    if (surface.points > extra.points!) throw refuse(surfaceWhere, "a surface cannot hold more points than its element");
+  });
+  const hasOutline = extra.vertices !== undefined || extra.triangles !== undefined;
+  if (row.check === "surface_deviation") {
+    if (extra.vertices === undefined || extra.triangles === undefined) {
+      throw refuse(`${where}/extra`, "a user surface row records the vertices and the triangles used");
+    }
+    checkTriangles(extra, `${where}/extra`);
+  } else if (hasOutline) {
+    throw refuse(`${where}/extra`, "vertices and triangles belong to surface_deviation rows");
+  }
+}

@@ -322,6 +322,131 @@ The [shared JSON vectors](../schemas/result-body/model_check.check/vectors/eleme
 pin every accept and refuse rule above. Python and TypeScript SDK tests run
 each case through the shipped schema.
 
+## `point_cloud_check.check` body 2.0.0 (#353)
+
+One result file per Point Cloud Checker run, written by the check's
+publisher. The SDK publishes the body
+([2.0.0 schema](../schemas/result-body/point_cloud_check.check/2.0.0.json)),
+the header `summary` definition and the shared histogram edges so the
+publisher, the frontend reader and the backend nodes share one contract.
+Epic [betekk/canvastekk-tracker#4404](https://github.com/betekk/canvastekk-tracker/issues/4404).
+
+**Never per-point data.** Every point lives in the one `result-layer` LAS
+the body's `files[]` describes (a full copy of the scan with the added
+columns). The body holds one `measurements[]` row per element, surface,
+skipped element or dropped duplicate. Every object closes
+`additionalProperties`, and each row's `extra` is a closed shape chosen by
+the row's `check`, so a per-point array has no key it can hide under.
+
+### Two shapes, keyed on `check.kind`
+
+| | `deviation-report` | `deviation-scalar` |
+|---|---|---|
+| Used by | Scan-to-IFC v4; Absolute Deviation on user surfaces | Absolute Deviation's old-input path, until it is phased out |
+| `verdict`, `overall_pass` | omitted (optional in the schema) | required |
+| `parameters.scan_file_ids` | required, a list even for one scan | optional |
+| `parameters.ifc_file_ids`, `max_search_distance_mm` | recorded | not used |
+| `parameters` tolerance keys | refused: a report takes no tolerance | the 1.0.0 inputs are kept (`absolute_tolerance_mm`, `target_z_m`, `assessment_mode`, `zone_boundary`, ...) |
+| `histogram_bins_mm` | required: the shared edges, equal to the schema constant | optional |
+| `check.sign` / `check.reference` | `outward-positive` / `ifc-face` for IFC; `normal-positive` / `user-surface` for user surfaces | the 1.0.0 text (`+ above reference, - below`, `design level`) |
+
+`check` also carries `id`, `label`, `short_label`, `scalar_field`
+(`deviation_mm`), `unit` (`mm`) and the optional 1.0.0 `color`. The
+old-input path may also carry `scan_identity` and `vlrs` as in 1.0.0.
+
+### Rows (`measurements[]`, model-check vocabulary)
+
+Every row has `check`, `subject_id` and `kind` (`observation`,
+`not_evaluable` or `value`); `element_id`, `element_id_type`
+(`ifc_guid`), `element_id_source_file`, `element_name`, `reason{code, message}`
+and `verdict` follow the model-check definitions.
+
+| `check` | Row | `kind` | `extra` |
+|---|---|---|---|
+| `element_deviation` | one IFC element; `subject_id` is `element_index` as text; `element_id` + `element_id_type` required | `observation`, or `not_evaluable` with `reason` (for example `GEOMETRY_UNREADABLE`) | deviation statistics plus `ifc_type`, `source_file_name`, `geometry` (`closed` / `open`) and `surfaces[]` |
+| `surface_deviation` | one user surface; `subject_id` is its name or index; no element identity | `observation` | deviation statistics plus `vertices` (the points as given) and `triangles` (index triples, equal to the SDK split of `vertices`) |
+| `duplicate_dropped` | one exact duplicate dropped from the IFC set (`duplicate_policy: drop_identical`) | `observation` | `kept{...}`, `dropped{...}` (each an `element_id` and its source file), `max_difference_mm` |
+| `absolute_deviation`, `floor_level` | the old-input path's 1.0.0 rows | `value`, `observation` | `{points_checked, points_failed, pass_rate}`; `{source}` |
+
+Deviation statistics: `points`, `face_points`, `edge_points`,
+`vertex_points` (the three add up to `points`), `mean_mm`, `std_mm`,
+`rms_mm`, `p50_mm`, `p95_abs_mm`, `max_abs_mm` (null without points) and
+`histogram`. `actual` on the row is the P95 absolute deviation. A
+`surfaces[]` entry has `surface_index`, `area_m2`, `points`, `mean_mm`,
+`p95_abs_mm`, `histogram` and, for a planar surface only, its unit `normal`,
+so opposite faces of a shifted wall read +10 and -10 instead of cancelling to
+0 on the element.
+
+### Histograms
+
+`histogram_bins_mm` is the SDK's fixed list of 501 signed edges: 0.5 mm wide
+bins from -10 to +10, 1 mm wide to +-50, 5 mm wide to +-1000. Bin `i`
+covers `[edges[i], edges[i+1])` for `i` in 0..499; index `500` holds values
+below -1000 and `501` values at or above +1000. Every histogram in a body
+counts into these bins as sparse `[bin_index, count]` pairs, one pair per
+bin, in rising bin order, whatever the node's search-distance default. A
+reader can therefore compute "% within" any symmetric or asymmetric
+tolerance from the counts without the LAS.
+
+```python
+from canvastekk_workflow_sdk.point_cloud_check import (
+    DEVIATION_HISTOGRAM_BINS_MM, deviation_histogram_bin_index,
+    validate_point_cloud_check_body, validate_point_cloud_check_summary,
+)
+
+validate_point_cloud_check_body(body)
+validate_point_cloud_check_summary(summary)   # the header summary
+index = deviation_histogram_bin_index(deviation_mm)   # None when not measured
+```
+
+```ts
+import { DEVIATION_HISTOGRAM_BINS_MM, deviationHistogramBinIndex,
+         validatePointCloudCheckBody, validatePointCloudCheckSummary } from "@betekk/canvastekk-workflow-sdk";
+```
+
+The validators state the schema plus the rules a schema cannot: a report
+takes no tolerance parameter; histogram pairs rise by bin; element and
+duplicate rows name their element; a user-surface row records the SDK's
+triangles; the point counts add up. The first problem is named by path
+(`PointCloudCheckError.path`).
+
+### Summary
+
+The header `summary` (flat scalars, read without a download) follows the
+schema's `summary` definition. Always present: `check_id`, `scalar_field`,
+`label`, `short_label`. A deviation-report adds `points_total`,
+`points_measured`, `coverage_share`, `p95_abs_deviation_mm`,
+`max_abs_deviation_mm`, `surfaces_measured`, `elements_measured`,
+`elements_without_points`, `elements_skipped`, `duplicates_dropped`. The
+old-input path instead carries `verdict`, `points_checked`, `points_failed`,
+`pass_rate`, `max_deviation_mm` (and the 1.0.0 `floor_level_m`,
+`floor_level_source`).
+
+### Files
+
+`files[]` holds exactly one entry: the `result-layer` (`deviation.las`) with
+`las_version`, `point_format`, `point_count` and `columns[]`. A column is
+`{name, source: scan | check}` plus `unit`, `nan_meaning` (what NaN reads
+as, for example `not measured`; `no_data` in 1.0.0) and `replaced_source`
+(true when the scan already had a column of that name). `file_id` is filled
+in by the publisher.
+
+### Examples and vectors
+
+Three synthetic bodies under
+[`schemas/result-body/point_cloud_check.check/examples/`](../schemas/result-body/point_cloud_check.check/examples/):
+a Scan-to-IFC report, an Absolute Deviation report on user surfaces, and the
+old-input path. [`vectors/bodies.json`](../schemas/result-body/point_cloud_check.check/vectors/bodies.json)
+holds the accept and refuse cases (per-point arrays, a scalar
+`scan_file_ids`, a missing `files`, a tolerance on a report, histogram
+order, row rules, the old path without a verdict, summary cases) that the
+Python and TypeScript validators both run.
+
+A deviation run passes two other published files between its nodes: the
+[surface bundle metadata](#surface-bundle-metadata-100-353) (the triangles a
+node measures against) and the user-surface outline split by
+[split into triangles](#split-into-triangles-353).
+
 ## Versioning
 
 - `result_file_version` changes only with this layout. Released schema files
@@ -340,3 +465,35 @@ output name (for example `element_sources_file`). The body schema is
 [`schemas/result-body/ifc.consolidation/1.0.0.json`](../schemas/result-body/ifc.consolidation/1.0.0.json);
 load and validate it with `canvastekk_workflow_sdk.ifc_consolidation`
 (`load_ifc_consolidation_schema`, `validate_ifc_consolidation_body`).
+
+## Split into triangles (#353)
+
+A user surface is an ordered outline of points, anticlockwise seen from the
+side that reads positive. `split_into_triangles` (Python) and
+`splitIntoTriangles` (TypeScript) cut it into triangles using only its own
+points, in the given order, so the frontend preview and the backend
+calculation give the same triangles. Ear clipping starts at the first point:
+a convex outline is the fan from it (A, B, C, D gives (A, B, C) and (A, C, D),
+folded along A-C; B, C, D, A folds along B-D), and an outline of n points
+gives n - 2 triangles, each in the outline's order so every normal points to
+its positive side. The result body records them as the `vertices` and
+`triangles` of a `surface_deviation` row, and the validator checks that the
+triangles are the SDK's split.
+
+```python
+from canvastekk_workflow_sdk.surface_triangles import split_into_triangles
+
+triangles = split_into_triangles([{"x": 0, "y": 0, "z": 0}, {"x": 4, "y": 0, "z": 0}, ...])
+# [(0, 1, 2), (0, 2, 3)]  — index triples into the points
+```
+
+```ts
+import { splitIntoTriangles } from "@betekk/canvastekk-workflow-sdk";
+```
+
+Rejected with a `SurfaceSplitError` whose `code` names the rule: too few or
+too many points (1000 at most), a point without three finite numbers, a
+repeated point (including a closed ring), points on one line, a crossing
+outline. The rule, the error codes and the shared vectors are documented in
+[`schemas/surface-triangles/README.md`](../schemas/surface-triangles/README.md).
+Array read/write stays in the nodes.
