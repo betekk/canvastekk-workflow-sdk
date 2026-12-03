@@ -8,6 +8,8 @@
 
 import { isDeepStrictEqual } from "node:util";
 
+import { ALLOWED_MARK, INPUT_TYPE_MARK } from "./workflow-inputs.js";
+
 /** Result of comparing two node manifests. */
 export interface WorkflowNodeManifestDiff {
   breaking: boolean;
@@ -38,7 +40,14 @@ const SCHEMA_FIELDS = new Set([
   "type", "properties", "required", "items", "additionalProperties", "enum", "const",
   "exclusiveMinimum", "exclusiveMaximum", ...Object.keys(BOUNDS),
 ]);
-const ANNOTATIONS = new Set(["title", "description", "default", "examples", "deprecated", "readOnly", "writeOnly", "$comment"]);
+// #357: x-input-type and x-allowed declare how an input is shown. They only restate the
+// standard keywords (workflowInputWarnings checks that they agree), so adopting them on an
+// existing node is not a breaking change; a real bound change is still caught through the
+// keywords it restates.
+const ANNOTATIONS = new Set([
+  "title", "description", "default", "examples", "deprecated", "readOnly", "writeOnly", "$comment",
+  INPUT_TYPE_MARK, ALLOWED_MARK,
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
