@@ -154,22 +154,26 @@
 
 ### Phase 3: TypeScript module and root re-export (ticket part 3)
 
-- [ ] **3.1** Copy the data file and vectors byte-for-byte to `typescript/src/workflow-input-types.json` and `typescript/src/workflow-input-vectors.json`.
+- [x] **3.1** Copy the data file and vectors byte-for-byte to `typescript/src/workflow-input-types.json` and `typescript/src/workflow-input-vectors.json`.
     — **Why:** the TS module may import only the JSON copy.
     — **Done when:** `cmp` reports both pairs identical (pinned by 5.1).
     — **Consumers affected:** `workflow-inputs.ts`.
-- [ ] **3.2** Add `typescript/src/workflow-inputs.ts` with the same public names (snake↔camel), importing only zod, the JSON and `TekkCheckOperatorEnum` from `check-verdict.ts` (re-exported).
+    — **Done:** copied both files byte-for-byte (sha256 63d4fb77… for the contract, eb70a5e9… for the vectors); cmp reports no difference; files: typescript/src/workflow-input-types.json, typescript/src/workflow-input-vectors.json; fixes: none
+- [x] **3.2** Add `typescript/src/workflow-inputs.ts` with the same public names (snake↔camel), importing only zod, the JSON and `TekkCheckOperatorEnum` from `check-verdict.ts` (re-exported).
     — **Why:** TS half of the contract (AC2).
     — **Done when:** `npx tsc --noEmit` passes and the module's import list is exactly {zod, JSON, ./check-verdict.js}.
     — **Consumers affected:** `index.ts`, `cli.ts`, the subpath.
-- [ ] **3.3** Re-export the module from `index.ts`; add the input warnings to `probeManifest` in `cli.ts`.
+    — **Done:** added workflow-inputs.ts: the contract parsed with zod at import, 17 public names mirroring Python, importing only zod, the JSON copy and check-verdict.ts; tsc clean; files: typescript/src/workflow-inputs.ts; fixes: prototype-chain  replaced by Object.hasOwn for table membership; dropped a const object Python lacks; type-only import for the re-export
+- [x] **3.3** Re-export the module from `index.ts`; add the input warnings to `probeManifest` in `cli.ts`.
     — **Why:** "root export also re-exports" and py/ts CLI parity.
     — **Done when:** root import exposes every public name; TS probe warnings include input warnings.
     — **Consumers affected:** root importers, TS CLI tests.
-- [ ] **3.4** Add `typescript/tests/workflow-inputs.test.ts` (vectors, helpers, re-exports, data parity with the Python file).
+    — **Done:** index.ts re-exports the module's values and types (TekkCheckOperatorEnum stays exported once, from check-verdict); probeManifest appends the input warnings like the Python validate/probe; files: typescript/src/index.ts, typescript/src/cli.ts; fixes: type name mismatch in the re-export list (WorkflowOperatorSpec)
+- [x] **3.4** Add `typescript/tests/workflow-inputs.test.ts` (vectors, helpers, re-exports, data parity with the Python file).
     — **Why:** proves the TS half on the same vectors.
     — **Done when:** vitest passes; a one-off `tsc --strict` on the test file is clean.
     — **Consumers affected:** CI `typecheck-test-build`.
+    — **Done:** added tests/workflow-inputs.test.ts: 229 tests over all 180 vectors, byte-identity of both JSON copies against the Python files, data parity, root re-export identity, helper rules and never-raises; vitest and eslint clean, one-off strict tsc on the test file clean; files: typescript/tests/workflow-inputs.test.ts; fixes: none
 
 ### Phase 4: Browser-safe subpath (ticket part 4)
 
@@ -273,3 +277,7 @@
 ## Trace
 
 - (gate memos are appended here; `GATE <short-sha> tier=full` must name a real ancestor commit)
+- LOG full gate (Phase 2): anchor — `WorkflowNodeManifest` (serialized shapes, CI schema-stability job) and the raising `x-verdict` validator.
+- LOG fix-on-fail 1 (Phase 2): `file(default=…)` was refused as a reserved keyword with a message naming `default=`; it now says the type takes no default.
+- GATE 9f33a23 tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
+- GATE fde0773 tier=full lint=t typecheck=n.a build=- unit=t e2e=n.a
