@@ -1,6 +1,6 @@
 ---
 name: canvastekk-node-patterns
-description: Domain-specific patterns and code examples for CanvasTEKK workflow nodes — point cloud processing, segmentation, measurement, plane detection, inference with model loading, authentication, middleware, multi-node apps, webhook hooks, and contract serialization.
+description: Domain-specific patterns and code examples for CanvasTEKK workflow nodes — declaring inputs (WorkflowInputField helpers, x-input-type, x-allowed operators, checked defaults), point cloud processing, segmentation, measurement, plane detection, inference with model loading, authentication, middleware, multi-node apps, webhook hooks, and contract serialization.
 ---
 
 ## What I do
@@ -16,6 +16,7 @@ I provide ready-to-use code patterns for specific CanvasTEKK node types and adva
 - Multi-node applications with shared routing
 - Webhook/callback handling for async operations
 - Format conversion and simple transform patterns
+- Declaring inputs with the workflow input contract (input types, allowed operators, checked defaults)
 - Testing patterns for file I/O mocking
 
 ## When to use me
@@ -30,6 +31,112 @@ Load this skill when:
 This skill complements `canvastekk-node-builder` — load both when creating a node from scratch.
 
 ---
+
+## Declaring inputs: the workflow input contract
+
+Every input a user fills is declared with a `WorkflowInputField` helper from
+`canvastekk_workflow_sdk.workflow_inputs`. A helper writes three things together, so they
+cannot disagree: `x-input-type` (how the input is shown), `x-allowed` (the allowed values,
+stated with operators) and the standard JSON Schema keywords that validators keep enforcing.
+`description` is required.
+
+```python
+from canvastekk_workflow_sdk.workflow_inputs import WorkflowInputField
+
+input_schema = {
+    "type": "object",
+    "properties": {
+        "min_confidence": WorkflowInputField.number(      # NUMBER
+            description="Smallest confidence a finding needs before the check reports it.",
+            allowed={"GT": 0, "LTE": 1},
+            default=0.6,
+        ),
+        "max_rooms": WorkflowInputField.integer(          # INTEGER
+            description="Most rooms to check.",
+            allowed={"GTE": 1, "LTE": 50},
+            default=10,
+        ),
+        "verbose": WorkflowInputField.boolean(            # BOOLEAN
+            description="Print progress for every room.",
+            default=False,
+        ),
+        "level": WorkflowInputField.choice(               # CHOICE
+            description="How strict the check is.",
+            choices=("low", "high"),
+            default="low",
+        ),
+        "run_label": WorkflowInputField.text(             # TEXT
+            description="A name for the run.",
+            allowed={"NE": ""},
+            default="Run",
+        ),
+        "rooms": WorkflowInputField.text_list(            # TEXT_LIST
+            description="Rooms to include.",
+            allowed={"IN": ["kitchen", "bath"]},
+            default=["kitchen"],
+        ),
+        "model_file": WorkflowInputField.file(            # FILE: a CDS file the user picks, by ID
+            description="The model to check.",
+        ),
+        "drawings": WorkflowInputField.file_list(         # FILE_LIST: several CDS file IDs
+            description="The drawings to check.",
+        ),
+    },
+    "required": ["model_file"],
+}
+```
+
+| Input type | Helper | The value | Operators it accepts |
+|---|---|---|---|
+| `NUMBER` | `WorkflowInputField.number` | a number | `GT`, `GTE`, `LT`, `LTE`, `NOT_IN`, `EQ`, `NE` |
+| `INTEGER` | `WorkflowInputField.integer` | a whole number | `GT`, `GTE`, `LT`, `LTE`, `NOT_IN`, `EQ`, `NE` |
+| `BOOLEAN` | `WorkflowInputField.boolean` | `true` or `false` | `EQ` |
+| `CHOICE` | `WorkflowInputField.choice` | one of `choices` | `IN`, `EQ` |
+| `TEXT` | `WorkflowInputField.text` | a string | `NOT_IN`, `EQ`, `NE` |
+| `TEXT_LIST` | `WorkflowInputField.text_list` | a list of strings | `IN`, `EQ` |
+| `FILE` | `WorkflowInputField.file` | a CDS file ID | `EQ` |
+| `FILE_LIST` | `WorkflowInputField.file_list` | CDS file IDs | `EQ` |
+
+### Operators
+
+`allowed` uses the `x-verdict` operators. Each one restates a standard keyword, which the
+helper writes for you:
+
+| Operator | Meaning | Keyword it restates |
+|---|---|---|
+| `GT` | more than (`>`) | `exclusiveMinimum` |
+| `GTE` | at least (`≥`) | `minimum` |
+| `LT` | less than (`<`) | `exclusiveMaximum` |
+| `LTE` | at most (`≤`) | `maximum` |
+| `EQ` | exactly (`=`) | `const`; avoid it, a fixed input is not really an input |
+| `NE` | not (`≠`) | `not: {"const": …}` |
+| `IN` | one of (`∈`) | `enum` on a `CHOICE`, `items.enum` on a `TEXT_LIST` |
+| `NOT_IN` | none of (`∉`) | `not: {"enum": […]}` |
+
+### Rules
+
+- **Description**: every input needs one a user can read. Platform-filled inputs
+  (`project_id`, `report_id`, `run_id`, `started_at`) and engine-injected inputs
+  (`"x-engine-injected": true`) get the description and default checks only.
+- **Default**: checked in order against the input type, then `allowed`, then the keywords.
+  `FILE` and `FILE_LIST` take no default, because file IDs belong to one project. To let an
+  input be empty pass `nullable=True` (it writes `[T, "null"]`).
+- **Node files are not inputs**: a node's own file (`"format": "file"`, such as an upstream
+  output or a URL the engine passes) is declared by hand as before and has no input type.
+- **By hand**: set `"x-input-type"` to the type and restate every limit keyword in
+  `"x-allowed"`. `workflow_input_warnings(input_schema)` lists anything missing or
+  inconsistent; a helper's output produces none.
+- **Check it**: `python -m canvastekk_workflow_sdk validate handler:manifest` prints the
+  warnings and keeps exit code 0 for a valid manifest. `manifest.input_warnings` returns
+  the same entries for a test or a script.
+- **Versioning**: upgrading the SDK alone needs no node version bump. Adopting `x-input-type`
+  or `x-allowed`, or adding descriptions, changes manifest data, so bump the node version as
+  for any manifest change. The manifest diff treats both keys as annotations, not breaking.
+- **TypeScript**: the same contract ships as the browser-safe subpath
+  `@betekk/canvastekk-workflow-sdk/workflow-inputs`:
+  `WorkflowInputField.number("…", { allowed: { GT: 0, LTE: 1 }, default: 0.6 })`,
+  `workflowInputTypeOf(schema)` and `workflowInputWarnings(inputSchema)` give the same
+  results as Python.
 
 ## Pattern 1: Point Cloud Segmentation Node
 
@@ -49,6 +156,7 @@ from canvastekk_workflow_sdk.node_io_data_contracts import (
     Point3D,
 )
 from canvastekk_workflow_sdk.exceptions import NodeExecutionError
+from canvastekk_workflow_sdk.workflow_inputs import WorkflowInputField
 
 manifest = WorkflowNodeManifest(
     slug="segment",
@@ -65,13 +173,11 @@ manifest = WorkflowNodeManifest(
                 "x-accept": [".ply", ".pcd"],
                 "x-maxSizeBytes": 104857600,  # 100 MB
             },
-            "confidence_threshold": {
-                "type": "number",
-                "default": 0.5,
-                "minimum": 0.0,
-                "maximum": 1.0,
-                "description": "Minimum confidence for instance detection",
-            },
+            "confidence_threshold": WorkflowInputField.number(
+                description="Minimum confidence for instance detection",
+                allowed={"GTE": 0, "LTE": 1},
+                default=0.5,
+            ),
         },
         "required": ["point_cloud"],
     },
@@ -96,7 +202,7 @@ manifest = WorkflowNodeManifest(
 
 
 class SegmentNode(WorkflowNodeBase):
-    definition = definition
+    manifest = manifest
 
     def execute(self, inputs: dict, context: NodeExecutionContext) -> dict:
         # File inputs are auto-downloaded by SDK before execute()
@@ -222,7 +328,7 @@ manifest = WorkflowNodeManifest(
 
 
 class MeasureNode(WorkflowNodeBase):
-    definition = definition
+    manifest = manifest
 
     def execute(self, inputs: dict, context: NodeExecutionContext) -> dict:
         # File inputs are auto-downloaded by SDK before execute()
@@ -342,7 +448,7 @@ manifest = WorkflowNodeManifest(
 
 
 class PlaneDetectNode(WorkflowNodeBase):
-    definition = definition
+    manifest = manifest
 
     def execute(self, inputs: dict, context: NodeExecutionContext) -> dict:
         # File inputs are auto-downloaded by SDK before execute()
@@ -434,7 +540,7 @@ manifest = WorkflowNodeManifest(
 
 
 class InferenceNode(WorkflowNodeBase):
-    definition = definition
+    manifest = manifest
 
     def __init__(self):
         super().__init__()
@@ -517,6 +623,7 @@ A pure data transform node with no file uploads/downloads.
 """Uppercase Node — converts text to uppercase (no file I/O)."""
 
 from canvastekk_workflow_sdk import WorkflowNodeBase, NodeExecutionContext, WorkflowNodeManifest
+from canvastekk_workflow_sdk.workflow_inputs import WorkflowInputField
 
 manifest = WorkflowNodeManifest(
     slug="uppercase",
@@ -526,7 +633,7 @@ manifest = WorkflowNodeManifest(
     input_schema={
         "type": "object",
         "properties": {
-            "text": {"type": "string", "description": "Text to convert"},
+            "text": WorkflowInputField.text(description="Text to convert"),
         },
         "required": ["text"],
     },
@@ -541,7 +648,7 @@ manifest = WorkflowNodeManifest(
 
 
 class UppercaseNode(WorkflowNodeBase):
-    definition = definition
+    manifest = manifest
 
     def execute(self, inputs: dict, context: NodeExecutionContext) -> dict:
         context.report_progress(0.5, "Processing text")
@@ -674,6 +781,7 @@ from pathlib import Path
 
 import httpx
 from canvastekk_workflow_sdk import WorkflowNodeBase, NodeExecutionContext, WorkflowNodeManifest, WorkflowNodeStyles
+from canvastekk_workflow_sdk.workflow_inputs import WorkflowInputField
 
 manifest = WorkflowNodeManifest(
     slug="convert",
@@ -690,12 +798,11 @@ manifest = WorkflowNodeManifest(
                 "x-accept": [".ply", ".pcd"],
                 "x-maxSizeBytes": 52428800,  # 50 MB
             },
-            "output_format": {
-                "type": "string",
-                "enum": ["xyz", "csv"],
-                "default": "xyz",
-                "description": "Target output format",
-            },
+            "output_format": WorkflowInputField.choice(
+                description="Target output format",
+                choices=("xyz", "csv"),
+                default="xyz",
+            ),
         },
         "required": ["input_file"],
     },
@@ -720,7 +827,7 @@ manifest = WorkflowNodeManifest(
 
 
 class ConvertNode(WorkflowNodeBase):
-    definition = definition
+    manifest = manifest
 
     def execute(self, inputs: dict, context: NodeExecutionContext) -> dict:
         # File inputs are auto-downloaded by SDK before execute()

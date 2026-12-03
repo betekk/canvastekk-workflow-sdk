@@ -20,7 +20,7 @@ code-generation templates — those live in the sibling skills (below).
 
 Sibling skills (load on demand — never preload both for a question):
 `canvastekk-node-builder` (7-step creation workflow, templates, tests),
-`canvastekk-node-patterns` (10 domain code examples).
+`canvastekk-node-patterns` (the workflow input contract and 10 domain code examples).
 
 ## The contract (non-negotiable minimums)
 
@@ -36,6 +36,7 @@ gating a creation; each row is a hard failure, not a style note.
 | `name` | human-readable title |
 | `description` | what the node does, one or two sentences |
 | `input_schema` / `output_schema` | JSON Schema Draft 7, `type: "object"` |
+| inputs a user fills | declared with a `WorkflowInputField` helper (`x-input-type`, `x-allowed`, standard keywords); `description` required; the default valid |
 | `category` | one of `transform`, `inference`, `utility`, `control-flow` |
 
 **Schema rules (file I/O is URL-based, not binary)**
@@ -43,11 +44,12 @@ gating a creation; each row is a hard failure, not a style note.
 - File fields: `"type": "string", "format": "file"` — NEVER `format: "binary"`, NEVER `type: "object"`/`"array"` (the SDK's validator rejects both).
 - Every file input carries `"x-accept": [".ext", …]` and `"x-maxSizeBytes": <int>` — the SDK auto-validates downloads against them.
 - `"description"` on every property; required inputs listed in `"required"`.
+- Every input a user fills is declared with a `WorkflowInputField` helper from `canvastekk_workflow_sdk.workflow_inputs`, which writes `x-input-type`, `x-allowed` and the standard keywords together: `WorkflowInputField.number(description="…", allowed={"GT": 0, "LTE": 1}, default=0.6)`. One helper per input type (`number`, `integer`, `boolean`, `choice`, `text`, `text_list`, `file`, `file_list`); `x-allowed` uses the `x-verdict` operators `GT`, `GTE`, `LT`, `LTE`, `EQ`, `NE`, `IN`, `NOT_IN`. A node's own file (`"format": "file"`) is still declared by hand and has no input type.
 - `output_schema` `"required"` must NEVER list `error` / `error_type` / `error_code` — those are response-envelope fields, never outputs; the SDK rejects the manifest at definition time (#257). Optional nullable `error` properties are fine (check-node contract).
 
 **Structure rules**
 
-- `definition` is a module-level variable AND a class attribute on the `WorkflowNodeBase` subclass (module level enables CLI validation; class attribute satisfies `WorkflowNodeBase.__init_subclass__`).
+- The manifest is a module-level variable AND the class attribute the base class requires: in Python `manifest = manifest` on the `WorkflowNodeBase` subclass (`WorkflowNodeBase.__init_subclass__` rejects a subclass without `manifest`; the old `definition` alias was removed in SDK 1.0.0); in TypeScript `static override definition: WorkflowNodeManifest`. The module-level variable enables CLI validation (`validate handler:manifest`).
 - `app = MyNode().create_app()` at module level (uvicorn target `handler:app`).
 - `execute(self, inputs: dict, context: NodeExecutionContext) -> dict` implemented; returns a dict matching `output_schema`.
 
@@ -56,6 +58,11 @@ gating a creation; each row is a hard failure, not a style note.
 ```bash
 python -m canvastekk_workflow_sdk validate handler:manifest
 ```
+
+The exit code only reflects errors. A node is done when the report also prints no
+`Input '…'` warnings (`manifest.input_warnings`: a missing or mismatching
+`x-input-type`, `x-allowed` that disagrees with the keywords, a missing description or
+an invalid default).
 
 ## CREATE — dependency decision (single source of truth)
 
@@ -102,6 +109,9 @@ Run each check; report a PASS/FAIL table with the fix for every FAIL.
 4. **Conformance** — `validate` (exit 0), the node's test suite, and on a
    deployed node `python -m canvastekk_workflow_sdk verify <invoke_url>
    [--api-key …] [--dry-run]` probing the served contract.
+5. **Input contract** — `manifest.input_warnings` is empty: every user-filled input
+   carries `x-input-type`, an `x-allowed` that agrees with its keywords, a description and
+   a valid default. Fix by redeclaring the input with its `WorkflowInputField` helper.
 
 ## Quick reference (ANSWER mode)
 
@@ -143,7 +153,14 @@ what the verify probes send to an api-key-guarded node.
 
 **Versioning**: node `version` is semver and immutable per version — the
 registry rejects a changed manifest under the same version; breaking changes
-require MAJOR.
+require MAJOR. Upgrading the SDK alone needs no bump; adopting `x-input-type`
+or `x-allowed`, or adding descriptions, changes manifest data and needs one (the
+manifest diff treats both keys as annotations, not breaking).
+
+**Workflow inputs** (SDK 1.15+): `WorkflowInputField` helpers, `workflow_input_type_of`,
+`workflow_input_warnings` in `canvastekk_workflow_sdk.workflow_inputs`; in TypeScript the
+browser-safe subpath `@betekk/canvastekk-workflow-sdk/workflow-inputs`. Rules and the
+operator table: `canvastekk-node-patterns`, "Declaring inputs".
 
 Deep mechanics (full API reference, templates, tests, Dockerfile):
 `canvastekk-node-builder`. Domain examples (point clouds, measurement,
