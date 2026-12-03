@@ -249,14 +249,16 @@
 
 ### Phase 8: Review, learnings, exit gate, PR
 
-- [ ] **8.1** Inline code review of `git diff origin/dev...feat/357`; mandatory fixes for severity ≥ Major; re-run the full gate after any fix commit.
+- [x] **8.1** Inline code review of `git diff origin/dev...feat/357`; mandatory fixes for severity ≥ Major; re-run the full gate after any fix commit.
     — **Why:** pipeline Step 9 is the unconditional backstop; the full gate is also ticket AC10.
     — **Done when:** review recorded below; `tier=full` memo for the final SHA.
     — **Consumers affected:** all.
-- [ ] **8.2** One `chore(learnings)` commit with the run's LEARNINGS files (never `LEARNINGS/_index.md`); PLAN ticks and gate memo fold into it.
+    — **Done:** inline review of origin/dev...feat/357 (38 files); direct-caller coverage complete by grep (removed private names have no remaining code reference; callers of verdict_mark_errors, rules_from_inputs, _validate_definition and probeManifest consume unchanged shapes). Fixed: Python type functions raised on a non-schema where TypeScript returns null (Major); json_text raised on NaN and infinity (found by a supplementary mypy run); the private x-verdict mark is now pinned; esbuild range aligned. Recorded for the orchestrator: ifc-service-app has a CI gate strict on SDK validate warnings (31 of 35 recovered manifests would warn on upgrade); point-cloud-app has 3 real null-default inputs; files: python/canvastekk_workflow_sdk/workflow_inputs.py, python/tests/test_workflow_inputs.py, typescript/tests/workflow-inputs.test.ts, typescript/package.json, typescript/package-lock.json; fixes: 3 (non-schema guard; non-finite numbers; _VERDICT_MARK pin) plus the esbuild range
+- [x] **8.2** One `chore(learnings)` commit with the run's LEARNINGS files (never `LEARNINGS/_index.md`); PLAN ticks and gate memo fold into it.
     — **Why:** memory hygiene rule for pipeline runs.
     — **Done when:** the commit is docs-only and the tree is clean.
     — **Consumers affected:** future sessions.
+    — **Done:** six LEARNINGS entries written under solutions, patterns and anti-patterns (never _index.md); PLAN ticks and the gate memos are folded into this commit; files: LEARNINGS/solutions/*.md (4), LEARNINGS/patterns/*.md (1), LEARNINGS/anti-patterns/*.md (1), PLANS/PLAN-357.md; fixes: none
 - [ ] **8.3** Push and open the PR to `dev` (Closes #357; non-engineer summary; per-AC evidence; survey table; parity proof; upgrade-safety proofs; gate memo). Do not merge; do not remove the worktree.
     — **Why:** ticket delivery.
     — **Done when:** PR URL recorded in the final reply.
@@ -301,3 +303,7 @@
 - LOG full gate (Phase 6): anchor — the manifest diff in both languages (`ctk diff`, probe registry diff, deploy pipelines), plus the new survey script.
 - GATE 1ccacb9 tier=full lint=t typecheck=t build=t unit=t e2e=n.a
 - LOG fix-on-fail (Phase 7, docs): executing the shipped examples showed the skills and the external author guide still teaching the class attribute `definition`, removed in SDK 1.0.0; corrected to `manifest`.
+- GATE 45a2ad6 tier=light lint=n.a typecheck=n.a build=- unit=t e2e=n.a
+- LOG review (Phase 8): fix-and-re-review iteration 1; fixes in commit 3288cac. Cross-repo findings recorded for the orchestrator, not fixable here.
+- LOG exit gate (ticket): tier=full, unconditional. Python: ruff clean, pytest 1929 passed (1658 baseline + 271). TypeScript: npm ci, tsc, typecheck:tests, eslint, vitest 986 passed (742 baseline + 244), tsup build (both runs), pack-test with the subpath smoke. Extra: schema dump identical to 1.14 (658d7eab), cross-runtime vector dumps identical (528dcd2c), real-corpus validator outputs identical (129 manifests / 931 registry inputs), skill mirror diff empty. Supplementary mypy (not a CI gate): no new errors, 0 in the new module and script. Not run locally: Python 3.13 (only 3.12 installed); CI covers it.
+- GATE 3288cac tier=full lint=t typecheck=t build=t unit=t e2e=n.a
