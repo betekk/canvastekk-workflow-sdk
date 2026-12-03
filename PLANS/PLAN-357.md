@@ -163,7 +163,7 @@
     — **Why:** TS half of the contract (AC2).
     — **Done when:** `npx tsc --noEmit` passes and the module's import list is exactly {zod, JSON, ./check-verdict.js}.
     — **Consumers affected:** `index.ts`, `cli.ts`, the subpath.
-    — **Done:** added workflow-inputs.ts: the contract parsed with zod at import, 17 public names mirroring Python, importing only zod, the JSON copy and check-verdict.ts; tsc clean; files: typescript/src/workflow-inputs.ts; fixes: prototype-chain  replaced by Object.hasOwn for table membership; dropped a const object Python lacks; type-only import for the re-export
+    — **Done:** added workflow-inputs.ts: the contract parsed with zod at import, 17 public names mirroring Python, importing only zod, the JSON copy and check-verdict.ts; tsc clean; files: typescript/src/workflow-inputs.ts; fixes: the prototype-chain membership test replaced by Object.hasOwn for table lookups; dropped a const object Python lacks; type-only import for the re-export
 - [x] **3.3** Re-export the module from `index.ts`; add the input warnings to `probeManifest` in `cli.ts`.
     — **Why:** "root export also re-exports" and py/ts CLI parity.
     — **Done when:** root import exposes every public name; TS probe warnings include input warnings.
@@ -177,14 +177,16 @@
 
 ### Phase 4: Browser-safe subpath (ticket part 4)
 
-- [ ] **4.1** Add `exports["./workflow-inputs"]` to `typescript/package.json`; add `tsup.workflow-inputs.config.ts` (`platform: "browser"`, `target: "es2022"`, `clean: false`); extend `build` to run it after the main build.
+- [x] **4.1** Add `exports["./workflow-inputs"]` to `typescript/package.json`; add `tsup.workflow-inputs.config.ts` (`platform: "browser"`, `target: "es2022"`, `clean: false`); extend `build` to run it after the main build.
     — **Why:** browser consumers need a build without tsup's `node:` ESM shims.
     — **Done when:** `npm run build` emits `dist/workflow-inputs.{js,cjs,d.ts}` and their import specifiers are only `zod`.
     — **Consumers affected:** frontend (epic FE-B), `pack-test.sh`, release build.
-- [ ] **4.2** Declare `esbuild` as an explicit devDependency at the version already locked, and add `typescript/tests/workflow-inputs-browser.test.ts`: source import-graph guard, dist specifier guard, and an IIFE browser bundle executed in a bare `vm` context.
+    — **Done:** added exports["./workflow-inputs"] (types/import/require), tsup.workflow-inputs.config.ts (platform browser, target es2022, clean false) and a second sequential tsup run in the build script; dist/workflow-inputs.{js,cjs,d.ts} is emitted with zod as its only import specifier and zero node: references; pack-test.sh exercises the subpath through the exports map; files: typescript/package.json, typescript/tsup.workflow-inputs.config.ts, typescript/scripts/pack-test.sh; fixes: none
+- [x] **4.2** Declare `esbuild` as an explicit devDependency at the version already locked, and add `typescript/tests/workflow-inputs-browser.test.ts`: source import-graph guard, dist specifier guard, and an IIFE browser bundle executed in a bare `vm` context.
     — **Why:** AC7 guard; esbuild is imported directly by the test so it must not ride tsup's transitive copy.
     — **Done when:** the guard fails when a `node:` import is reachable, and the bundle runs `workflowInputWarnings` with no `require`/`process`/`Buffer` in scope.
     — **Consumers affected:** CI `typecheck-test-build`.
+    — **Done:** declared esbuild 0.28.2 (the already-locked version) as a devDependency - npm also re-synced the lock root entry (stale express dependency line dropped, ctk bin recorded), verified with npm ci; added tests/workflow-inputs-browser.test.ts: source import-graph guard, package wiring pins, an esbuild IIFE browser bundle executed in a bare vm context running all 180 vectors, and a shipped-dist guard; proven to fail when a node: import is injected; files: typescript/tests/workflow-inputs-browser.test.ts, typescript/package.json, typescript/package-lock.json; fixes: esbuild sync API import (buildSync); key-order text compare replaced by structural equality
 
 ### Phase 5: Parity (ticket part 5)
 
@@ -281,3 +283,6 @@
 - LOG fix-on-fail 1 (Phase 2): `file(default=…)` was refused as a reserved keyword with a message naming `default=`; it now says the type takes no default.
 - GATE 9f33a23 tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
 - GATE fde0773 tier=full lint=t typecheck=n.a build=- unit=t e2e=n.a
+- LOG full gate (Phase 3): anchor — `typescript/src/index.ts` (package entry point) and the TS probe.
+- GATE e749e15 tier=full lint=t typecheck=t build=t unit=t e2e=n.a
+- LOG full gate (Phase 4): anchor — `typescript/package.json` (exports, devDependencies, build script) and the build config; `scripts/pack-test.sh` run too.
