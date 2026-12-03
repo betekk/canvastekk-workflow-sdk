@@ -37,3 +37,22 @@ if ! grep -q "express" "$WORK/express-err.txt"; then
   exit 1
 fi
 echo "./express subpath fails clearly without express (optional peer honored)"
+
+# ./workflow-inputs subpath (#357): the browser-safe entry, resolved through the package's
+# exports map from the installed tree. It must import with only zod present and classify.
+(cd "$WORK" && node --input-type=module -e "
+const pkg = (await import('node:module')).createRequire(import.meta.url)('$PKG/package.json');
+const entry = pkg.exports['./workflow-inputs'];
+if (!entry || entry.import !== './dist/workflow-inputs.js' || entry.require !== './dist/workflow-inputs.cjs' || entry.types !== './dist/workflow-inputs.d.ts') {
+  throw new Error('exports[\"./workflow-inputs\"] is incomplete: ' + JSON.stringify(entry));
+}
+const inputs = await import('@betekk/canvastekk-workflow-sdk/workflow-inputs');
+if (inputs.workflowInputTypeOf({ type: 'number' }) !== 'NUMBER') { throw new Error('./workflow-inputs cannot classify a number'); }
+if (typeof inputs.WorkflowInputField.number !== 'function') { throw new Error('./workflow-inputs missing WorkflowInputField.number'); }
+if (inputs.workflowInputWarnings({ type: 'object', properties: { x: { type: 'number' } } }).length !== 2) { throw new Error('./workflow-inputs warnings are off'); }
+const { readFileSync } = await import('node:fs');
+for (const file of ['workflow-inputs.js', 'workflow-inputs.cjs', 'workflow-inputs.d.ts']) {
+  if (readFileSync('$PKG/dist/' + file, 'utf8').includes('node:')) { throw new Error('./workflow-inputs dist/' + file + ' references a node: module'); }
+}
+console.log('./workflow-inputs subpath import OK (browser build, no node: imports)');
+")
