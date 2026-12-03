@@ -1,0 +1,752 @@
+/**
+ * Workflow inputs (#357): input types, allowed operators and checked defaults.
+ *
+ * TypeScript mirror of the Python `workflow_inputs` module. Both read one data file
+ * (`workflow-input-types.json`, a byte-identical copy of the Python package's
+ * `data/schemas/workflow-input-types/1.0.0.json`) and produce identical input types,
+ * warnings and messages for the shared vectors.
+ *
+ * - `INPUT_TYPE_MARK` (`x-input-type`): one of `TekkWorkflowInputTypeEnum`.
+ * - `ALLOWED_MARK` (`x-allowed`): the allowed values, stated with the `x-verdict` operators
+ *   (`{ GT: 0, LTE: 1 }`). The standard keywords stay and remain what validators
+ *   enforce; `x-allowed` restates them so readers can show inclusive versus exclusive limits.
+ * - `workflowInputTypeOf()`: the declared type, else the type inferred from the shape.
+ * - `workflowInputWarnings()`: every problem with an input's declaration. Never throws.
+ * - `WorkflowInputField`: helpers that write the type, `x-allowed` and the standard
+ *   keywords together, so they cannot disagree.
+ *
+ * Browser-safe by contract: this module imports only zod, the JSON copy and the operator
+ * enum, and is published as `@betekk/canvastekk-workflow-sdk/workflow-inputs`. A default
+ * is checked against the Draft 7 keywords the eight input types carry (see
+ * `EVALUATED_KEYWORDS`); the Python SDK additionally validates it with `Draft7Validator`.
+ */
+
+import { z } from "zod";
+
+import contract from "./workflow-input-types.json" with { type: "json" };
+import { TekkCheckOperatorEnum, type TekkCheckOperator, VERDICT_MARK } from "./check-verdict.js";
+
+export { TekkCheckOperatorEnum };
+export type { TekkCheckOperator };
+
+/** Input-schema extension that declares an input's type. */
+export const INPUT_TYPE_MARK = "x-input-type";
+
+/** Input-schema extension that states an input's allowed values with operators. */
+export const ALLOWED_MARK = "x-allowed";
+
+/** Input-schema extension marking an input the engine fills, not the user. */
+export const ENGINE_INJECTED_MARK = "x-engine-injected";
+
+/** `format` of an input whose value is a CDS file ID the user picks. */
+export const FILE_FORMAT = "cds-file-id";
+
+/** How an input is shown to the user. One value maps to one frontend component. */
+export const TekkWorkflowInputTypeEnum = {
+  NUMBER: "NUMBER",
+  INTEGER: "INTEGER",
+  BOOLEAN: "BOOLEAN",
+  CHOICE: "CHOICE",
+  TEXT: "TEXT",
+  TEXT_LIST: "TEXT_LIST",
+  FILE: "FILE",
+  FILE_LIST: "FILE_LIST",
+} as const;
+export type TekkWorkflowInputType = (typeof TekkWorkflowInputTypeEnum)[keyof typeof TekkWorkflowInputTypeEnum];
+
+/** What an `x-verdict` rule compares for an input, by the JSON type of its value. */
+export type TekkWorkflowInputVerdictType = "number" | "string" | "boolean" | "string_list";
+
+/** Stable identifiers of `workflowInputWarnings` entries. */
+export const WORKFLOW_INPUT_WARNING_CODES = [
+  "input_type_missing",
+  "input_type_unknown",
+  "input_type_mismatch",
+  "allowed_not_object",
+  "allowed_unknown_operator",
+  "allowed_operator_not_fit",
+  "allowed_disagrees",
+  "allowed_missing",
+  "allowed_duplicate_bound",
+  "allowed_fixed_input",
+  "verdict_operator_not_fit",
+  "description_missing",
+  "default_not_allowed",
+  "default_wrong_type",
+  "default_not_allowed_by",
+  "default_invalid",
+  "check_failed",
+] as const;
+export type WorkflowInputWarningCode = (typeof WORKFLOW_INPUT_WARNING_CODES)[number];
+
+/** One problem with one input's declaration: a stable code, the input's name, the problem in words. */
+export interface WorkflowInputWarning {
+  code: WorkflowInputWarningCode;
+  input: string;
+  message: string;
+}
+
+/** One input type of the shared contract. */
+export interface WorkflowInputTypeSpec {
+  label: string;
+  help: string;
+  shape: Record<string, unknown>;
+  allowed_operators: TekkCheckOperator[];
+  default_allowed: boolean;
+  value_help: string;
+}
+
+/** One operator of the shared contract. */
+export interface WorkflowOperatorSpec {
+  symbol: string;
+  word: string;
+  keyword: string;
+  items_keyword?: string;
+}
+
+const ContractSchema = z.object({
+  version: z.string(),
+  marks: z.object({ input_type: z.string(), allowed: z.string(), engine_injected: z.string() }),
+  platform_filled_inputs: z.array(z.string()),
+  input_types: z.record(
+    z.enum(TekkWorkflowInputTypeEnum),
+    z.object({
+      label: z.string(),
+      help: z.string(),
+      shape: z.record(z.string(), z.unknown()),
+      allowed_operators: z.array(z.enum(TekkCheckOperatorEnum)),
+      default_allowed: z.boolean(),
+      value_help: z.string(),
+    }),
+  ),
+  operators: z.record(
+    z.enum(TekkCheckOperatorEnum),
+    z.object({ symbol: z.string(), word: z.string(), keyword: z.string(), items_keyword: z.string().optional() }),
+  ),
+  verdict_operators: z.record(z.string(), z.array(z.enum(TekkCheckOperatorEnum))),
+});
+const CONTRACT = ContractSchema.parse(contract);
+
+/** Version of the shared workflow input contract this SDK reads. */
+export const WORKFLOW_INPUT_TYPES_VERSION: string = CONTRACT.version;
+
+/** Per input type: label, help, required schema shape, allowed operators, default rule. */
+export const WORKFLOW_INPUT_TYPES: Readonly<Record<TekkWorkflowInputType, Readonly<WorkflowInputTypeSpec>>> =
+  CONTRACT.input_types;
+
+/** Per operator: symbol, word and the standard keyword it restates. */
+export const WORKFLOW_INPUT_OPERATORS: Readonly<Record<TekkCheckOperator, Readonly<WorkflowOperatorSpec>>> =
+  CONTRACT.operators;
+
+/** `x-verdict` operators that fit an input, by `workflowInputVerdictTypeOf`. */
+export const WORKFLOW_INPUT_VERDICT_OPERATORS: Readonly<Record<string, readonly TekkCheckOperator[]>> =
+  CONTRACT.verdict_operators;
+
+/** Input names the platform fills; they get the description and default checks only. */
+export const PLATFORM_FILLED_INPUTS: ReadonlySet<string> = new Set(CONTRACT.platform_filled_inputs);
+
+const INPUT_TYPE_NAMES = Object.keys(TekkWorkflowInputTypeEnum);
+const OPERATOR_NAMES = Object.keys(TekkCheckOperatorEnum);
+const VERDICT_LIMIT_ROLES: ReadonlySet<string> = new Set(["LIMIT", "WARNING_LIMIT"]);
+
+type Schema = Record<string, unknown>;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function spec(inputType: TekkWorkflowInputType): Readonly<WorkflowInputTypeSpec> {
+  return WORKFLOW_INPUT_TYPES[inputType];
+}
+
+function allowedOperators(inputType: TekkWorkflowInputType): readonly TekkCheckOperator[] {
+  return spec(inputType).allowed_operators;
+}
+
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+// --- text that matches the Python SDK ---------------------------------------------------------
+
+/** `value` as compact JSON text. Identical to the Python SDK's `json_text` (whole floats print without a fraction). */
+export function jsonText(value: unknown): string {
+  return String(JSON.stringify(value));
+}
+
+/** Whether two JSON values are equal (`true` is not `1`; `1` equals `1.0`; object key order does not matter). */
+export function jsonEqual(left: unknown, right: unknown): boolean {
+  if (typeof left !== typeof right) return false;
+  if (left === null || right === null) return left === right;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left) && Array.isArray(right) && left.length === right.length && left.every((item, i) => jsonEqual(item, right[i]));
+  }
+  if (typeof left === "object") {
+    const a = left as Record<string, unknown>;
+    const b = right as Record<string, unknown>;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every((key) => key in b && jsonEqual(a[key], b[key]));
+  }
+  return left === right;
+}
+
+// --- classification -----------------------------------------------------------------------------
+
+/** JSON types named by `type`, without `null`. */
+function typeSet(schema: Schema): Set<unknown> {
+  const declared = schema.type;
+  const types = new Set<unknown>(Array.isArray(declared) ? declared : typeof declared === "string" ? [declared] : []);
+  types.delete("null");
+  return types;
+}
+
+/** The one `anyOf` branch that accepts a non-null value, if there is exactly one. */
+function nonNullBranch(schema: Schema): Schema | null {
+  const branches = schema.anyOf;
+  if (!Array.isArray(branches)) return null;
+  const candidates = branches.filter((branch) => isRecord(branch) && typeSet(branch).size > 0);
+  return candidates.length === 1 ? (candidates[0] as Schema) : null;
+}
+
+/** Whether `null` is an accepted value (a type list or an `anyOf` null branch). */
+function nullable(schema: Schema): boolean {
+  const declared = schema.type;
+  if ((Array.isArray(declared) && declared.includes("null")) || declared === "null") return true;
+  const branches = schema.anyOf;
+  if (Array.isArray(branches)) {
+    for (const branch of branches) {
+      if (isRecord(branch) && (branch.type === "null" || (Array.isArray(branch.type) && branch.type.length === 1 && branch.type[0] === "null"))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** The schema a non-null value must satisfy (the non-null `anyOf` branch, else the schema). */
+function effectiveSchema(schema: Schema): Schema {
+  if (!("type" in schema)) {
+    const branch = nonNullBranch(schema);
+    if (branch) return branch;
+  }
+  return schema;
+}
+
+/** Whether the schema says nothing about its type (so nothing can be inferred). */
+function untyped(schema: Schema): boolean {
+  return !("type" in schema) && !Array.isArray(schema.anyOf);
+}
+
+/** Whether the input is a node's own file (`format: "file"`), not an end-user input. */
+function isNodeFile(schema: Schema): boolean {
+  if (schema.format === "file") return true;
+  const items = schema.items;
+  return typeSet(schema).size === 1 && typeSet(schema).has("array") && isRecord(items) && items.format === "file";
+}
+
+/**
+ * The `x-verdict` value type of an input's shape, or null.
+ *
+ * This reads only the `type` keyword and `items`, and ignores `x-input-type`, so a
+ * declared type never changes which manifests validate. `number` covers numbers and
+ * integers, `string_list` an array of strings.
+ */
+export function workflowInputVerdictTypeOf(schema: unknown): TekkWorkflowInputVerdictType | null {
+  if (!isRecord(schema)) return null;
+  const types = typeSet(schema);
+  const only = (name: string): boolean => types.size === 1 && types.has(name);
+  if (types.size > 0 && [...types].every((t) => t === "number" || t === "integer")) return "number";
+  if (only("string")) return "string";
+  if (only("boolean")) return "boolean";
+  if (only("array")) {
+    const items = schema.items;
+    if (isRecord(items)) {
+      const itemTypes = typeSet(items);
+      if (itemTypes.size === 1 && itemTypes.has("string")) return "string_list";
+    }
+  }
+  return null;
+}
+
+function inferredInputType(schema: Schema): TekkWorkflowInputType | null {
+  const valueType = workflowInputVerdictTypeOf(schema);
+  if (valueType === null) {
+    if (!("type" in schema)) {
+      const branch = nonNullBranch(schema);
+      return branch ? inferredInputType(branch) : null;
+    }
+    const types = typeSet(schema);
+    if (types.size === 1 && types.has("array")) {
+      const items = schema.items;
+      if (isRecord(items)) {
+        const itemTypes = typeSet(items);
+        if (itemTypes.size > 0 && [...itemTypes].every((t) => t === "number" || t === "integer")) {
+          return items.format === FILE_FORMAT ? "FILE_LIST" : null;
+        }
+      }
+    }
+    return null;
+  }
+  const format = schema.format;
+  const types = typeSet(schema);
+  if (valueType === "number") {
+    if (format === FILE_FORMAT) return "FILE";
+    return types.has("number") ? "NUMBER" : "INTEGER";
+  }
+  if (valueType === "string") {
+    if (format === FILE_FORMAT) return "FILE";
+    if (format === "file") return null;
+    return Array.isArray(schema.enum) ? "CHOICE" : "TEXT";
+  }
+  if (valueType === "boolean") return "BOOLEAN";
+  const itemsFormat = (schema.items as Schema).format;
+  if (itemsFormat === FILE_FORMAT) return "FILE_LIST";
+  if (itemsFormat === "file") return null;
+  return "TEXT_LIST";
+}
+
+/**
+ * An input's type: its `x-input-type` when that is a known value, else the type inferred from the shape.
+ *
+ * Inference recognises "can be empty" as a type list (`[T, "null"]`) or as `anyOf` with
+ * a null branch, and `format: cds-file-id` as `FILE` or `FILE_LIST`. A node's own file
+ * (`format: "file"`) and shapes with no end-user input type (objects, arrays of other
+ * values) give null. An unknown `x-input-type` value falls back to inference;
+ * `workflowInputWarnings` reports it.
+ */
+export function workflowInputTypeOf(schema: unknown): TekkWorkflowInputType | null {
+  if (!isRecord(schema)) return null;
+  const declared = schema[INPUT_TYPE_MARK];
+  if (typeof declared === "string" && Object.hasOwn(TekkWorkflowInputTypeEnum, declared)) return declared as TekkWorkflowInputType;
+  return inferredInputType(schema);
+}
+
+/** Path of the standard keyword an operator restates (`items.enum` for `IN` on a list). */
+function keywordPath(operator: TekkCheckOperator, inputType: TekkWorkflowInputType): string {
+  const operatorSpec = WORKFLOW_INPUT_OPERATORS[operator];
+  if (inputType === "TEXT_LIST" && operatorSpec.items_keyword) return `items.${operatorSpec.items_keyword}`;
+  return operatorSpec.keyword;
+}
+
+function getPath(schema: Schema, path: string): { value: unknown; present: boolean } {
+  let node: unknown = schema;
+  for (const part of path.split(".")) {
+    if (!isRecord(node) || !(part in node)) return { value: undefined, present: false };
+    node = node[part];
+  }
+  return { value: node, present: true };
+}
+
+function setPath(schema: Schema, path: string, value: unknown): void {
+  const parts = path.split(".");
+  let node = schema;
+  for (const part of parts.slice(0, -1)) {
+    if (!isRecord(node[part])) node[part] = {};
+    node = node[part] as Schema;
+  }
+  node[parts[parts.length - 1]] = value;
+}
+
+// --- warnings -----------------------------------------------------------------------------------
+
+function warn(code: WorkflowInputWarningCode, name: string, message: string): WorkflowInputWarning {
+  return { code, input: name, message: `Input '${name}' ${message}` };
+}
+
+function inputTypeWarnings(name: string, schema: Schema): WorkflowInputWarning[] {
+  const declared = schema[INPUT_TYPE_MARK];
+  const declaredType = typeof declared === "string" && Object.hasOwn(TekkWorkflowInputTypeEnum, declared) ? (declared as TekkWorkflowInputType) : null;
+  const inferred = inferredInputType(schema);
+  if (declared !== undefined && declared !== null && declaredType === null) {
+    return [warn("input_type_unknown", name, `x-input-type ${jsonText(declared)} is not one of ${INPUT_TYPE_NAMES.join(", ")}.`)];
+  }
+  if (declaredType === null) return inferred ? [warn("input_type_missing", name, `has no x-input-type; ${inferred} fits its schema.`)] : [];
+  if (inferred !== null) {
+    return inferred === declaredType
+      ? []
+      : [warn("input_type_mismatch", name, `x-input-type ${declaredType} does not match its schema, which reads as ${inferred}.`)];
+  }
+  if (untyped(schema)) return [];
+  if (isNodeFile(schema)) {
+    return [warn("input_type_mismatch", name, `x-input-type ${declaredType} does not fit a node file input (format 'file'), which is not an end-user input.`)];
+  }
+  return [warn("input_type_mismatch", name, `x-input-type ${declaredType} does not fit its schema, which has no end-user input type.`)];
+}
+
+function allowedWarnings(name: string, schema: Schema, inputType: TekkWorkflowInputType | null): WorkflowInputWarning[] {
+  const allowed = schema[ALLOWED_MARK];
+  if (!isRecord(allowed)) return [warn("allowed_not_object", name, "x-allowed must be an object of operator → value.")];
+  const out: WorkflowInputWarning[] = [];
+  const fitting = inputType ? allowedOperators(inputType) : [];
+  for (const [operator, value] of Object.entries(allowed)) {
+    if (!Object.hasOwn(WORKFLOW_INPUT_OPERATORS, operator)) {
+      out.push(warn("allowed_unknown_operator", name, `x-allowed operator ${jsonText(operator)} is not one of ${OPERATOR_NAMES.join(", ")}.`));
+      continue;
+    }
+    if (inputType === null) {
+      out.push(warn("allowed_operator_not_fit", name, `x-allowed ${operator} does not fit an input that has no end-user input type.`));
+      continue;
+    }
+    if (!fitting.includes(operator as TekkCheckOperator)) {
+      out.push(warn("allowed_operator_not_fit", name, `x-allowed ${operator} does not fit a ${inputType} input; allowed: ${fitting.join(", ")}.`));
+      continue;
+    }
+    const path = keywordPath(operator as TekkCheckOperator, inputType);
+    const { value: actual, present } = getPath(schema, path);
+    if (!present) {
+      out.push(warn("allowed_disagrees", name, `x-allowed ${operator} ${jsonText(value)} disagrees with the schema: it has no ${path}.`));
+    } else if (!jsonEqual(actual, value)) {
+      out.push(warn("allowed_disagrees", name, `x-allowed ${operator} ${jsonText(value)} disagrees with the schema: ${path} is ${jsonText(actual)}.`));
+    }
+  }
+  if (inputType !== null) {
+    for (const operator of OPERATOR_NAMES as TekkCheckOperator[]) {
+      if (operator in allowed || !fitting.includes(operator)) continue;
+      const path = keywordPath(operator, inputType);
+      const { value: actual, present } = getPath(schema, path);
+      if (present) out.push(warn("allowed_missing", name, `schema ${path} ${jsonText(actual)} is not restated in x-allowed (${operator}).`));
+    }
+  }
+  if ("GT" in allowed && "GTE" in allowed) {
+    out.push(warn("allowed_duplicate_bound", name, "x-allowed states two lower bounds (GT and GTE); keep one."));
+  }
+  if ("LT" in allowed && "LTE" in allowed) {
+    out.push(warn("allowed_duplicate_bound", name, "x-allowed states two upper bounds (LT and LTE); keep one."));
+  }
+  if ("EQ" in allowed && fitting.includes("EQ")) {
+    out.push(warn("allowed_fixed_input", name, `x-allowed EQ ${jsonText(allowed.EQ)} fixes the input; a fixed input is not really an input.`));
+  }
+  return out;
+}
+
+function verdictFitWarnings(name: string, schema: Schema): WorkflowInputWarning[] {
+  const mark = schema[VERDICT_MARK];
+  if (!isRecord(mark) || !VERDICT_LIMIT_ROLES.has(String(mark.role))) return [];
+  const operator = mark.operator;
+  if (typeof operator !== "string" || !Object.hasOwn(WORKFLOW_INPUT_OPERATORS, operator)) return []; // the raising validator reports unknown operators
+  const valueType = workflowInputVerdictTypeOf(schema);
+  if (valueType === null) {
+    return [warn("verdict_operator_not_fit", name, `x-verdict ${operator} needs a number, string, boolean or string-list input.`)];
+  }
+  const fitting = WORKFLOW_INPUT_VERDICT_OPERATORS[valueType] ?? [];
+  if (!fitting.includes(operator as TekkCheckOperator)) {
+    return [warn("verdict_operator_not_fit", name, `x-verdict ${operator} does not fit a ${valueType} input; allowed: ${fitting.join(", ")}.`)];
+  }
+  return [];
+}
+
+function isNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function isInteger(value: unknown): boolean {
+  return typeof value === "number" && Number.isInteger(value);
+}
+
+function isFileId(value: unknown): boolean {
+  return typeof value === "number" || typeof value === "string";
+}
+
+/** Whether `value` cannot be a value of `inputType`. */
+function wrongInputType(value: unknown, inputType: TekkWorkflowInputType): boolean {
+  switch (inputType) {
+    case "NUMBER":
+      return !isNumber(value);
+    case "INTEGER":
+      return !isInteger(value);
+    case "BOOLEAN":
+      return typeof value !== "boolean";
+    case "CHOICE":
+    case "TEXT":
+      return typeof value !== "string";
+    case "TEXT_LIST":
+      return !(Array.isArray(value) && value.every((item) => typeof item === "string"));
+    case "FILE":
+      return !isFileId(value);
+    case "FILE_LIST":
+      return !(Array.isArray(value) && value.every(isFileId));
+  }
+}
+
+/** Whether `value` satisfies `operator bound`; null when they cannot be compared. */
+function operatorHolds(operator: string, value: unknown, bound: unknown): boolean | null {
+  if (operator === "GT" || operator === "GTE" || operator === "LT" || operator === "LTE") {
+    if (!isNumber(value) || !isNumber(bound)) return null;
+    return operator === "GT" ? value > bound : operator === "GTE" ? value >= bound : operator === "LT" ? value < bound : value <= bound;
+  }
+  if (operator === "EQ") return jsonEqual(value, bound);
+  if (operator === "NE") return !jsonEqual(value, bound);
+  if (!Array.isArray(bound)) return null;
+  const member = (item: unknown): boolean => bound.some((option) => jsonEqual(item, option));
+  const holds = Array.isArray(value) ? value.every(member) : member(value);
+  return operator === "IN" ? holds : !holds;
+}
+
+function hasJsonType(value: unknown, name: unknown): boolean {
+  switch (name) {
+    case "number":
+      return isNumber(value);
+    case "integer":
+      return isInteger(value);
+    case "boolean":
+      return typeof value === "boolean";
+    case "string":
+      return typeof value === "string";
+    case "array":
+      return Array.isArray(value);
+    case "object":
+      return isRecord(value);
+    case "null":
+      return value === null;
+    default:
+      return false;
+  }
+}
+
+/** Draft 7 keywords checked against a default. The Python SDK checks the same keywords, and then Draft7Validator. */
+const EVALUATED_KEYWORDS: ReadonlySet<string> = new Set([
+  "type", "enum", "const", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength",
+  "pattern", "minItems", "maxItems", "uniqueItems", "items", "not",
+]);
+
+/** Length of a string in code points, as Draft 7 counts it (the Python SDK counts the same way). */
+function textLength(value: string): number {
+  return Array.from(value).length;
+}
+
+function unique(items: unknown[]): boolean {
+  return items.every((item, index) => items.slice(0, index).every((previous) => !jsonEqual(item, previous)));
+}
+
+/** Why `value` fails the schema's evaluated keywords, in a fixed order, or null. */
+function keywordProblem(schema: Schema, value: unknown): string | null {
+  if ("type" in schema) {
+    const names: unknown[] = Array.isArray(schema.type) ? schema.type : [schema.type];
+    if (!names.some((name) => hasJsonType(value, name))) return `is not of type ${names.join(" or ")}`;
+  }
+  if (Array.isArray(schema.enum) && !schema.enum.some((option) => jsonEqual(value, option))) {
+    return `is not one of ${jsonText(schema.enum)}`;
+  }
+  if ("const" in schema && !jsonEqual(value, schema.const)) return `is not ${jsonText(schema.const)}`;
+  if (isNumber(value)) {
+    if (isNumber(schema.minimum) && value < schema.minimum) return `is below the minimum ${jsonText(schema.minimum)}`;
+    if (isNumber(schema.exclusiveMinimum) && value <= schema.exclusiveMinimum) {
+      return `is at or below the exclusiveMinimum ${jsonText(schema.exclusiveMinimum)}`;
+    }
+    if (isNumber(schema.maximum) && value > schema.maximum) return `is above the maximum ${jsonText(schema.maximum)}`;
+    if (isNumber(schema.exclusiveMaximum) && value >= schema.exclusiveMaximum) {
+      return `is at or above the exclusiveMaximum ${jsonText(schema.exclusiveMaximum)}`;
+    }
+  }
+  if (typeof value === "string") {
+    if (typeof schema.minLength === "number" && textLength(value) < schema.minLength) {
+      return `is shorter than minLength ${jsonText(schema.minLength)}`;
+    }
+    if (typeof schema.maxLength === "number" && textLength(value) > schema.maxLength) {
+      return `is longer than maxLength ${jsonText(schema.maxLength)}`;
+    }
+    if (typeof schema.pattern === "string" && !new RegExp(schema.pattern).test(value)) {
+      return `does not match the pattern ${jsonText(schema.pattern)}`;
+    }
+  }
+  if (Array.isArray(value)) {
+    if (typeof schema.minItems === "number" && value.length < schema.minItems) {
+      return `has fewer than minItems ${jsonText(schema.minItems)} items`;
+    }
+    if (typeof schema.maxItems === "number" && value.length > schema.maxItems) {
+      return `has more than maxItems ${jsonText(schema.maxItems)} items`;
+    }
+    if (schema.uniqueItems === true && !unique(value)) return "has duplicate items";
+    const items = schema.items;
+    if (isRecord(items)) {
+      for (const [index, item] of value.entries()) {
+        const problem = keywordProblem(items, item);
+        if (problem !== null) return `item ${index + 1} ${problem}`;
+      }
+    }
+  }
+  const forbidden = schema.not;
+  if (isRecord(forbidden) && Object.keys(forbidden).some((key) => EVALUATED_KEYWORDS.has(key))) {
+    if (keywordProblem(forbidden, value) === null) {
+      if ("const" in forbidden) return `is a forbidden value ${jsonText(forbidden.const)}`;
+      if (Array.isArray(forbidden.enum)) return `is one of the forbidden values ${jsonText(forbidden.enum)}`;
+      return "matches a forbidden value";
+    }
+  }
+  return null;
+}
+
+/** Check `default` in order: the input type, then `x-allowed`, then the keywords. First failure wins. */
+function defaultWarnings(name: string, schema: Schema, inputType: TekkWorkflowInputType | null): WorkflowInputWarning[] {
+  const value = schema.default;
+  if (value === null) {
+    return nullable(schema) ? [] : [warn("default_wrong_type", name, 'default null, but the input cannot be empty (add "null" to its type).')];
+  }
+  if (inputType !== null) {
+    if (!spec(inputType).default_allowed) {
+      return [warn("default_not_allowed", name, `is a ${inputType} input and takes no default: file IDs belong to one project.`)];
+    }
+    if (wrongInputType(value, inputType)) {
+      return [warn("default_wrong_type", name, `default ${jsonText(value)} is not a valid ${inputType} value (expected ${spec(inputType).value_help}).`)];
+    }
+  }
+  const allowed = schema[ALLOWED_MARK];
+  if (isRecord(allowed) && inputType !== null) {
+    for (const [operator, bound] of Object.entries(allowed)) {
+      if (Object.hasOwn(WORKFLOW_INPUT_OPERATORS, operator) && operatorHolds(operator, value, bound) === false) {
+        const word = WORKFLOW_INPUT_OPERATORS[operator as TekkCheckOperator].word;
+        return [warn("default_not_allowed_by", name, `default ${jsonText(value)} is not allowed: ${operator} ${jsonText(bound)} (${word} ${jsonText(bound)}).`)];
+      }
+    }
+  }
+  const problem = keywordProblem(effectiveSchema(schema), value);
+  return problem === null ? [] : [warn("default_invalid", name, `default ${jsonText(value)} is invalid: ${problem}.`)];
+}
+
+function inputWarnings(name: string, schema: Schema): WorkflowInputWarning[] {
+  try {
+    const out: WorkflowInputWarning[] = [];
+    const platformFilled = PLATFORM_FILLED_INPUTS.has(name) || Boolean(schema[ENGINE_INJECTED_MARK]);
+    const inputType = workflowInputTypeOf(schema);
+    if (!platformFilled) {
+      out.push(...inputTypeWarnings(name, schema));
+      if (ALLOWED_MARK in schema) out.push(...allowedWarnings(name, schema, inputType));
+      out.push(...verdictFitWarnings(name, schema));
+    }
+    const description = schema.description;
+    if (typeof description !== "string" || description.trim() === "") {
+      out.push(warn("description_missing", name, "has no description; every input needs one a user can read."));
+    }
+    if ("default" in schema) {
+      // A default is judged by what validators enforce: the shape. The declared type
+      // only steps in when the shape cannot be inferred.
+      out.push(...defaultWarnings(name, schema, inferredInputType(schema) ?? inputType));
+    }
+    return out;
+  } catch (error) {
+    const kind = error instanceof Error ? error.name : "Error";
+    return [warn("check_failed", name, `could not be checked (${kind}).`)];
+  }
+}
+
+/**
+ * Every problem with the inputs declared in `inputSchema`. Never throws.
+ *
+ * Per input, in this order: `x-input-type` missing (when a type fits the schema),
+ * unknown or not matching the shape; `x-allowed` that is not an object, names an unknown
+ * operator, uses one that does not fit, disagrees with the standard keywords, leaves a
+ * keyword unstated, states two lower or two upper bounds, or fixes the input with `EQ`;
+ * an `x-verdict` operator that does not fit; a missing or empty `description`; an invalid
+ * `default` (input type, then `x-allowed`, then the keywords).
+ *
+ * Platform-filled names and `x-engine-injected` inputs get only the description and
+ * default checks. Node files and inputs with no end-user input type never get an
+ * "x-input-type missing" warning.
+ */
+export function workflowInputWarnings(inputSchema: unknown): WorkflowInputWarning[] {
+  if (!isRecord(inputSchema) || !isRecord(inputSchema.properties)) return [];
+  const out: WorkflowInputWarning[] = [];
+  for (const [name, schema] of Object.entries(inputSchema.properties)) {
+    if (isRecord(schema)) out.push(...inputWarnings(name, schema));
+  }
+  return out;
+}
+
+// --- helpers ------------------------------------------------------------------------------------
+
+const HELPER_RESERVED: ReadonlySet<string> = new Set([
+  "type", "format", "items", "enum", "const", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "not",
+  INPUT_TYPE_MARK, ALLOWED_MARK, "description", "default",
+]);
+
+/** Options of a `WorkflowInputField` helper: `allowed` (operator → value), `default`, `nullable`, then any other JSON Schema keyword. */
+export interface WorkflowInputOptions {
+  allowed?: Partial<Record<TekkCheckOperator, unknown>>;
+  default?: unknown;
+  nullable?: boolean;
+  [keyword: string]: unknown;
+}
+
+function build(
+  inputType: TekkWorkflowInputType,
+  description: unknown,
+  allowed: unknown,
+  options: WorkflowInputOptions,
+): Record<string, unknown> {
+  if (typeof description !== "string" || description.trim() === "") {
+    throw new Error("description is required: every input needs one a user can read");
+  }
+  if ("default" in options && !spec(inputType).default_allowed) {
+    throw new Error(`a ${inputType} input takes no default: file IDs belong to one project`);
+  }
+  const passthrough = Object.keys(options).filter((key) => !["allowed", "default", "nullable"].includes(key));
+  const refused = passthrough.filter((key) => HELPER_RESERVED.has(key)).sort();
+  if (refused.length > 0) {
+    throw new Error(`the helper writes ${refused.join(", ")}: state limits with allowed= and a default with default=`);
+  }
+  const schema: Schema = clone(spec(inputType).shape);
+  if (options.nullable) schema.type = [schema.type, "null"];
+  const xAllowed: Partial<Record<TekkCheckOperator, unknown>> = {};
+  for (const [operator, value] of Object.entries((allowed ?? {}) as Record<string, unknown>)) {
+    if (!Object.hasOwn(WORKFLOW_INPUT_OPERATORS, operator)) {
+      throw new Error(`unknown operator '${operator}'; allowed: ${OPERATOR_NAMES.join(", ")}`);
+    }
+    const fitting = allowedOperators(inputType);
+    if (!fitting.includes(operator as TekkCheckOperator)) {
+      throw new Error(`${operator} does not fit a ${inputType} input; allowed: ${fitting.join(", ")}`);
+    }
+    setPath(schema, keywordPath(operator as TekkCheckOperator, inputType), clone(value));
+    xAllowed[operator as TekkCheckOperator] = clone(value);
+  }
+  schema[ALLOWED_MARK] = xAllowed;
+  if ("default" in options) schema.default = options.default;
+  schema.description = description;
+  schema[INPUT_TYPE_MARK] = inputType;
+  for (const key of passthrough) schema[key] = clone(options[key]);
+  return schema;
+}
+
+function buildSimple(inputType: TekkWorkflowInputType, helper: string, description: unknown, options: WorkflowInputOptions): Schema {
+  if ("allowed" in options) throw new TypeError(`allowed is not a parameter of WorkflowInputField.${helper}()`);
+  return build(inputType, description, null, options);
+}
+
+/**
+ * Write one input's schema with `x-input-type`, `x-allowed` and the standard keywords together.
+ *
+ * Every helper takes `description` first (required) and returns the property schema:
+ *
+ * ```ts
+ * min_confidence: WorkflowInputField.number("Smallest confidence a finding needs.", { allowed: { GT: 0, LTE: 1 }, default: 0.6 })
+ * ```
+ *
+ * `allowed` maps an operator to its value; the helper writes both `x-allowed` and the
+ * keyword it restates. `nullable: true` lets the input be empty (`[T, "null"]`). Other
+ * keywords (`title`, `minLength`, ...) pass through. The keywords an operator restates,
+ * `default` and `description` are refused: state them through the options.
+ */
+export const WorkflowInputField = {
+  /** A number input the user types, with or without decimals. */
+  number: (description: string, options: WorkflowInputOptions = {}): Record<string, unknown> => build("NUMBER", description, options.allowed, options),
+  /** A whole-number input the user types. */
+  integer: (description: string, options: WorkflowInputOptions = {}): Record<string, unknown> => build("INTEGER", description, options.allowed, options),
+  /** A yes or no switch. */
+  boolean: (description: string, options: WorkflowInputOptions = {}): Record<string, unknown> => buildSimple("BOOLEAN", "boolean", description, options),
+  /** One option from a fixed list; the list is written as `enum` and restated as `IN`. */
+  choice: (description: string, options: WorkflowInputOptions & { choices: readonly string[] }): Record<string, unknown> => {
+    const choices = options.choices;
+    if (!Array.isArray(choices) || choices.length === 0 || !choices.every((choice) => typeof choice === "string")) {
+      throw new Error("choices must be a non-empty list of strings");
+    }
+    const { choices: _choices, ...rest } = options;
+    return build("CHOICE", description, { IN: choices }, rest);
+  },
+  /** A single line of text. */
+  text: (description: string, options: WorkflowInputOptions = {}): Record<string, unknown> => build("TEXT", description, options.allowed, options),
+  /** Several lines of text; `IN` lists the items allowed (`items.enum`). */
+  textList: (description: string, options: WorkflowInputOptions = {}): Record<string, unknown> => build("TEXT_LIST", description, options.allowed, options),
+  /** One CDS file the user picks, by its file ID. Takes no default: file IDs belong to one project. */
+  file: (description: string, options: WorkflowInputOptions = {}): Record<string, unknown> => buildSimple("FILE", "file", description, options),
+  /** Several CDS files the user picks, by their file IDs. Takes no default. */
+  fileList: (description: string, options: WorkflowInputOptions = {}): Record<string, unknown> => buildSimple("FILE_LIST", "fileList", description, options),
+} as const;

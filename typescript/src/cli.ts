@@ -38,6 +38,7 @@ import {
   invalidCtkReason,
 } from "./workflow-node-registry.js";
 import { versionTuple, compareVersionTuples } from "./workflow-node-manifest-diff.js";
+import { workflowInputWarnings } from "./workflow-inputs.js";
 
 const ENGINE_REQUEST_ALLOWED = new Set([
   "name",
@@ -142,6 +143,9 @@ export function probeManifest(raw: unknown): {
   if (!ENGINE_NAME_PATTERN.test(String(payload.name))) {
     errors.push(`engine name '${String(payload.name)}' does not match ${ENGINE_NAME_PATTERN}`);
   }
+  // #357: input contract warnings (x-input-type, x-allowed, description, default). Warnings
+  // only: they never change the verdict, exactly like the Python SDK's validate and probe.
+  warnings.push(...workflowInputWarnings(parsed.data.input_schema).map((warning) => warning.message));
   return {
     valid: errors.length === 0,
     errors,

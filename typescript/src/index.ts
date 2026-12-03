@@ -231,6 +231,34 @@ export {
 } from "./check-verdict.js";
 export { MODEL_CHECK_FLOOR_GROUP_TEST_VECTORS } from "./model-check-floor-group-vectors.js";
 export {
+  ALLOWED_MARK,
+  ENGINE_INJECTED_MARK,
+  FILE_FORMAT,
+  INPUT_TYPE_MARK,
+  PLATFORM_FILLED_INPUTS,
+  WORKFLOW_INPUT_OPERATORS,
+  WORKFLOW_INPUT_TYPES,
+  WORKFLOW_INPUT_TYPES_VERSION,
+  WORKFLOW_INPUT_VERDICT_OPERATORS,
+  WORKFLOW_INPUT_WARNING_CODES,
+  TekkWorkflowInputTypeEnum,
+  WorkflowInputField,
+  jsonEqual,
+  jsonText,
+  workflowInputTypeOf,
+  workflowInputVerdictTypeOf,
+  workflowInputWarnings,
+} from "./workflow-inputs.js";
+export type {
+  TekkWorkflowInputType,
+  TekkWorkflowInputVerdictType,
+  WorkflowOperatorSpec,
+  WorkflowInputOptions,
+  WorkflowInputTypeSpec,
+  WorkflowInputWarning,
+  WorkflowInputWarningCode,
+} from "./workflow-inputs.js";
+export {
   MIN_SURFACE_VERTICES,
   SURFACE_MAX_VERTICES,
   SURFACE_SPLIT_ERROR_CODES,
