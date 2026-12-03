@@ -1,17 +1,15 @@
 /**
- * Browser safety of `@betekk/canvastekk-workflow-sdk/workflow-inputs` (#357).
+ * Browser safety of the SDK's workflow-inputs (#357) and surface-triangles (#360) subpaths.
  *
  * The root export pulls in Node-only SDK modules and tsup's node-platform ESM shims, so
- * browser consumers import this subpath instead. Three guards:
+ * browser consumers import these subpaths instead. Three guards:
  *
- * 1. the source import graph reachable from the entry imports only zod, the JSON copy and
- *    relative files (so never `node:` or a Node-only SDK module);
+ * 1. the workflow-inputs source import graph reaches only zod and browser-safe SDK files;
  * 2. the package wiring: the `exports` entry, the sequential browser build and its config;
  * 3. a real browser bundle (esbuild, `platform: "browser"`, IIFE) executed in a bare `vm`
  *    context with no `require`, `process` or `Buffer` in scope, running every shared vector.
  *
- * Plus, whenever a build is present, the shipped `dist/workflow-inputs.*` files are checked
- * (CI checks them again after its build through scripts/pack-test.sh).
+ * CI checks the shipped files after the build through scripts/pack-test.sh.
  */
 import { buildSync as esbuildSync } from "esbuild";
 import { existsSync, readFileSync } from "node:fs";
@@ -20,6 +18,8 @@ import { fileURLToPath } from "node:url";
 import { createContext, runInContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 
+import splitVectors from "../src/surface-triangles-vectors.json" with { type: "json" };
+import type * as SurfaceTriangles from "../src/surface-triangles.js";
 import vectors from "../src/workflow-input-vectors.json" with { type: "json" };
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -77,14 +77,14 @@ interface BrowserApi {
   WorkflowInputBuilder: Record<string, (description: string, options: Record<string, unknown>) => unknown>;
 }
 
-function bundleForBrowser(): string {
+function bundleForBrowser(entry: string, globalName: string): string {
   const result = esbuildSync({
-    entryPoints: [ENTRY],
+    entryPoints: [entry],
     bundle: true,
     format: "iife",
     platform: "browser",
     target: "es2022",
-    globalName: "WorkflowInputs",
+    globalName,
     write: false,
     logLevel: "silent",
   });
@@ -110,29 +110,36 @@ describe("workflow-inputs import graph", () => {
   });
 });
 
-describe("the subpath is wired for the browser", () => {
+describe("the subpaths are wired for the browser", () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
     exports: Record<string, unknown>;
     scripts: Record<string, string>;
   };
 
-  it("exports ./workflow-inputs with types, import and require", () => {
-    expect(pkg.exports["./workflow-inputs"]).toEqual({
-      types: "./dist/workflow-inputs.d.ts",
-      import: "./dist/workflow-inputs.js",
-      require: "./dist/workflow-inputs.cjs",
+  it.each(["workflow-inputs", "surface-triangles"])("exports ./%s with types, import and require", (entry) => {
+    expect(pkg.exports[`./${entry}`]).toEqual({
+      types: `./dist/${entry}.d.ts`,
+      import: `./dist/${entry}.js`,
+      require: `./dist/${entry}.cjs`,
     });
     expect(pkg.exports["."]).toBeDefined();
     expect(pkg.exports["./express"]).toBeDefined();
   });
 
-  it("builds it in a second, sequential browser run", () => {
-    expect(pkg.scripts.build).toBe("tsup && tsup --config tsup.workflow-inputs.config.ts");
-    const config = readFileSync(join(ROOT, "tsup.workflow-inputs.config.ts"), "utf8");
-    expect(config).toMatch(/entry:\s*\["src\/workflow-inputs\.ts"\]/);
+  it("builds both browser entries sequentially after the main build", () => {
+    expect(pkg.scripts.build.split(/\s*&&\s*/)).toEqual([
+      "tsup",
+      "tsup --config tsup.workflow-inputs.config.ts",
+      "tsup --config tsup.surface-triangles.config.ts",
+    ]);
+  });
+
+  it.each(["workflow-inputs", "surface-triangles"])("configures %s for the browser", (entry) => {
+    const config = readFileSync(join(ROOT, `tsup.${entry}.config.ts`), "utf8");
+    expect(config).toContain(`entry: ["src/${entry}.ts"]`);
     expect(config).toMatch(/platform:\s*"browser"/);
     expect(config).toMatch(/target:\s*"es2022"/);
-    expect(config).toMatch(/clean:\s*false/); // the main run cleans; a second clean would race it
+    expect(config).toMatch(/clean:\s*false/); // only the main run may clean dist/
   });
 });
 
@@ -142,7 +149,7 @@ describe("a real browser bundle", () => {
   let code = "";
   let bundleError: unknown = null;
   try {
-    code = bundleForBrowser();
+    code = bundleForBrowser(ENTRY, "WorkflowInputs");
   } catch (error) {
     bundleError = error;
   }
@@ -178,6 +185,28 @@ describe("a real browser bundle", () => {
       expect(api.workflowInputWarnings({ type: "object", properties: { [testCase.input]: schema } }), label).toEqual(
         testCase.warnings.map((w) => ({ code: w.code, input: testCase.input, message: w.message })),
       );
+    }
+  });
+});
+
+describe("the surface-triangles browser bundle", () => {
+  it("runs all shared split vectors without Node built-ins", () => {
+    const code = bundleForBrowser(join(SRC, "surface-triangles.ts"), "SurfaceTriangles");
+    expect(code).not.toMatch(/node:|\brequire\(/);
+    const context = createContext({});
+    runInContext(code, context, { filename: "surface-triangles.browser.js" });
+    const api = context.SurfaceTriangles as typeof SurfaceTriangles;
+    expect(api.SURFACE_TRIANGLE_TEST_VECTORS).toEqual(splitVectors);
+
+    for (const testCase of splitVectors.cases) {
+      const outline = testCase.points.map(([x, y, z]) => ({ x: x!, y: y!, z: z! }));
+      if (testCase.expected) {
+        expect(api.splitIntoTriangles(outline), testCase.name).toEqual(testCase.expected);
+      } else {
+        expect(() => api.splitIntoTriangles(outline), testCase.name).toThrow(
+          expect.objectContaining({ name: "SurfaceSplitError", code: testCase.error }),
+        );
+      }
     }
   });
 });

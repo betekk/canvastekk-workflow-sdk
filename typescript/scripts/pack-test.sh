@@ -56,3 +56,32 @@ for (const file of ['workflow-inputs.js', 'workflow-inputs.cjs', 'workflow-input
 }
 console.log('./workflow-inputs subpath import OK (browser build, no node: imports)');
 ")
+
+# Exercise both runtime exports of ./surface-triangles from the installed tarball.
+(cd "$WORK" && node --input-type=module -e "
+import { deepStrictEqual, doesNotMatch, ok } from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const specifier = '@betekk/canvastekk-workflow-sdk/surface-triangles';
+const esm = await import(specifier);
+const cjs = require(specifier);
+for (const { splitIntoTriangles, SURFACE_TRIANGLE_TEST_VECTORS } of [esm, cjs]) {
+  const vector = SURFACE_TRIANGLE_TEST_VECTORS.cases.find(({ expected }) => expected);
+  const outline = vector.points.map(([x, y, z]) => ({ x, y, z }));
+  deepStrictEqual(splitIntoTriangles(outline), vector.expected);
+}
+const { types } = require('$PKG/package.json').exports['./surface-triangles'];
+ok(readFileSync('$PKG/' + types, 'utf8').includes('splitIntoTriangles'));
+doesNotMatch(readFileSync(new URL(import.meta.resolve(specifier)), 'utf8'), /node:/);
+doesNotMatch(readFileSync(require.resolve(specifier), 'utf8'), /node:/);
+console.log('./surface-triangles ESM, CommonJS and declarations OK (no node: imports)');
+")
+
+# Resolve the public subpath from the installed package with a browser bundler.
+ESBUILD="$PWD/node_modules/.bin/esbuild"
+(cd "$WORK" && "$ESBUILD" --bundle --platform=browser --target=es2022 --format=esm \
+  --outfile=surface-triangles.browser.js --log-level=warning <<'JS'
+export { splitIntoTriangles, SURFACE_TRIANGLE_TEST_VECTORS } from "@betekk/canvastekk-workflow-sdk/surface-triangles";
+JS
+)
