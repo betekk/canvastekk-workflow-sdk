@@ -363,9 +363,8 @@ function declaredDifference(start: Schema, node: Schema, path: string): boolean 
 }
 
 /** Backfill operators named by the other side only when our schema declares their keyword. */
-function completeAllowed(schema: Schema, allowed: Schema, other: Schema): Schema {
+function completeAllowed(schema: Schema, allowed: Schema, other: Schema, inputType: TekkWorkflowInputType | null): Schema {
   const complete = { ...allowed };
-  const inputType = workflowInputTypeOf(schema);
   for (const operator of OPERATOR_NAMES as TekkCheckOperator[]) {
     if (Object.hasOwn(other, operator) && !Object.hasOwn(complete, operator)) {
       const { value, present } = getPath(schema, keywordPath(operator, inputType), true);
@@ -394,7 +393,10 @@ export function workflowInputContractDifferences(startProperty: unknown, nodePro
   const startAllowed = getPath(startProperty, ALLOWED_MARK, true).value;
   const nodeAllowed = getPath(nodeProperty, ALLOWED_MARK, true).value;
   const allowedDiffers = isRecord(startAllowed) && isRecord(nodeAllowed)
-    ? !jsonEqual(completeAllowed(startProperty, startAllowed, nodeAllowed), completeAllowed(nodeProperty, nodeAllowed, startAllowed))
+    ? !jsonEqual(
+        completeAllowed(startProperty, startAllowed, nodeAllowed, startType),
+        completeAllowed(nodeProperty, nodeAllowed, startAllowed, nodeType),
+      )
     : declaredDifference(startProperty, nodeProperty, ALLOWED_MARK);
   if (allowedDiffers) differences.push(ALLOWED_MARK);
 

@@ -390,16 +390,28 @@ def _declared_difference(start: Mapping[str, Any], node: Mapping[str, Any], path
     return start_present and node_present and not json_equal(start_value, node_value)
 
 
-def _complete_allowed(schema: Mapping[str, Any], other: Mapping[str, Any]) -> dict[str, Any]:
+def _wiring_input_type(schema: Mapping[str, Any]) -> TekkWorkflowInputTypeEnum | None:
+    try:
+        return workflow_input_type_of(schema)
+    except TypeError:
+        # A malformed type list can contain objects or arrays. It has no resolved type.
+        return None
+
+
+def _complete_allowed(
+    schema: Mapping[str, Any],
+    allowed: Mapping[str, Any],
+    other: Mapping[str, Any],
+    input_type: TekkWorkflowInputTypeEnum | None,
+) -> dict[str, Any]:
     """Backfill operators named by the other side only when our schema declares their keyword."""
-    allowed = dict(schema[ALLOWED_MARK])
-    input_type = workflow_input_type_of(schema)
+    complete = dict(allowed)
     for operator in other:
-        if operator in WORKFLOW_INPUT_OPERATORS and operator not in allowed:
+        if operator in WORKFLOW_INPUT_OPERATORS and operator not in complete:
             value, present = _get_path(schema, _keyword_path(operator, input_type))
             if present:
-                allowed[operator] = value
-    return allowed
+                complete[operator] = value
+    return complete
 
 
 def workflow_input_contract_differences(start_property: Any, node_property: Any) -> list[str]:
@@ -411,8 +423,8 @@ def workflow_input_contract_differences(start_property: Any, node_property: Any)
     """
     if not isinstance(start_property, Mapping) or not isinstance(node_property, Mapping):
         return []
-    start_type = workflow_input_type_of(start_property)
-    node_type = workflow_input_type_of(node_property)
+    start_type = _wiring_input_type(start_property)
+    node_type = _wiring_input_type(node_property)
     differences: list[str] = []
     if _declared_difference(start_property, node_property, INPUT_TYPE_MARK) or (
         start_type is not None and node_type is not None and start_type != node_type
@@ -422,7 +434,10 @@ def workflow_input_contract_differences(start_property: Any, node_property: Any)
     start_allowed = start_property.get(ALLOWED_MARK)
     node_allowed = node_property.get(ALLOWED_MARK)
     if isinstance(start_allowed, Mapping) and isinstance(node_allowed, Mapping):
-        if not json_equal(_complete_allowed(start_property, node_allowed), _complete_allowed(node_property, start_allowed)):
+        if not json_equal(
+            _complete_allowed(start_property, start_allowed, node_allowed, start_type),
+            _complete_allowed(node_property, node_allowed, start_allowed, node_type),
+        ):
             differences.append(ALLOWED_MARK)
     elif _declared_difference(start_property, node_property, ALLOWED_MARK):
         differences.append(ALLOWED_MARK)

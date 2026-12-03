@@ -3783,6 +3783,13 @@
       "copy": {}
     },
     {
+      "name": "malformed type declaration leaves shared limits comparable",
+      "start": {"type": ["number", {}], "maximum": 8},
+      "node": {"type": "number", "x-input-type": "NUMBER", "maximum": 9},
+      "differences": ["maximum"],
+      "copy": {"x-input-type": "NUMBER", "maximum": 9}
+    },
+    {
       "name": "missing or boolean property schema has no copy",
       "start": null,
       "node": false,
