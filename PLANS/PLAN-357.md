@@ -190,14 +190,16 @@
 
 ### Phase 5: Parity (ticket part 5)
 
-- [ ] **5.1** Add byte-identical copy tests (TS copies vs the Python data file and vectors) and the `workflow_inputs.py ↔ workflow-inputs.ts` row in `python/tests/test_parity.py`'s `MIRROR_PAIRS` with commented asymmetries.
+- [x] **5.1** Add byte-identical copy tests (TS copies vs the Python data file and vectors) and the `workflow_inputs.py ↔ workflow-inputs.ts` row in `python/tests/test_parity.py`'s `MIRROR_PAIRS` with commented asymmetries.
     — **Why:** AC1 and the repo's mirror-module parity rule.
     — **Done when:** changing one byte of a copy fails a test; the parity drift alarm passes.
     — **Consumers affected:** both test suites.
-- [ ] **5.2** Run the same vectors in both languages (already in 2.5 and 3.4) and record identical results; add the helper-output parity assertions.
+    — **Done:** the byte-identical copy tests landed with the TS suite in Phase 3 (3.4): both JSON copies are compared with Buffer.equals against the Python package files; added the workflow_inputs.py to workflow-inputs.ts row (16 mirrored names) to MIRROR_PAIRS with two commented asymmetries (load_workflow_input_types; WorkflowInputWarning is a dataclass in Python and an interface in TypeScript); files: python/tests/test_parity.py, typescript/tests/workflow-inputs.test.ts; fixes: none
+- [x] **5.2** Run the same vectors in both languages (already in 2.5 and 3.4) and record identical results; add the helper-output parity assertions.
     — **Why:** "identical input types, warnings and messages for the shared vectors".
     — **Done when:** both suites report the same case count and pass.
     — **Consumers affected:** none new.
+    — **Done:** both suites run the same 180 vectors (2.5 and 3.4) with helper outputs pinned to one expected schema; cross-language record: dumps of every result from Python (source) and Node (built dist/workflow-inputs.js) are byte-identical, sha256 528dcd2c (180 cases, 140 warnings); files: PLANS/PLAN-357.md (recorded for the PR); fixes: none
 
 ### Phase 6: Upgrade safety (ticket "Upgrade safety" + registry survey)
 
@@ -286,3 +288,4 @@
 - LOG full gate (Phase 3): anchor — `typescript/src/index.ts` (package entry point) and the TS probe.
 - GATE e749e15 tier=full lint=t typecheck=t build=t unit=t e2e=n.a
 - LOG full gate (Phase 4): anchor — `typescript/package.json` (exports, devDependencies, build script) and the build config; `scripts/pack-test.sh` run too.
+- GATE 72e8a1a tier=full lint=t typecheck=t build=t unit=t e2e=n.a

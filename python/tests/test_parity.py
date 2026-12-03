@@ -96,6 +96,27 @@ MIRROR_PAIRS: dict[tuple[str, str], dict[str, str]] = {
         "SURFACE_BUNDLE_SOURCE_IFC": "SURFACE_BUNDLE_SOURCE_IFC",
         "SURFACE_BUNDLE_SOURCE_USER": "SURFACE_BUNDLE_SOURCE_USER",
     },
+    # #357 workflow input contract: one data file (byte-identical TS copy), mirrored names,
+    # and identical input types, warnings and messages for the shared vectors.
+    ("workflow_inputs.py", "workflow-inputs.ts"): {
+        "INPUT_TYPE_MARK": "INPUT_TYPE_MARK",
+        "ALLOWED_MARK": "ALLOWED_MARK",
+        "ENGINE_INJECTED_MARK": "ENGINE_INJECTED_MARK",
+        "FILE_FORMAT": "FILE_FORMAT",
+        "PLATFORM_FILLED_INPUTS": "PLATFORM_FILLED_INPUTS",
+        "WORKFLOW_INPUT_TYPES": "WORKFLOW_INPUT_TYPES",
+        "WORKFLOW_INPUT_OPERATORS": "WORKFLOW_INPUT_OPERATORS",
+        "WORKFLOW_INPUT_TYPES_VERSION": "WORKFLOW_INPUT_TYPES_VERSION",
+        "WORKFLOW_INPUT_VERDICT_OPERATORS": "WORKFLOW_INPUT_VERDICT_OPERATORS",
+        "WORKFLOW_INPUT_WARNING_CODES": "WORKFLOW_INPUT_WARNING_CODES",
+        "TekkWorkflowInputTypeEnum": "TekkWorkflowInputTypeEnum",
+        "WorkflowInputField": "WorkflowInputField",
+        "json_text": "jsonText",
+        "json_equal": "jsonEqual",
+        "workflow_input_type_of": "workflowInputTypeOf",
+        "workflow_input_verdict_type_of": "workflowInputVerdictTypeOf",
+        "workflow_input_warnings": "workflowInputWarnings",
+    },
 }
 
 # Documented asymmetries inside the mirror modules. Adding an entry here
@@ -118,6 +139,10 @@ PY_ONLY = {
     # #353 loaders: py reads the packaged schema file; ts embeds it as a constant (TS_ONLY below).
     "load_point_cloud_check_schema",
     "load_surface_bundle_schema",
+    # #357: py reads the packaged contract file on demand; ts imports the byte-identical JSON copy.
+    "load_workflow_input_types",
+    # #357: py warning entries are a frozen dataclass; the ts shape is an interface (type-only export).
+    "WorkflowInputWarning",
 }
 TS_ONLY = {
     # exported by #237 for the probe wiring; py keeps _version_tuple private (visibility asymmetry, accepted).
