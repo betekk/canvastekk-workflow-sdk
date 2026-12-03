@@ -161,6 +161,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isPlatformFilled(name: string, property: unknown): boolean {
+  return PLATFORM_FILLED_INPUTS.has(name) || (isRecord(property) && Boolean(property[ENGINE_INJECTED_MARK]));
+}
+
 function spec(inputType: TekkWorkflowInputType): Readonly<WorkflowInputTypeSpec> {
   return WORKFLOW_INPUT_TYPES[inputType];
 }
@@ -695,9 +699,8 @@ function defaultWarnings(name: string, schema: Schema, inputType: TekkWorkflowIn
 function inputWarnings(name: string, schema: Schema): WorkflowInputWarning[] {
   try {
     const out: WorkflowInputWarning[] = [];
-    const platformFilled = PLATFORM_FILLED_INPUTS.has(name) || Boolean(schema[ENGINE_INJECTED_MARK]);
     const inputType = workflowInputTypeOf(schema);
-    if (!platformFilled) {
+    if (!isPlatformFilled(name, schema)) {
       out.push(...inputTypeWarnings(name, schema));
       if (ALLOWED_MARK in schema) out.push(...allowedWarnings(name, schema, inputType));
       out.push(...verdictFitWarnings(name, schema));
@@ -783,7 +786,9 @@ function inputProperties(schema: Schema): Schema {
 }
 
 function nameList(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((name) => typeof name === "string") && new Set(value).size === value.length;
+  if (!Array.isArray(value)) return false;
+  const names = new Set(value);
+  return names.size === value.length && [...names].every((name) => typeof name === "string");
 }
 
 function requirementWarning(code: WorkflowInputWarningCode, path: string, message: string, input = ""): WorkflowInputWarning {
@@ -795,11 +800,8 @@ function checkRequirementNames(names: string[], properties: Schema, path: string
   for (const name of new Set(names)) {
     if (!Object.hasOwn(properties, name)) {
       warnings.push(requirementWarning("requirement_unknown_input", path, `unknown input ${jsonText(name)}.`, name));
-    } else {
-      const property = properties[name];
-      if (PLATFORM_FILLED_INPUTS.has(name) || (isRecord(property) && property[ENGINE_INJECTED_MARK] === true)) {
-        warnings.push(requirementWarning("requirement_non_user_input", path, `input ${jsonText(name)} is filled by the platform or engine.`, name));
-      }
+    } else if (isPlatformFilled(name, properties[name])) {
+      warnings.push(requirementWarning("requirement_non_user_input", path, `input ${jsonText(name)} is filled by the platform or engine.`, name));
     }
   }
   return warnings;

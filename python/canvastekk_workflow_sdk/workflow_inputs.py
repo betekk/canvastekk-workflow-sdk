@@ -135,6 +135,10 @@ _INPUT_TYPE_NAMES = list(TekkWorkflowInputTypeEnum.__members__)
 _OPERATOR_NAMES = list(WORKFLOW_INPUT_OPERATORS)
 
 
+def _is_platform_filled(name: str, prop: Any) -> bool:
+    return name in PLATFORM_FILLED_INPUTS or (isinstance(prop, Mapping) and bool(prop.get(ENGINE_INJECTED_MARK)))
+
+
 def _input_type_spec(input_type: TekkWorkflowInputTypeEnum) -> Mapping[str, Any]:
     return WORKFLOW_INPUT_TYPES[input_type.value]
 
@@ -778,9 +782,8 @@ def _default_warnings(name: str, schema: Mapping[str, Any], input_type: TekkWork
 def _input_warnings(name: str, schema: Mapping[str, Any]) -> list[WorkflowInputWarning]:
     try:
         out: list[WorkflowInputWarning] = []
-        platform_filled = name in PLATFORM_FILLED_INPUTS or bool(schema.get(ENGINE_INJECTED_MARK))
         input_type = workflow_input_type_of(schema)
-        if not platform_filled:
+        if not _is_platform_filled(name, schema):
             out.extend(_input_type_warnings(name, schema))
             if ALLOWED_MARK in schema:
                 out.extend(_allowed_warnings(name, schema, input_type))
@@ -912,12 +915,10 @@ def _check_requirement_names(
     for name in dict.fromkeys(names):
         if name not in properties:
             warnings.append(_requirement_warning("requirement_unknown_input", path, f"unknown input {json_text(name)}.", name))
-        else:
-            prop = properties[name]
-            if name in PLATFORM_FILLED_INPUTS or (isinstance(prop, Mapping) and prop.get(ENGINE_INJECTED_MARK) is True):
-                warnings.append(_requirement_warning(
-                    "requirement_non_user_input", path, f"input {json_text(name)} is filled by the platform or engine.", name,
-                ))
+        elif _is_platform_filled(name, properties[name]):
+            warnings.append(_requirement_warning(
+                "requirement_non_user_input", path, f"input {json_text(name)} is filled by the platform or engine.", name,
+            ))
     return warnings
 
 
@@ -948,7 +949,7 @@ def _parse_requirements(schema: Mapping[str, Any]) -> tuple[list[_RequirementRul
             rules.append(_RequirementRule(keyword, groups))
     if "dependentRequired" in schema:
         dependencies = schema["dependentRequired"]
-        if not isinstance(dependencies, Mapping):
+        if not isinstance(dependencies, Mapping) or not all(isinstance(name, str) for name in dependencies):
             warnings.append(_requirement_warning("requirement_invalid", "dependentRequired", "expected an object mapping input names to required groups."))
         else:
             # Match JavaScript's string sort, including astral characters.

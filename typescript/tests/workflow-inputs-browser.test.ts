@@ -230,6 +230,8 @@ describe("a real browser bundle", () => {
     }
     const schema = { properties: requirementVectors.properties, anyOf: [{ required: ["a"] }] };
     expect(api.validateWorkflowInputRequirements(schema, { a: undefined }).valid).toBe(false);
+    const sparse = { ...schema, anyOf: [{ required: Array<string>(1) }] };
+    expect(api.workflowInputWarnings(sparse, { start: true })[0].code).toBe("requirement_invalid");
   });
 });
 

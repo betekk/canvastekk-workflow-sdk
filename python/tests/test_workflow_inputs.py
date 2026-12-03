@@ -173,6 +173,11 @@ def test_start_requirement_vectors(case: dict) -> None:
     }
 
 
+def test_start_requirement_lint_rejects_non_string_python_mapping_keys() -> None:
+    (warning,) = workflow_input_warnings({"dependentRequired": {1: []}}, start=True)
+    assert warning.code == "requirement_invalid"
+
+
 def test_vectors_cover_the_tickets_list() -> None:
     cases = {case["name"]: case for case in VECTORS}
     declared_valid = {case["input_type"] for case in cases.values() if case["name"].startswith("type_") and not case["warnings"]}
