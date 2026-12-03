@@ -102,10 +102,11 @@
     — **Done when:** `grep` for each new module name finds it in the root README and its language README.
     — **Consumers affected:** node authors.
     — **Done:** root README gains the published-schema sentence and a Surface deviation section; both language READMEs gain three sections (result body, bundle, splitter) with import lines; files: `README.md`, `python/README.md`, `typescript/README.md`; fixes: none
-- [ ] **4.2** Run the full gate (ruff, pytest, eslint, tsc, vitest, tsup build, pack-test) on the final tree and record the memo.
+- [x] **4.2** Run the full gate (ruff, pytest, eslint, tsc, vitest, tsup build, pack-test) on the final tree and record the memo.
     — **Why:** the ticket exit gate is `tier=full`.
     — **Done when:** every gate command exits 0 on the pushed SHA.
     — **Consumers affected:** PR review, release.
+    — **Done:** full gate green on dcb813c (ruff, pytest 1655, eslint, tsc, vitest 742, tsup build, pack-test) and again on the review-fix tree cef9783 (pytest 1658); files: none (gate run); fixes: two Minor code-review findings (splitter: a huge int now raises INVALID_POINT instead of OverflowError; bin index: a non-number returns None like the TypeScript twin)
 
 ## Technical Notes
 
@@ -132,3 +133,6 @@ GATE 69112f4 tier=full lint=t typecheck=t build=t unit=t e2e=n.a
 LOG full gate: Phase 2 touched the package entry point `typescript/src/index.ts` (critical-area anchor)
 GATE 434870d tier=full lint=t typecheck=t build=t unit=t e2e=n.a
 LOG full gate: Phase 3 touched the package entry point `typescript/src/index.ts` (critical-area anchor)
+GATE dcb813c tier=full lint=t typecheck=t build=t unit=t e2e=n.a
+GATE cef9783 tier=full lint=t typecheck=t build=t unit=t e2e=n.a
+LOG review fix: re-gated full after two Minor code-review findings (splitter huge int, bin index parity); ticket exit gate ran on dcb813c and again on cef9783
