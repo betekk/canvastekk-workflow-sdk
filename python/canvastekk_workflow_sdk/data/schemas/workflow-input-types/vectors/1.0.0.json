@@ -1,0 +1,3731 @@
+{
+  "version": "1.0.0",
+  "description": "Shared workflow-input vectors (#357): schema + default -> expected input type, warnings and messages. Python and TypeScript both run every case and must produce exactly these results. helper cases also pin the exact schema each WorkflowInputField helper writes. Expected values are authored from the contract, not from an implementation.",
+  "cases": [
+    {
+      "name": "type_number_valid",
+      "input": "min_confidence",
+      "schema": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 1,
+        "default": 0.6,
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {
+          "GT": 0,
+          "LTE": 1
+        }
+      },
+      "input_type": "NUMBER",
+      "warnings": []
+    },
+    {
+      "name": "type_integer_valid",
+      "input": "count",
+      "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10,
+        "default": 5,
+        "description": "What the user should enter.",
+        "x-input-type": "INTEGER",
+        "x-allowed": {
+          "GTE": 1,
+          "LTE": 10
+        }
+      },
+      "input_type": "INTEGER",
+      "warnings": []
+    },
+    {
+      "name": "type_boolean_valid",
+      "input": "verbose",
+      "schema": {
+        "type": "boolean",
+        "default": true,
+        "description": "What the user should enter.",
+        "x-input-type": "BOOLEAN",
+        "x-allowed": {}
+      },
+      "input_type": "BOOLEAN",
+      "warnings": []
+    },
+    {
+      "name": "type_choice_valid",
+      "input": "level",
+      "schema": {
+        "type": "string",
+        "enum": [
+          "low",
+          "high"
+        ],
+        "default": "low",
+        "description": "What the user should enter.",
+        "x-input-type": "CHOICE",
+        "x-allowed": {
+          "IN": [
+            "low",
+            "high"
+          ]
+        }
+      },
+      "input_type": "CHOICE",
+      "warnings": []
+    },
+    {
+      "name": "type_text_valid",
+      "input": "label",
+      "schema": {
+        "type": "string",
+        "default": "a",
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT",
+        "x-allowed": {}
+      },
+      "input_type": "TEXT",
+      "warnings": []
+    },
+    {
+      "name": "type_text_not_in_valid",
+      "input": "label",
+      "schema": {
+        "type": "string",
+        "not": {
+          "const": ""
+        },
+        "default": "a",
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT",
+        "x-allowed": {
+          "NE": ""
+        }
+      },
+      "input_type": "TEXT",
+      "warnings": []
+    },
+    {
+      "name": "type_text_list_valid",
+      "input": "tags",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "default": [
+          "a"
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST",
+        "x-allowed": {}
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": []
+    },
+    {
+      "name": "type_text_list_in_valid",
+      "input": "tags",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "a",
+            "b"
+          ]
+        },
+        "default": [
+          "a"
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST",
+        "x-allowed": {
+          "IN": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": []
+    },
+    {
+      "name": "type_file_valid",
+      "input": "model_file",
+      "schema": {
+        "type": "integer",
+        "format": "cds-file-id",
+        "description": "What the user should enter.",
+        "x-input-type": "FILE",
+        "x-allowed": {}
+      },
+      "input_type": "FILE",
+      "warnings": []
+    },
+    {
+      "name": "type_file_list_valid",
+      "input": "model_files",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "format": "cds-file-id"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "FILE_LIST",
+        "x-allowed": {}
+      },
+      "input_type": "FILE_LIST",
+      "warnings": []
+    },
+    {
+      "name": "infer_number",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "description": "What the user should enter."
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "input_type_missing",
+          "message": "Input 'x' has no x-input-type; NUMBER fits its schema."
+        }
+      ]
+    },
+    {
+      "name": "infer_integer",
+      "input": "x",
+      "schema": {
+        "type": "integer",
+        "description": "What the user should enter."
+      },
+      "input_type": "INTEGER",
+      "warnings": [
+        {
+          "code": "input_type_missing",
+          "message": "Input 'x' has no x-input-type; INTEGER fits its schema."
+        }
+      ]
+    },
+    {
+      "name": "infer_number_or_integer",
+      "input": "x",
+      "schema": {
+        "type": [
+          "number",
+          "integer"
+        ],
+        "description": "What the user should enter."
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "input_type_missing",
+          "message": "Input 'x' has no x-input-type; NUMBER fits its schema."
+        }
+      ]
+    },
+    {
+      "name": "infer_boolean",
+      "input": "x",
+      "schema": {
+        "type": "boolean",
+        "description": "What the user should enter."
+      },
+      "input_type": "BOOLEAN",
+      "warnings": [
+        {
+          "code": "input_type_missing",
+          "message": "Input 'x' has no x-input-type; BOOLEAN fits its schema."
+        }
+      ]
+    },
+    {
+      "name": "infer_choice",
+      "input": "x",
+      "schema": {
+        "type": "string",
+        "enum": [
+          "a",
+          "b"
+        ],
+        "description": "What the user should enter."
+      },
+      "input_type": "CHOICE",
+      "warnings": [
+        {
+          "code": "input_type_missing",
+          "message": "Input 'x' has no x-input-type; CHOICE fits its schema."
+        }
+      ]
+    },
+    {
+      "name": "infer_text",
+      "input": "x",
+      "schema": {
+        "type": "string",
+        "description": "What the user should enter."
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "input_type_missing",
+          "message": "Input 'x' has no x-input-type; TEXT fits its schema."
+        }
+      ]
+    },
+    {
+      "name": "infer_text_list",
+      "input": "x",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "What the user should enter."
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "input_type_missing",
+          "message": "Input 'x' has no x-input-type; TEXT_LIST fits its schema."
+        }
+      ]
+    },
+    {
+      "name": "infer_file_integer",
+      "input": "x",
+      "schema": {
+        "type": "integer",
+        "format": "cds-file-id",
+        "description": "What the user should enter."
+      },
+      "input_type": "FILE",
+      "warnings": [
+        {
+          "code": "input_type_missing",
+          "message": "Input 'x' has no x-input-type; FILE fits its schema."
+        }
+      ]
+    },
+    {
+      "name": "infer_file_string",
+      "input": "x",
+      "schema": {
+        "type": "string",
+        "format": "cds-file-id",
+        "description": "What the user should enter."
+      },
+      "input_type": "FILE",
+      "warnings": [
+        {
+          "code": "input_type_missing",
+          "message": "Input 'x' has no x-input-type; FILE fits its schema."
+        }
+      ]
+    },
+    {
+      "name": "infer_file_list",
+      "input": "x",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "format": "cds-file-id"
+        },
+        "description": "What the user should enter."
+      },
+      "input_type": "FILE_LIST",
+      "warnings": [
+        {
+          "code": "input_type_missing",
+          "message": "Input 'x' has no x-input-type; FILE_LIST fits its schema."
+        }
+      ]
+    },
+    {
+      "name": "operator_gt_on_number",
+      "input": "value",
+      "schema": {
+        "type": "number",
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {
+          "GT": 0
+        },
+        "exclusiveMinimum": 0
+      },
+      "input_type": "NUMBER",
+      "warnings": []
+    },
+    {
+      "name": "operator_gte_on_number",
+      "input": "value",
+      "schema": {
+        "type": "number",
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {
+          "GTE": 0
+        },
+        "minimum": 0
+      },
+      "input_type": "NUMBER",
+      "warnings": []
+    },
+    {
+      "name": "operator_lt_on_number",
+      "input": "value",
+      "schema": {
+        "type": "number",
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {
+          "LT": 10
+        },
+        "exclusiveMaximum": 10
+      },
+      "input_type": "NUMBER",
+      "warnings": []
+    },
+    {
+      "name": "operator_lte_on_number",
+      "input": "value",
+      "schema": {
+        "type": "number",
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {
+          "LTE": 10
+        },
+        "maximum": 10
+      },
+      "input_type": "NUMBER",
+      "warnings": []
+    },
+    {
+      "name": "operator_eq_on_number",
+      "input": "value",
+      "schema": {
+        "type": "number",
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {
+          "EQ": 1
+        },
+        "const": 1
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "allowed_fixed_input",
+          "message": "Input 'value' x-allowed EQ 1 fixes the input; a fixed input is not really an input."
+        }
+      ]
+    },
+    {
+      "name": "operator_ne_on_number",
+      "input": "value",
+      "schema": {
+        "type": "number",
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {
+          "NE": 1
+        },
+        "not": {
+          "const": 1
+        }
+      },
+      "input_type": "NUMBER",
+      "warnings": []
+    },
+    {
+      "name": "operator_in_on_number",
+      "input": "value",
+      "schema": {
+        "type": "number",
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {
+          "IN": [
+            "a",
+            "b"
+          ]
+        },
+        "enum": [
+          "a",
+          "b"
+        ]
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed IN does not fit a NUMBER input; allowed: GT, GTE, LT, LTE, NOT_IN, EQ, NE."
+        }
+      ]
+    },
+    {
+      "name": "operator_not_in_on_number",
+      "input": "value",
+      "schema": {
+        "type": "number",
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {
+          "NOT_IN": [
+            "a",
+            "b"
+          ]
+        },
+        "not": {
+          "enum": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "input_type": "NUMBER",
+      "warnings": []
+    },
+    {
+      "name": "operator_gt_on_integer",
+      "input": "value",
+      "schema": {
+        "type": "integer",
+        "description": "What the user should enter.",
+        "x-input-type": "INTEGER",
+        "x-allowed": {
+          "GT": 0
+        },
+        "exclusiveMinimum": 0
+      },
+      "input_type": "INTEGER",
+      "warnings": []
+    },
+    {
+      "name": "operator_gte_on_integer",
+      "input": "value",
+      "schema": {
+        "type": "integer",
+        "description": "What the user should enter.",
+        "x-input-type": "INTEGER",
+        "x-allowed": {
+          "GTE": 0
+        },
+        "minimum": 0
+      },
+      "input_type": "INTEGER",
+      "warnings": []
+    },
+    {
+      "name": "operator_lt_on_integer",
+      "input": "value",
+      "schema": {
+        "type": "integer",
+        "description": "What the user should enter.",
+        "x-input-type": "INTEGER",
+        "x-allowed": {
+          "LT": 10
+        },
+        "exclusiveMaximum": 10
+      },
+      "input_type": "INTEGER",
+      "warnings": []
+    },
+    {
+      "name": "operator_lte_on_integer",
+      "input": "value",
+      "schema": {
+        "type": "integer",
+        "description": "What the user should enter.",
+        "x-input-type": "INTEGER",
+        "x-allowed": {
+          "LTE": 10
+        },
+        "maximum": 10
+      },
+      "input_type": "INTEGER",
+      "warnings": []
+    },
+    {
+      "name": "operator_eq_on_integer",
+      "input": "value",
+      "schema": {
+        "type": "integer",
+        "description": "What the user should enter.",
+        "x-input-type": "INTEGER",
+        "x-allowed": {
+          "EQ": 1
+        },
+        "const": 1
+      },
+      "input_type": "INTEGER",
+      "warnings": [
+        {
+          "code": "allowed_fixed_input",
+          "message": "Input 'value' x-allowed EQ 1 fixes the input; a fixed input is not really an input."
+        }
+      ]
+    },
+    {
+      "name": "operator_ne_on_integer",
+      "input": "value",
+      "schema": {
+        "type": "integer",
+        "description": "What the user should enter.",
+        "x-input-type": "INTEGER",
+        "x-allowed": {
+          "NE": 1
+        },
+        "not": {
+          "const": 1
+        }
+      },
+      "input_type": "INTEGER",
+      "warnings": []
+    },
+    {
+      "name": "operator_in_on_integer",
+      "input": "value",
+      "schema": {
+        "type": "integer",
+        "description": "What the user should enter.",
+        "x-input-type": "INTEGER",
+        "x-allowed": {
+          "IN": [
+            "a",
+            "b"
+          ]
+        },
+        "enum": [
+          "a",
+          "b"
+        ]
+      },
+      "input_type": "INTEGER",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed IN does not fit a INTEGER input; allowed: GT, GTE, LT, LTE, NOT_IN, EQ, NE."
+        }
+      ]
+    },
+    {
+      "name": "operator_not_in_on_integer",
+      "input": "value",
+      "schema": {
+        "type": "integer",
+        "description": "What the user should enter.",
+        "x-input-type": "INTEGER",
+        "x-allowed": {
+          "NOT_IN": [
+            "a",
+            "b"
+          ]
+        },
+        "not": {
+          "enum": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "input_type": "INTEGER",
+      "warnings": []
+    },
+    {
+      "name": "operator_gt_on_boolean",
+      "input": "value",
+      "schema": {
+        "type": "boolean",
+        "description": "What the user should enter.",
+        "x-input-type": "BOOLEAN",
+        "x-allowed": {
+          "GT": 0
+        },
+        "exclusiveMinimum": 0
+      },
+      "input_type": "BOOLEAN",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed GT does not fit a BOOLEAN input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_gte_on_boolean",
+      "input": "value",
+      "schema": {
+        "type": "boolean",
+        "description": "What the user should enter.",
+        "x-input-type": "BOOLEAN",
+        "x-allowed": {
+          "GTE": 0
+        },
+        "minimum": 0
+      },
+      "input_type": "BOOLEAN",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed GTE does not fit a BOOLEAN input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_lt_on_boolean",
+      "input": "value",
+      "schema": {
+        "type": "boolean",
+        "description": "What the user should enter.",
+        "x-input-type": "BOOLEAN",
+        "x-allowed": {
+          "LT": 10
+        },
+        "exclusiveMaximum": 10
+      },
+      "input_type": "BOOLEAN",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed LT does not fit a BOOLEAN input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_lte_on_boolean",
+      "input": "value",
+      "schema": {
+        "type": "boolean",
+        "description": "What the user should enter.",
+        "x-input-type": "BOOLEAN",
+        "x-allowed": {
+          "LTE": 10
+        },
+        "maximum": 10
+      },
+      "input_type": "BOOLEAN",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed LTE does not fit a BOOLEAN input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_eq_on_boolean",
+      "input": "value",
+      "schema": {
+        "type": "boolean",
+        "description": "What the user should enter.",
+        "x-input-type": "BOOLEAN",
+        "x-allowed": {
+          "EQ": true
+        },
+        "const": true
+      },
+      "input_type": "BOOLEAN",
+      "warnings": [
+        {
+          "code": "allowed_fixed_input",
+          "message": "Input 'value' x-allowed EQ true fixes the input; a fixed input is not really an input."
+        }
+      ]
+    },
+    {
+      "name": "operator_ne_on_boolean",
+      "input": "value",
+      "schema": {
+        "type": "boolean",
+        "description": "What the user should enter.",
+        "x-input-type": "BOOLEAN",
+        "x-allowed": {
+          "NE": true
+        },
+        "not": {
+          "const": true
+        }
+      },
+      "input_type": "BOOLEAN",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed NE does not fit a BOOLEAN input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_in_on_boolean",
+      "input": "value",
+      "schema": {
+        "type": "boolean",
+        "description": "What the user should enter.",
+        "x-input-type": "BOOLEAN",
+        "x-allowed": {
+          "IN": [
+            "a",
+            "b"
+          ]
+        },
+        "enum": [
+          "a",
+          "b"
+        ]
+      },
+      "input_type": "BOOLEAN",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed IN does not fit a BOOLEAN input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_not_in_on_boolean",
+      "input": "value",
+      "schema": {
+        "type": "boolean",
+        "description": "What the user should enter.",
+        "x-input-type": "BOOLEAN",
+        "x-allowed": {
+          "NOT_IN": [
+            "a",
+            "b"
+          ]
+        },
+        "not": {
+          "enum": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "input_type": "BOOLEAN",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed NOT_IN does not fit a BOOLEAN input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_gt_on_choice",
+      "input": "value",
+      "schema": {
+        "type": "string",
+        "enum": [
+          "a",
+          "b"
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "CHOICE",
+        "x-allowed": {
+          "GT": 0
+        },
+        "exclusiveMinimum": 0
+      },
+      "input_type": "CHOICE",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed GT does not fit a CHOICE input; allowed: IN, EQ."
+        },
+        {
+          "code": "allowed_missing",
+          "message": "Input 'value' schema enum [\"a\",\"b\"] is not restated in x-allowed (IN)."
+        }
+      ]
+    },
+    {
+      "name": "operator_gte_on_choice",
+      "input": "value",
+      "schema": {
+        "type": "string",
+        "enum": [
+          "a",
+          "b"
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "CHOICE",
+        "x-allowed": {
+          "GTE": 0
+        },
+        "minimum": 0
+      },
+      "input_type": "CHOICE",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed GTE does not fit a CHOICE input; allowed: IN, EQ."
+        },
+        {
+          "code": "allowed_missing",
+          "message": "Input 'value' schema enum [\"a\",\"b\"] is not restated in x-allowed (IN)."
+        }
+      ]
+    },
+    {
+      "name": "operator_lt_on_choice",
+      "input": "value",
+      "schema": {
+        "type": "string",
+        "enum": [
+          "a",
+          "b"
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "CHOICE",
+        "x-allowed": {
+          "LT": 10
+        },
+        "exclusiveMaximum": 10
+      },
+      "input_type": "CHOICE",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed LT does not fit a CHOICE input; allowed: IN, EQ."
+        },
+        {
+          "code": "allowed_missing",
+          "message": "Input 'value' schema enum [\"a\",\"b\"] is not restated in x-allowed (IN)."
+        }
+      ]
+    },
+    {
+      "name": "operator_lte_on_choice",
+      "input": "value",
+      "schema": {
+        "type": "string",
+        "enum": [
+          "a",
+          "b"
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "CHOICE",
+        "x-allowed": {
+          "LTE": 10
+        },
+        "maximum": 10
+      },
+      "input_type": "CHOICE",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed LTE does not fit a CHOICE input; allowed: IN, EQ."
+        },
+        {
+          "code": "allowed_missing",
+          "message": "Input 'value' schema enum [\"a\",\"b\"] is not restated in x-allowed (IN)."
+        }
+      ]
+    },
+    {
+      "name": "operator_eq_on_choice",
+      "input": "value",
+      "schema": {
+        "type": "string",
+        "enum": [
+          "a",
+          "b"
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "CHOICE",
+        "x-allowed": {
+          "EQ": "a"
+        },
+        "const": "a"
+      },
+      "input_type": "CHOICE",
+      "warnings": [
+        {
+          "code": "allowed_missing",
+          "message": "Input 'value' schema enum [\"a\",\"b\"] is not restated in x-allowed (IN)."
+        },
+        {
+          "code": "allowed_fixed_input",
+          "message": "Input 'value' x-allowed EQ \"a\" fixes the input; a fixed input is not really an input."
+        }
+      ]
+    },
+    {
+      "name": "operator_ne_on_choice",
+      "input": "value",
+      "schema": {
+        "type": "string",
+        "enum": [
+          "a",
+          "b"
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "CHOICE",
+        "x-allowed": {
+          "NE": "a"
+        },
+        "not": {
+          "const": "a"
+        }
+      },
+      "input_type": "CHOICE",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed NE does not fit a CHOICE input; allowed: IN, EQ."
+        },
+        {
+          "code": "allowed_missing",
+          "message": "Input 'value' schema enum [\"a\",\"b\"] is not restated in x-allowed (IN)."
+        }
+      ]
+    },
+    {
+      "name": "operator_in_on_choice",
+      "input": "value",
+      "schema": {
+        "type": "string",
+        "enum": [
+          "a",
+          "b"
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "CHOICE",
+        "x-allowed": {
+          "IN": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "input_type": "CHOICE",
+      "warnings": []
+    },
+    {
+      "name": "operator_not_in_on_choice",
+      "input": "value",
+      "schema": {
+        "type": "string",
+        "enum": [
+          "a",
+          "b"
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "CHOICE",
+        "x-allowed": {
+          "NOT_IN": [
+            "a",
+            "b"
+          ]
+        },
+        "not": {
+          "enum": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "input_type": "CHOICE",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed NOT_IN does not fit a CHOICE input; allowed: IN, EQ."
+        },
+        {
+          "code": "allowed_missing",
+          "message": "Input 'value' schema enum [\"a\",\"b\"] is not restated in x-allowed (IN)."
+        }
+      ]
+    },
+    {
+      "name": "operator_gt_on_text",
+      "input": "value",
+      "schema": {
+        "type": "string",
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT",
+        "x-allowed": {
+          "GT": 0
+        },
+        "exclusiveMinimum": 0
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed GT does not fit a TEXT input; allowed: NOT_IN, EQ, NE."
+        }
+      ]
+    },
+    {
+      "name": "operator_gte_on_text",
+      "input": "value",
+      "schema": {
+        "type": "string",
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT",
+        "x-allowed": {
+          "GTE": 0
+        },
+        "minimum": 0
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed GTE does not fit a TEXT input; allowed: NOT_IN, EQ, NE."
+        }
+      ]
+    },
+    {
+      "name": "operator_lt_on_text",
+      "input": "value",
+      "schema": {
+        "type": "string",
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT",
+        "x-allowed": {
+          "LT": 10
+        },
+        "exclusiveMaximum": 10
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed LT does not fit a TEXT input; allowed: NOT_IN, EQ, NE."
+        }
+      ]
+    },
+    {
+      "name": "operator_lte_on_text",
+      "input": "value",
+      "schema": {
+        "type": "string",
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT",
+        "x-allowed": {
+          "LTE": 10
+        },
+        "maximum": 10
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed LTE does not fit a TEXT input; allowed: NOT_IN, EQ, NE."
+        }
+      ]
+    },
+    {
+      "name": "operator_eq_on_text",
+      "input": "value",
+      "schema": {
+        "type": "string",
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT",
+        "x-allowed": {
+          "EQ": "a"
+        },
+        "const": "a"
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "allowed_fixed_input",
+          "message": "Input 'value' x-allowed EQ \"a\" fixes the input; a fixed input is not really an input."
+        }
+      ]
+    },
+    {
+      "name": "operator_ne_on_text",
+      "input": "value",
+      "schema": {
+        "type": "string",
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT",
+        "x-allowed": {
+          "NE": "a"
+        },
+        "not": {
+          "const": "a"
+        }
+      },
+      "input_type": "TEXT",
+      "warnings": []
+    },
+    {
+      "name": "operator_in_on_text",
+      "input": "value",
+      "schema": {
+        "type": "string",
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT",
+        "x-allowed": {
+          "IN": [
+            "a",
+            "b"
+          ]
+        },
+        "enum": [
+          "a",
+          "b"
+        ]
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed IN does not fit a TEXT input; allowed: NOT_IN, EQ, NE."
+        }
+      ]
+    },
+    {
+      "name": "operator_not_in_on_text",
+      "input": "value",
+      "schema": {
+        "type": "string",
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT",
+        "x-allowed": {
+          "NOT_IN": [
+            "a",
+            "b"
+          ]
+        },
+        "not": {
+          "enum": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "input_type": "TEXT",
+      "warnings": []
+    },
+    {
+      "name": "operator_gt_on_text_list",
+      "input": "value",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST",
+        "x-allowed": {
+          "GT": 0
+        },
+        "exclusiveMinimum": 0
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed GT does not fit a TEXT_LIST input; allowed: IN, EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_gte_on_text_list",
+      "input": "value",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST",
+        "x-allowed": {
+          "GTE": 0
+        },
+        "minimum": 0
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed GTE does not fit a TEXT_LIST input; allowed: IN, EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_lt_on_text_list",
+      "input": "value",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST",
+        "x-allowed": {
+          "LT": 10
+        },
+        "exclusiveMaximum": 10
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed LT does not fit a TEXT_LIST input; allowed: IN, EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_lte_on_text_list",
+      "input": "value",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST",
+        "x-allowed": {
+          "LTE": 10
+        },
+        "maximum": 10
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed LTE does not fit a TEXT_LIST input; allowed: IN, EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_eq_on_text_list",
+      "input": "value",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST",
+        "x-allowed": {
+          "EQ": [
+            "a"
+          ]
+        },
+        "const": [
+          "a"
+        ]
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "allowed_fixed_input",
+          "message": "Input 'value' x-allowed EQ [\"a\"] fixes the input; a fixed input is not really an input."
+        }
+      ]
+    },
+    {
+      "name": "operator_ne_on_text_list",
+      "input": "value",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST",
+        "x-allowed": {
+          "NE": [
+            "a"
+          ]
+        },
+        "not": {
+          "const": [
+            "a"
+          ]
+        }
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed NE does not fit a TEXT_LIST input; allowed: IN, EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_in_on_text_list",
+      "input": "value",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "a",
+            "b"
+          ]
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST",
+        "x-allowed": {
+          "IN": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": []
+    },
+    {
+      "name": "operator_not_in_on_text_list",
+      "input": "value",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST",
+        "x-allowed": {
+          "NOT_IN": [
+            "a",
+            "b"
+          ]
+        },
+        "not": {
+          "enum": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed NOT_IN does not fit a TEXT_LIST input; allowed: IN, EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_gt_on_file",
+      "input": "value",
+      "schema": {
+        "type": "integer",
+        "format": "cds-file-id",
+        "description": "What the user should enter.",
+        "x-input-type": "FILE",
+        "x-allowed": {
+          "GT": 0
+        },
+        "exclusiveMinimum": 0
+      },
+      "input_type": "FILE",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed GT does not fit a FILE input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_gte_on_file",
+      "input": "value",
+      "schema": {
+        "type": "integer",
+        "format": "cds-file-id",
+        "description": "What the user should enter.",
+        "x-input-type": "FILE",
+        "x-allowed": {
+          "GTE": 0
+        },
+        "minimum": 0
+      },
+      "input_type": "FILE",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed GTE does not fit a FILE input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_lt_on_file",
+      "input": "value",
+      "schema": {
+        "type": "integer",
+        "format": "cds-file-id",
+        "description": "What the user should enter.",
+        "x-input-type": "FILE",
+        "x-allowed": {
+          "LT": 10
+        },
+        "exclusiveMaximum": 10
+      },
+      "input_type": "FILE",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed LT does not fit a FILE input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_lte_on_file",
+      "input": "value",
+      "schema": {
+        "type": "integer",
+        "format": "cds-file-id",
+        "description": "What the user should enter.",
+        "x-input-type": "FILE",
+        "x-allowed": {
+          "LTE": 10
+        },
+        "maximum": 10
+      },
+      "input_type": "FILE",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed LTE does not fit a FILE input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_eq_on_file",
+      "input": "value",
+      "schema": {
+        "type": "integer",
+        "format": "cds-file-id",
+        "description": "What the user should enter.",
+        "x-input-type": "FILE",
+        "x-allowed": {
+          "EQ": 7
+        },
+        "const": 7
+      },
+      "input_type": "FILE",
+      "warnings": [
+        {
+          "code": "allowed_fixed_input",
+          "message": "Input 'value' x-allowed EQ 7 fixes the input; a fixed input is not really an input."
+        }
+      ]
+    },
+    {
+      "name": "operator_ne_on_file",
+      "input": "value",
+      "schema": {
+        "type": "integer",
+        "format": "cds-file-id",
+        "description": "What the user should enter.",
+        "x-input-type": "FILE",
+        "x-allowed": {
+          "NE": 7
+        },
+        "not": {
+          "const": 7
+        }
+      },
+      "input_type": "FILE",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed NE does not fit a FILE input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_in_on_file",
+      "input": "value",
+      "schema": {
+        "type": "integer",
+        "format": "cds-file-id",
+        "description": "What the user should enter.",
+        "x-input-type": "FILE",
+        "x-allowed": {
+          "IN": [
+            "a",
+            "b"
+          ]
+        },
+        "enum": [
+          "a",
+          "b"
+        ]
+      },
+      "input_type": "FILE",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed IN does not fit a FILE input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_not_in_on_file",
+      "input": "value",
+      "schema": {
+        "type": "integer",
+        "format": "cds-file-id",
+        "description": "What the user should enter.",
+        "x-input-type": "FILE",
+        "x-allowed": {
+          "NOT_IN": [
+            "a",
+            "b"
+          ]
+        },
+        "not": {
+          "enum": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "input_type": "FILE",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed NOT_IN does not fit a FILE input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_gt_on_file_list",
+      "input": "value",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "format": "cds-file-id"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "FILE_LIST",
+        "x-allowed": {
+          "GT": 0
+        },
+        "exclusiveMinimum": 0
+      },
+      "input_type": "FILE_LIST",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed GT does not fit a FILE_LIST input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_gte_on_file_list",
+      "input": "value",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "format": "cds-file-id"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "FILE_LIST",
+        "x-allowed": {
+          "GTE": 0
+        },
+        "minimum": 0
+      },
+      "input_type": "FILE_LIST",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed GTE does not fit a FILE_LIST input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_lt_on_file_list",
+      "input": "value",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "format": "cds-file-id"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "FILE_LIST",
+        "x-allowed": {
+          "LT": 10
+        },
+        "exclusiveMaximum": 10
+      },
+      "input_type": "FILE_LIST",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed LT does not fit a FILE_LIST input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_lte_on_file_list",
+      "input": "value",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "format": "cds-file-id"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "FILE_LIST",
+        "x-allowed": {
+          "LTE": 10
+        },
+        "maximum": 10
+      },
+      "input_type": "FILE_LIST",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed LTE does not fit a FILE_LIST input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_eq_on_file_list",
+      "input": "value",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "format": "cds-file-id"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "FILE_LIST",
+        "x-allowed": {
+          "EQ": [
+            7
+          ]
+        },
+        "const": [
+          7
+        ]
+      },
+      "input_type": "FILE_LIST",
+      "warnings": [
+        {
+          "code": "allowed_fixed_input",
+          "message": "Input 'value' x-allowed EQ [7] fixes the input; a fixed input is not really an input."
+        }
+      ]
+    },
+    {
+      "name": "operator_ne_on_file_list",
+      "input": "value",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "format": "cds-file-id"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "FILE_LIST",
+        "x-allowed": {
+          "NE": [
+            7
+          ]
+        },
+        "not": {
+          "const": [
+            7
+          ]
+        }
+      },
+      "input_type": "FILE_LIST",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed NE does not fit a FILE_LIST input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_in_on_file_list",
+      "input": "value",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "format": "cds-file-id"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "FILE_LIST",
+        "x-allowed": {
+          "IN": [
+            "a",
+            "b"
+          ]
+        },
+        "enum": [
+          "a",
+          "b"
+        ]
+      },
+      "input_type": "FILE_LIST",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed IN does not fit a FILE_LIST input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "operator_not_in_on_file_list",
+      "input": "value",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "format": "cds-file-id"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "FILE_LIST",
+        "x-allowed": {
+          "NOT_IN": [
+            "a",
+            "b"
+          ]
+        },
+        "not": {
+          "enum": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "input_type": "FILE_LIST",
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'value' x-allowed NOT_IN does not fit a FILE_LIST input; allowed: EQ."
+        }
+      ]
+    },
+    {
+      "name": "allowed_disagrees_missing_keyword",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {
+          "GTE": 1
+        }
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "allowed_disagrees",
+          "message": "Input 'x' x-allowed GTE 1 disagrees with the schema: it has no minimum."
+        }
+      ]
+    },
+    {
+      "name": "allowed_disagrees_different_value",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "minimum": 2,
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {
+          "GTE": 1
+        }
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "allowed_disagrees",
+          "message": "Input 'x' x-allowed GTE 1 disagrees with the schema: minimum is 2."
+        }
+      ]
+    },
+    {
+      "name": "allowed_missing_restatement",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {
+          "GTE": 0
+        }
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "allowed_missing",
+          "message": "Input 'x' schema maximum 1 is not restated in x-allowed (LTE)."
+        }
+      ]
+    },
+    {
+      "name": "allowed_not_object",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": [
+          "GT",
+          0
+        ]
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "allowed_not_object",
+          "message": "Input 'x' x-allowed must be an object of operator → value."
+        }
+      ]
+    },
+    {
+      "name": "allowed_unknown_operator",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "minimum": 0,
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {
+          "OVER": 0
+        }
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "allowed_unknown_operator",
+          "message": "Input 'x' x-allowed operator \"OVER\" is not one of GT, GTE, LT, LTE, EQ, NE, IN, NOT_IN."
+        },
+        {
+          "code": "allowed_missing",
+          "message": "Input 'x' schema minimum 0 is not restated in x-allowed (GTE)."
+        }
+      ]
+    },
+    {
+      "name": "allowed_duplicate_lower",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "minimum": 0,
+        "exclusiveMinimum": 0,
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {
+          "GT": 0,
+          "GTE": 0
+        }
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "allowed_duplicate_bound",
+          "message": "Input 'x' x-allowed states two lower bounds (GT and GTE); keep one."
+        }
+      ]
+    },
+    {
+      "name": "allowed_duplicate_upper",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "maximum": 1,
+        "exclusiveMaximum": 1,
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {
+          "LT": 1,
+          "LTE": 1
+        }
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "allowed_duplicate_bound",
+          "message": "Input 'x' x-allowed states two upper bounds (LT and LTE); keep one."
+        }
+      ]
+    },
+    {
+      "name": "allowed_in_disagrees_with_items_enum",
+      "input": "x",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "b"
+          ]
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST",
+        "x-allowed": {
+          "IN": [
+            "a"
+          ]
+        }
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "allowed_disagrees",
+          "message": "Input 'x' x-allowed IN [\"a\"] disagrees with the schema: items.enum is [\"b\"]."
+        }
+      ]
+    },
+    {
+      "name": "allowed_not_in_disagrees",
+      "input": "x",
+      "schema": {
+        "type": "string",
+        "not": {
+          "enum": [
+            "y"
+          ]
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT",
+        "x-allowed": {
+          "NOT_IN": [
+            "x"
+          ]
+        }
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "allowed_disagrees",
+          "message": "Input 'x' x-allowed NOT_IN [\"x\"] disagrees with the schema: not.enum is [\"y\"]."
+        }
+      ]
+    },
+    {
+      "name": "allowed_on_object_has_no_input_type",
+      "input": "x",
+      "schema": {
+        "type": "object",
+        "description": "What the user should enter.",
+        "x-allowed": {
+          "GT": 0
+        }
+      },
+      "input_type": null,
+      "warnings": [
+        {
+          "code": "allowed_operator_not_fit",
+          "message": "Input 'x' x-allowed GT does not fit an input that has no end-user input type."
+        }
+      ]
+    },
+    {
+      "name": "verdict_in_does_not_fit_number",
+      "input": "threshold",
+      "schema": {
+        "type": "number",
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {},
+        "x-verdict": {
+          "check": "width",
+          "role": "LIMIT",
+          "operator": "IN"
+        }
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "verdict_operator_not_fit",
+          "message": "Input 'threshold' x-verdict IN does not fit a number input; allowed: GT, GTE, LT, LTE, EQ, NE."
+        }
+      ]
+    },
+    {
+      "name": "verdict_gt_does_not_fit_string",
+      "input": "mode",
+      "schema": {
+        "type": "string",
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT",
+        "x-verdict": {
+          "check": "width",
+          "role": "WARNING_LIMIT",
+          "operator": "GT"
+        }
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "verdict_operator_not_fit",
+          "message": "Input 'mode' x-verdict GT does not fit a string input; allowed: EQ, NE."
+        }
+      ]
+    },
+    {
+      "name": "verdict_fits_string_list",
+      "input": "modes",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST",
+        "x-verdict": {
+          "check": "width",
+          "role": "LIMIT",
+          "operator": "NOT_IN"
+        }
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": []
+    },
+    {
+      "name": "verdict_needs_a_supported_shape",
+      "input": "config",
+      "schema": {
+        "type": "object",
+        "description": "What the user should enter.",
+        "x-verdict": {
+          "check": "width",
+          "role": "LIMIT",
+          "operator": "EQ"
+        }
+      },
+      "input_type": null,
+      "warnings": [
+        {
+          "code": "verdict_operator_not_fit",
+          "message": "Input 'config' x-verdict EQ needs a number, string, boolean or string-list input."
+        }
+      ]
+    },
+    {
+      "name": "verdict_filter_takes_no_fit_check",
+      "input": "flag",
+      "schema": {
+        "type": "object",
+        "description": "What the user should enter.",
+        "x-verdict": {
+          "check": "width",
+          "role": "FILTER"
+        }
+      },
+      "input_type": null,
+      "warnings": []
+    },
+    {
+      "name": "verdict_integer_file_id_is_a_number",
+      "input": "file_id",
+      "schema": {
+        "type": "integer",
+        "format": "cds-file-id",
+        "description": "What the user should enter.",
+        "x-input-type": "FILE",
+        "x-allowed": {},
+        "x-verdict": {
+          "check": "width",
+          "role": "LIMIT",
+          "operator": "GTE"
+        }
+      },
+      "input_type": "FILE",
+      "warnings": []
+    },
+    {
+      "name": "description_missing",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "x-input-type": "NUMBER",
+        "x-allowed": {}
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "description_missing",
+          "message": "Input 'x' has no description; every input needs one a user can read."
+        }
+      ]
+    },
+    {
+      "name": "description_blank",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "description": "   ",
+        "x-input-type": "NUMBER",
+        "x-allowed": {}
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "description_missing",
+          "message": "Input 'x' has no description; every input needs one a user can read."
+        }
+      ]
+    },
+    {
+      "name": "description_not_a_string",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "description": 5,
+        "x-input-type": "NUMBER",
+        "x-allowed": {}
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "description_missing",
+          "message": "Input 'x' has no description; every input needs one a user can read."
+        }
+      ]
+    },
+    {
+      "name": "default_step1_integer_fraction",
+      "input": "x",
+      "schema": {
+        "type": "integer",
+        "default": 2.5,
+        "description": "What the user should enter.",
+        "x-input-type": "INTEGER",
+        "x-allowed": {}
+      },
+      "input_type": "INTEGER",
+      "warnings": [
+        {
+          "code": "default_wrong_type",
+          "message": "Input 'x' default 2.5 is not a valid INTEGER value (expected a whole number)."
+        }
+      ]
+    },
+    {
+      "name": "default_step1_integer_integral_float",
+      "input": "x",
+      "schema": {
+        "type": "integer",
+        "default": 2.0,
+        "description": "What the user should enter.",
+        "x-input-type": "INTEGER",
+        "x-allowed": {}
+      },
+      "input_type": "INTEGER",
+      "warnings": []
+    },
+    {
+      "name": "default_step1_boolean_string",
+      "input": "x",
+      "schema": {
+        "type": "boolean",
+        "default": "true",
+        "description": "What the user should enter.",
+        "x-input-type": "BOOLEAN",
+        "x-allowed": {}
+      },
+      "input_type": "BOOLEAN",
+      "warnings": [
+        {
+          "code": "default_wrong_type",
+          "message": "Input 'x' default \"true\" is not a valid BOOLEAN value (expected true or false)."
+        }
+      ]
+    },
+    {
+      "name": "default_step1_number_boolean",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "default": true,
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {}
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "default_wrong_type",
+          "message": "Input 'x' default true is not a valid NUMBER value (expected a number)."
+        }
+      ]
+    },
+    {
+      "name": "default_step1_null_not_nullable",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "default": null,
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {}
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "default_wrong_type",
+          "message": "Input 'x' default null, but the input cannot be empty (add \"null\" to its type)."
+        }
+      ]
+    },
+    {
+      "name": "default_step1_null_not_nullable_list",
+      "input": "x",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "default": null,
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST",
+        "x-allowed": {}
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "default_wrong_type",
+          "message": "Input 'x' default null, but the input cannot be empty (add \"null\" to its type)."
+        }
+      ]
+    },
+    {
+      "name": "default_step1_text_list_string",
+      "input": "x",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "default": "a",
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST",
+        "x-allowed": {}
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "default_wrong_type",
+          "message": "Input 'x' default \"a\" is not a valid TEXT_LIST value (expected a list of strings)."
+        }
+      ]
+    },
+    {
+      "name": "default_step1_text_list_mixed_items",
+      "input": "x",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "default": [
+          "a",
+          1
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST",
+        "x-allowed": {}
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "default_wrong_type",
+          "message": "Input 'x' default [\"a\",1] is not a valid TEXT_LIST value (expected a list of strings)."
+        }
+      ]
+    },
+    {
+      "name": "default_step2_gt",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "default": 0,
+        "x-allowed": {
+          "GT": 0
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER"
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "default_not_allowed_by",
+          "message": "Input 'x' default 0 is not allowed: GT 0 (more than 0)."
+        }
+      ]
+    },
+    {
+      "name": "default_step2_gte",
+      "input": "x",
+      "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "default": 0,
+        "x-allowed": {
+          "GTE": 1
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "INTEGER"
+      },
+      "input_type": "INTEGER",
+      "warnings": [
+        {
+          "code": "default_not_allowed_by",
+          "message": "Input 'x' default 0 is not allowed: GTE 1 (at least 1)."
+        }
+      ]
+    },
+    {
+      "name": "default_step2_lte",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "maximum": 1,
+        "default": 1.5,
+        "x-allowed": {
+          "LTE": 1
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER"
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "default_not_allowed_by",
+          "message": "Input 'x' default 1.5 is not allowed: LTE 1 (at most 1)."
+        }
+      ]
+    },
+    {
+      "name": "default_step2_lt",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "exclusiveMaximum": 10,
+        "default": 10,
+        "x-allowed": {
+          "LT": 10
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER"
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "default_not_allowed_by",
+          "message": "Input 'x' default 10 is not allowed: LT 10 (less than 10)."
+        }
+      ]
+    },
+    {
+      "name": "default_step2_ne",
+      "input": "x",
+      "schema": {
+        "type": "string",
+        "not": {
+          "const": "a"
+        },
+        "default": "a",
+        "x-allowed": {
+          "NE": "a"
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT"
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "default_not_allowed_by",
+          "message": "Input 'x' default \"a\" is not allowed: NE \"a\" (not \"a\")."
+        }
+      ]
+    },
+    {
+      "name": "default_step2_in",
+      "input": "x",
+      "schema": {
+        "type": "string",
+        "enum": [
+          "a",
+          "b"
+        ],
+        "default": "c",
+        "x-allowed": {
+          "IN": [
+            "a",
+            "b"
+          ]
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "CHOICE"
+      },
+      "input_type": "CHOICE",
+      "warnings": [
+        {
+          "code": "default_not_allowed_by",
+          "message": "Input 'x' default \"c\" is not allowed: IN [\"a\",\"b\"] (one of [\"a\",\"b\"])."
+        }
+      ]
+    },
+    {
+      "name": "default_step2_not_in",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "not": {
+          "enum": [
+            3,
+            5
+          ]
+        },
+        "default": 5,
+        "x-allowed": {
+          "NOT_IN": [
+            3,
+            5
+          ]
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER"
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "default_not_allowed_by",
+          "message": "Input 'x' default 5 is not allowed: NOT_IN [3,5] (none of [3,5])."
+        }
+      ]
+    },
+    {
+      "name": "default_step2_in_list",
+      "input": "x",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "a",
+            "b"
+          ]
+        },
+        "default": [
+          "a",
+          "z"
+        ],
+        "x-allowed": {
+          "IN": [
+            "a",
+            "b"
+          ]
+        },
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST"
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "default_not_allowed_by",
+          "message": "Input 'x' default [\"a\",\"z\"] is not allowed: IN [\"a\",\"b\"] (one of [\"a\",\"b\"])."
+        }
+      ]
+    },
+    {
+      "name": "default_step3_minimum",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "minimum": 1,
+        "default": 0,
+        "description": "What the user should enter."
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "input_type_missing",
+          "message": "Input 'x' has no x-input-type; NUMBER fits its schema."
+        },
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default 0 is invalid: is below the minimum 1."
+        }
+      ]
+    },
+    {
+      "name": "default_step3_integral_float_bound",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "minimum": 1500.0,
+        "default": 1000,
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER"
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default 1000 is invalid: is below the minimum 1500."
+        }
+      ]
+    },
+    {
+      "name": "default_step3_exclusive_minimum",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "default": 0,
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER"
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default 0 is invalid: is at or below the exclusiveMinimum 0."
+        }
+      ]
+    },
+    {
+      "name": "default_step3_maximum",
+      "input": "x",
+      "schema": {
+        "type": "integer",
+        "maximum": 10,
+        "default": 11,
+        "description": "What the user should enter.",
+        "x-input-type": "INTEGER"
+      },
+      "input_type": "INTEGER",
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default 11 is invalid: is above the maximum 10."
+        }
+      ]
+    },
+    {
+      "name": "default_step3_exclusive_maximum",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "exclusiveMaximum": 5,
+        "default": 5,
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER"
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default 5 is invalid: is at or above the exclusiveMaximum 5."
+        }
+      ]
+    },
+    {
+      "name": "default_step3_min_length",
+      "input": "x",
+      "schema": {
+        "type": "string",
+        "minLength": 3,
+        "default": "ab",
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT"
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default \"ab\" is invalid: is shorter than minLength 3."
+        }
+      ]
+    },
+    {
+      "name": "default_step3_max_length",
+      "input": "x",
+      "schema": {
+        "type": "string",
+        "maxLength": 1,
+        "default": "ab",
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT"
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default \"ab\" is invalid: is longer than maxLength 1."
+        }
+      ]
+    },
+    {
+      "name": "default_step3_pattern",
+      "input": "x",
+      "schema": {
+        "type": "string",
+        "pattern": "^A",
+        "default": "b",
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT"
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default \"b\" is invalid: does not match the pattern \"^A\"."
+        }
+      ]
+    },
+    {
+      "name": "default_step3_enum",
+      "input": "x",
+      "schema": {
+        "type": "string",
+        "enum": [
+          "a",
+          "b"
+        ],
+        "default": "z",
+        "description": "What the user should enter.",
+        "x-input-type": "CHOICE"
+      },
+      "input_type": "CHOICE",
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default \"z\" is invalid: is not one of [\"a\",\"b\"]."
+        }
+      ]
+    },
+    {
+      "name": "default_step3_const",
+      "input": "x",
+      "schema": {
+        "type": "integer",
+        "const": 4,
+        "default": 5,
+        "description": "What the user should enter.",
+        "x-input-type": "INTEGER"
+      },
+      "input_type": "INTEGER",
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default 5 is invalid: is not 4."
+        }
+      ]
+    },
+    {
+      "name": "default_step3_min_items",
+      "input": "x",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 2,
+        "default": [
+          "a"
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST"
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default [\"a\"] is invalid: has fewer than minItems 2 items."
+        }
+      ]
+    },
+    {
+      "name": "default_step3_max_items",
+      "input": "x",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 1,
+        "default": [
+          "a",
+          "b"
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST"
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default [\"a\",\"b\"] is invalid: has more than maxItems 1 items."
+        }
+      ]
+    },
+    {
+      "name": "default_step3_unique_items",
+      "input": "x",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "uniqueItems": true,
+        "default": [
+          "a",
+          "a"
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST"
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default [\"a\",\"a\"] is invalid: has duplicate items."
+        }
+      ]
+    },
+    {
+      "name": "default_step3_items_enum",
+      "input": "x",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "a",
+            "b"
+          ]
+        },
+        "default": [
+          "a",
+          "z"
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT_LIST"
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default [\"a\",\"z\"] is invalid: item 2 is not one of [\"a\",\"b\"]."
+        }
+      ]
+    },
+    {
+      "name": "default_step3_object_type",
+      "input": "x",
+      "schema": {
+        "type": "object",
+        "default": 5,
+        "description": "What the user should enter."
+      },
+      "input_type": null,
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default 5 is invalid: is not of type object."
+        }
+      ]
+    },
+    {
+      "name": "default_file_not_allowed",
+      "input": "model_file",
+      "schema": {
+        "type": "integer",
+        "format": "cds-file-id",
+        "default": 7,
+        "description": "What the user should enter.",
+        "x-input-type": "FILE",
+        "x-allowed": {}
+      },
+      "input_type": "FILE",
+      "warnings": [
+        {
+          "code": "default_not_allowed",
+          "message": "Input 'model_file' is a FILE input and takes no default: file IDs belong to one project."
+        }
+      ]
+    },
+    {
+      "name": "default_file_list_not_allowed",
+      "input": "model_files",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "format": "cds-file-id"
+        },
+        "default": [
+          7
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "FILE_LIST",
+        "x-allowed": {}
+      },
+      "input_type": "FILE_LIST",
+      "warnings": [
+        {
+          "code": "default_not_allowed",
+          "message": "Input 'model_files' is a FILE_LIST input and takes no default: file IDs belong to one project."
+        }
+      ]
+    },
+    {
+      "name": "default_file_string_id_not_allowed",
+      "input": "model_file",
+      "schema": {
+        "type": "string",
+        "format": "cds-file-id",
+        "description": "What the user should enter.",
+        "x-input-type": "FILE",
+        "x-allowed": {},
+        "default": "abc"
+      },
+      "input_type": "FILE",
+      "warnings": [
+        {
+          "code": "default_not_allowed",
+          "message": "Input 'model_file' is a FILE input and takes no default: file IDs belong to one project."
+        }
+      ]
+    },
+    {
+      "name": "nullable_type_list_valid",
+      "input": "x",
+      "schema": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "default": null,
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {}
+      },
+      "input_type": "NUMBER",
+      "warnings": []
+    },
+    {
+      "name": "nullable_type_list_inferred",
+      "input": "x",
+      "schema": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "default": null,
+        "description": "What the user should enter."
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "input_type_missing",
+          "message": "Input 'x' has no x-input-type; TEXT fits its schema."
+        }
+      ]
+    },
+    {
+      "name": "nullable_type_list_bad_default",
+      "input": "x",
+      "schema": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "minimum": 1,
+        "default": 0,
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER"
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default 0 is invalid: is below the minimum 1."
+        }
+      ]
+    },
+    {
+      "name": "nullable_any_of_valid",
+      "input": "x",
+      "schema": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {}
+      },
+      "input_type": "NUMBER",
+      "warnings": []
+    },
+    {
+      "name": "nullable_any_of_inferred",
+      "input": "x",
+      "schema": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "What the user should enter."
+      },
+      "input_type": "INTEGER",
+      "warnings": [
+        {
+          "code": "input_type_missing",
+          "message": "Input 'x' has no x-input-type; INTEGER fits its schema."
+        }
+      ]
+    },
+    {
+      "name": "nullable_any_of_bad_default",
+      "input": "x",
+      "schema": {
+        "anyOf": [
+          {
+            "type": "number",
+            "minimum": 0
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": -1,
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER"
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default -1 is invalid: is below the minimum 0."
+        }
+      ]
+    },
+    {
+      "name": "nullable_any_of_list",
+      "input": "x",
+      "schema": {
+        "anyOf": [
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "What the user should enter."
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": [
+        {
+          "code": "input_type_missing",
+          "message": "Input 'x' has no x-input-type; TEXT_LIST fits its schema."
+        }
+      ]
+    },
+    {
+      "name": "nullable_any_of_mixed_not_classified",
+      "input": "x",
+      "schema": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "default": null,
+        "description": "What the user should enter."
+      },
+      "input_type": null,
+      "warnings": [
+        {
+          "code": "default_wrong_type",
+          "message": "Input 'x' default null, but the input cannot be empty (add \"null\" to its type)."
+        }
+      ]
+    },
+    {
+      "name": "node_file_has_no_input_type",
+      "input": "point_cloud",
+      "schema": {
+        "type": "string",
+        "format": "file",
+        "description": "What the user should enter."
+      },
+      "input_type": null,
+      "warnings": []
+    },
+    {
+      "name": "node_file_list_has_no_input_type",
+      "input": "point_clouds",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "format": "file"
+        },
+        "description": "What the user should enter."
+      },
+      "input_type": null,
+      "warnings": []
+    },
+    {
+      "name": "node_file_declared_file_is_mismatch",
+      "input": "point_cloud",
+      "schema": {
+        "type": "string",
+        "format": "file",
+        "description": "What the user should enter.",
+        "x-input-type": "FILE"
+      },
+      "input_type": "FILE",
+      "warnings": [
+        {
+          "code": "input_type_mismatch",
+          "message": "Input 'point_cloud' x-input-type FILE does not fit a node file input (format 'file'), which is not an end-user input."
+        }
+      ]
+    },
+    {
+      "name": "object_has_no_input_type",
+      "input": "config",
+      "schema": {
+        "type": "object",
+        "description": "What the user should enter."
+      },
+      "input_type": null,
+      "warnings": []
+    },
+    {
+      "name": "nullable_object_has_no_input_type",
+      "input": "config",
+      "schema": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "default": null,
+        "description": "What the user should enter."
+      },
+      "input_type": null,
+      "warnings": []
+    },
+    {
+      "name": "object_declared_text_is_mismatch",
+      "input": "config",
+      "schema": {
+        "type": "object",
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT"
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "input_type_mismatch",
+          "message": "Input 'config' x-input-type TEXT does not fit its schema, which has no end-user input type."
+        }
+      ]
+    },
+    {
+      "name": "untyped_with_enum_declared_choice",
+      "input": "x",
+      "schema": {
+        "enum": [
+          "a",
+          "b"
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "CHOICE",
+        "x-allowed": {
+          "IN": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "input_type": "CHOICE",
+      "warnings": []
+    },
+    {
+      "name": "untyped_declared_text_default_wrong_type",
+      "input": "x",
+      "schema": {
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT",
+        "default": 5
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "default_wrong_type",
+          "message": "Input 'x' default 5 is not a valid TEXT value (expected a string)."
+        }
+      ]
+    },
+    {
+      "name": "tiny_number_text_matches_javascript",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "maximum": 1e-07,
+        "default": 2e-07,
+        "description": "What the user should enter.",
+        "x-input-type": "NUMBER"
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'x' default 2e-7 is invalid: is above the maximum 1e-7."
+        }
+      ]
+    },
+    {
+      "name": "warning_order",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "x-verdict": {
+          "check": "c",
+          "role": "LIMIT",
+          "operator": "IN"
+        }
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "input_type_missing",
+          "message": "Input 'x' has no x-input-type; NUMBER fits its schema."
+        },
+        {
+          "code": "verdict_operator_not_fit",
+          "message": "Input 'x' x-verdict IN does not fit a number input; allowed: GT, GTE, LT, LTE, EQ, NE."
+        },
+        {
+          "code": "description_missing",
+          "message": "Input 'x' has no description; every input needs one a user can read."
+        }
+      ]
+    },
+    {
+      "name": "platform_project_id",
+      "input": "project_id",
+      "schema": {
+        "type": "integer"
+      },
+      "input_type": "INTEGER",
+      "warnings": [
+        {
+          "code": "description_missing",
+          "message": "Input 'project_id' has no description; every input needs one a user can read."
+        }
+      ]
+    },
+    {
+      "name": "platform_report_id_described",
+      "input": "report_id",
+      "schema": {
+        "type": "integer",
+        "description": "The report."
+      },
+      "input_type": "INTEGER",
+      "warnings": []
+    },
+    {
+      "name": "platform_run_id_null_default",
+      "input": "run_id",
+      "schema": {
+        "type": "string",
+        "default": null
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "description_missing",
+          "message": "Input 'run_id' has no description; every input needs one a user can read."
+        },
+        {
+          "code": "default_wrong_type",
+          "message": "Input 'run_id' default null, but the input cannot be empty (add \"null\" to its type)."
+        }
+      ]
+    },
+    {
+      "name": "platform_started_at_bad_default",
+      "input": "started_at",
+      "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "default": 0,
+        "description": "Start time."
+      },
+      "input_type": "INTEGER",
+      "warnings": [
+        {
+          "code": "default_invalid",
+          "message": "Input 'started_at' default 0 is invalid: is below the minimum 1."
+        }
+      ]
+    },
+    {
+      "name": "platform_ignores_x_allowed_problems",
+      "input": "run_id",
+      "schema": {
+        "type": "string",
+        "description": "The run.",
+        "x-allowed": [
+          "GT",
+          0
+        ]
+      },
+      "input_type": "TEXT",
+      "warnings": []
+    },
+    {
+      "name": "engine_injected_described",
+      "input": "workflow_definition",
+      "schema": {
+        "type": "object",
+        "x-engine-injected": true,
+        "description": "Injected."
+      },
+      "input_type": null,
+      "warnings": []
+    },
+    {
+      "name": "engine_injected_missing_description",
+      "input": "workflow_definition",
+      "schema": {
+        "type": "object",
+        "x-engine-injected": true
+      },
+      "input_type": null,
+      "warnings": [
+        {
+          "code": "description_missing",
+          "message": "Input 'workflow_definition' has no description; every input needs one a user can read."
+        }
+      ]
+    },
+    {
+      "name": "engine_injected_number_no_input_type_warning",
+      "input": "tolerance",
+      "schema": {
+        "type": "number",
+        "x-engine-injected": true,
+        "description": "Injected."
+      },
+      "input_type": "NUMBER",
+      "warnings": []
+    },
+    {
+      "name": "input_type_unknown",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "description": "What the user should enter.",
+        "x-input-type": "FLOAT"
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "input_type_unknown",
+          "message": "Input 'x' x-input-type \"FLOAT\" is not one of NUMBER, INTEGER, BOOLEAN, CHOICE, TEXT, TEXT_LIST, FILE, FILE_LIST."
+        }
+      ]
+    },
+    {
+      "name": "input_type_unknown_number",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "description": "What the user should enter.",
+        "x-input-type": 5
+      },
+      "input_type": "NUMBER",
+      "warnings": [
+        {
+          "code": "input_type_unknown",
+          "message": "Input 'x' x-input-type 5 is not one of NUMBER, INTEGER, BOOLEAN, CHOICE, TEXT, TEXT_LIST, FILE, FILE_LIST."
+        }
+      ]
+    },
+    {
+      "name": "input_type_mismatch",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT"
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "input_type_mismatch",
+          "message": "Input 'x' x-input-type TEXT does not match its schema, which reads as NUMBER."
+        }
+      ]
+    },
+    {
+      "name": "input_type_mismatch_ignores_declared_for_default",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "description": "What the user should enter.",
+        "x-input-type": "INTEGER",
+        "default": 2.5
+      },
+      "input_type": "INTEGER",
+      "warnings": [
+        {
+          "code": "input_type_mismatch",
+          "message": "Input 'x' x-input-type INTEGER does not match its schema, which reads as NUMBER."
+        }
+      ]
+    },
+    {
+      "name": "input_type_declared_integer_on_number",
+      "input": "x",
+      "schema": {
+        "type": "number",
+        "description": "What the user should enter.",
+        "x-input-type": "INTEGER"
+      },
+      "input_type": "INTEGER",
+      "warnings": [
+        {
+          "code": "input_type_mismatch",
+          "message": "Input 'x' x-input-type INTEGER does not match its schema, which reads as NUMBER."
+        }
+      ]
+    },
+    {
+      "name": "input_type_declared_text_on_choice",
+      "input": "x",
+      "schema": {
+        "type": "string",
+        "enum": [
+          "a",
+          "b"
+        ],
+        "description": "What the user should enter.",
+        "x-input-type": "TEXT"
+      },
+      "input_type": "TEXT",
+      "warnings": [
+        {
+          "code": "input_type_mismatch",
+          "message": "Input 'x' x-input-type TEXT does not match its schema, which reads as CHOICE."
+        }
+      ]
+    },
+    {
+      "name": "helper_number",
+      "input": "min_confidence",
+      "helper": "number",
+      "args": {
+        "description": "Smallest confidence a finding needs.",
+        "allowed": {
+          "GT": 0,
+          "LTE": 1
+        },
+        "default": 0.6
+      },
+      "schema": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 1,
+        "default": 0.6,
+        "description": "Smallest confidence a finding needs.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {
+          "GT": 0,
+          "LTE": 1
+        }
+      },
+      "input_type": "NUMBER",
+      "warnings": []
+    },
+    {
+      "name": "helper_number_nullable",
+      "input": "ratio",
+      "helper": "number",
+      "args": {
+        "description": "Ratio.",
+        "nullable": true
+      },
+      "schema": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Ratio.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {}
+      },
+      "input_type": "NUMBER",
+      "warnings": []
+    },
+    {
+      "name": "helper_number_not_in",
+      "input": "size",
+      "helper": "number",
+      "args": {
+        "description": "Size.",
+        "allowed": {
+          "NOT_IN": [
+            3,
+            5
+          ]
+        },
+        "default": 4
+      },
+      "schema": {
+        "type": "number",
+        "not": {
+          "enum": [
+            3,
+            5
+          ]
+        },
+        "default": 4,
+        "description": "Size.",
+        "x-input-type": "NUMBER",
+        "x-allowed": {
+          "NOT_IN": [
+            3,
+            5
+          ]
+        }
+      },
+      "input_type": "NUMBER",
+      "warnings": []
+    },
+    {
+      "name": "helper_integer",
+      "input": "count",
+      "helper": "integer",
+      "args": {
+        "description": "How many.",
+        "allowed": {
+          "GTE": 1,
+          "LTE": 10
+        },
+        "default": 5
+      },
+      "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10,
+        "default": 5,
+        "description": "How many.",
+        "x-input-type": "INTEGER",
+        "x-allowed": {
+          "GTE": 1,
+          "LTE": 10
+        }
+      },
+      "input_type": "INTEGER",
+      "warnings": []
+    },
+    {
+      "name": "helper_boolean",
+      "input": "verbose",
+      "helper": "boolean",
+      "args": {
+        "description": "Print more.",
+        "default": false
+      },
+      "schema": {
+        "type": "boolean",
+        "default": false,
+        "description": "Print more.",
+        "x-input-type": "BOOLEAN",
+        "x-allowed": {}
+      },
+      "input_type": "BOOLEAN",
+      "warnings": []
+    },
+    {
+      "name": "helper_choice",
+      "input": "level",
+      "helper": "choice",
+      "args": {
+        "description": "Level.",
+        "choices": [
+          "low",
+          "high"
+        ],
+        "default": "low"
+      },
+      "schema": {
+        "type": "string",
+        "enum": [
+          "low",
+          "high"
+        ],
+        "default": "low",
+        "description": "Level.",
+        "x-input-type": "CHOICE",
+        "x-allowed": {
+          "IN": [
+            "low",
+            "high"
+          ]
+        }
+      },
+      "input_type": "CHOICE",
+      "warnings": []
+    },
+    {
+      "name": "helper_text",
+      "input": "label",
+      "helper": "text",
+      "args": {
+        "description": "A label.",
+        "default": "a",
+        "minLength": 1
+      },
+      "schema": {
+        "type": "string",
+        "minLength": 1,
+        "default": "a",
+        "description": "A label.",
+        "x-input-type": "TEXT",
+        "x-allowed": {}
+      },
+      "input_type": "TEXT",
+      "warnings": []
+    },
+    {
+      "name": "helper_text_not",
+      "input": "label",
+      "helper": "text",
+      "args": {
+        "description": "A label.",
+        "allowed": {
+          "NE": ""
+        }
+      },
+      "schema": {
+        "type": "string",
+        "not": {
+          "const": ""
+        },
+        "description": "A label.",
+        "x-input-type": "TEXT",
+        "x-allowed": {
+          "NE": ""
+        }
+      },
+      "input_type": "TEXT",
+      "warnings": []
+    },
+    {
+      "name": "helper_text_list",
+      "input": "tags",
+      "helper": "text_list",
+      "args": {
+        "description": "Tags.",
+        "allowed": {
+          "IN": [
+            "a",
+            "b"
+          ]
+        },
+        "default": [
+          "a"
+        ]
+      },
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "a",
+            "b"
+          ]
+        },
+        "default": [
+          "a"
+        ],
+        "description": "Tags.",
+        "x-input-type": "TEXT_LIST",
+        "x-allowed": {
+          "IN": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "input_type": "TEXT_LIST",
+      "warnings": []
+    },
+    {
+      "name": "helper_file",
+      "input": "model_file",
+      "helper": "file",
+      "args": {
+        "description": "The model."
+      },
+      "schema": {
+        "type": "integer",
+        "format": "cds-file-id",
+        "description": "The model.",
+        "x-input-type": "FILE",
+        "x-allowed": {}
+      },
+      "input_type": "FILE",
+      "warnings": []
+    },
+    {
+      "name": "helper_file_list",
+      "input": "model_files",
+      "helper": "file_list",
+      "args": {
+        "description": "The models."
+      },
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "format": "cds-file-id"
+        },
+        "description": "The models.",
+        "x-input-type": "FILE_LIST",
+        "x-allowed": {}
+      },
+      "input_type": "FILE_LIST",
+      "warnings": []
+    }
+  ]
+}

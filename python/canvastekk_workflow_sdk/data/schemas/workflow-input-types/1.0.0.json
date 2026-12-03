@@ -1,0 +1,222 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:canvastekk:workflow-input-types:1.0.0",
+  "title": "Workflow input types",
+  "version": "1.0.0",
+  "description": "The workflow input contract shared by the Python and TypeScript SDK (#357). An input declares its type with x-input-type and its allowed values with x-allowed, using the x-verdict operators. The standard JSON Schema keywords stay and remain what validators enforce; x-allowed only restates them so readers can show inclusive versus exclusive limits. Python reads this file from the package data; the TypeScript copy must stay byte-identical. Adding a member here is an additive change: bump this file's minor version and the copy with it.",
+  "marks": {
+    "input_type": "x-input-type",
+    "allowed": "x-allowed",
+    "engine_injected": "x-engine-injected"
+  },
+  "platform_filled_inputs": [
+    "project_id",
+    "report_id",
+    "run_id",
+    "started_at"
+  ],
+  "nullable": {
+    "help": "An input that can be empty adds null to its type list, or uses anyOf with a null branch.",
+    "shapes": [
+      {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    ]
+  },
+  "input_types": {
+    "NUMBER": {
+      "label": "Number",
+      "help": "A number the user types, with or without decimals.",
+      "shape": {
+        "type": "number"
+      },
+      "allowed_operators": [
+        "GT",
+        "GTE",
+        "LT",
+        "LTE",
+        "NOT_IN",
+        "EQ",
+        "NE"
+      ],
+      "default_allowed": true
+    },
+    "INTEGER": {
+      "label": "Integer",
+      "help": "A whole number the user types.",
+      "shape": {
+        "type": "integer"
+      },
+      "allowed_operators": [
+        "GT",
+        "GTE",
+        "LT",
+        "LTE",
+        "NOT_IN",
+        "EQ",
+        "NE"
+      ],
+      "default_allowed": true
+    },
+    "BOOLEAN": {
+      "label": "Boolean",
+      "help": "A yes or no switch.",
+      "shape": {
+        "type": "boolean"
+      },
+      "allowed_operators": [
+        "EQ"
+      ],
+      "default_allowed": true
+    },
+    "CHOICE": {
+      "label": "Choice",
+      "help": "One option from a fixed list.",
+      "shape": {
+        "type": "string",
+        "enum": [
+          "<option>",
+          "..."
+        ]
+      },
+      "allowed_operators": [
+        "IN",
+        "EQ"
+      ],
+      "default_allowed": true
+    },
+    "TEXT": {
+      "label": "Text",
+      "help": "A single line of text.",
+      "shape": {
+        "type": "string"
+      },
+      "allowed_operators": [
+        "NOT_IN",
+        "EQ",
+        "NE"
+      ],
+      "default_allowed": true
+    },
+    "TEXT_LIST": {
+      "label": "Text list",
+      "help": "Several lines of text.",
+      "shape": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "allowed_operators": [
+        "IN",
+        "EQ"
+      ],
+      "default_allowed": true
+    },
+    "FILE": {
+      "label": "File",
+      "help": "One CDS file the user picks, given as its file ID.",
+      "shape": {
+        "type": "integer",
+        "format": "cds-file-id"
+      },
+      "allowed_operators": [
+        "EQ"
+      ],
+      "default_allowed": false
+    },
+    "FILE_LIST": {
+      "label": "File list",
+      "help": "Several CDS files the user picks, given as their file IDs.",
+      "shape": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "format": "cds-file-id"
+        }
+      },
+      "allowed_operators": [
+        "EQ"
+      ],
+      "default_allowed": false
+    }
+  },
+  "operators": {
+    "GT": {
+      "symbol": ">",
+      "word": "more than",
+      "keyword": "exclusiveMinimum"
+    },
+    "GTE": {
+      "symbol": "≥",
+      "word": "at least",
+      "keyword": "minimum"
+    },
+    "LT": {
+      "symbol": "<",
+      "word": "less than",
+      "keyword": "exclusiveMaximum"
+    },
+    "LTE": {
+      "symbol": "≤",
+      "word": "at most",
+      "keyword": "maximum"
+    },
+    "EQ": {
+      "symbol": "=",
+      "word": "exactly",
+      "keyword": "const"
+    },
+    "NE": {
+      "symbol": "≠",
+      "word": "not",
+      "keyword": "not.const"
+    },
+    "IN": {
+      "symbol": "∈",
+      "word": "one of",
+      "keyword": "enum",
+      "items_keyword": "enum"
+    },
+    "NOT_IN": {
+      "symbol": "∉",
+      "word": "none of",
+      "keyword": "not.enum"
+    }
+  },
+  "verdict_operators": {
+    "number": [
+      "GT",
+      "GTE",
+      "LT",
+      "LTE",
+      "EQ",
+      "NE"
+    ],
+    "string": [
+      "EQ",
+      "NE"
+    ],
+    "boolean": [
+      "EQ",
+      "NE"
+    ],
+    "string_list": [
+      "IN",
+      "NOT_IN"
+    ]
+  }
+}

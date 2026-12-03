@@ -113,14 +113,16 @@
 
 ### Phase 1: Shared data file and vectors (ticket part 1)
 
-- [ ] **1.1** Author `python/canvastekk_workflow_sdk/data/schemas/workflow-input-types/1.0.0.json`: marks, platform-filled names, the 8 input types (label, help, shape, allowed operators, default allowed), the 8 operators (symbol, word, keyword path) and the `x-verdict` operator table.
+- [x] **1.1** Author `python/canvastekk_workflow_sdk/data/schemas/workflow-input-types/1.0.0.json`: marks, platform-filled names, the 8 input types (label, help, shape, allowed operators, default allowed), the 8 operators (symbol, word, keyword path) and the `x-verdict` operator table.
     — **Why:** both languages and the vectors read this one file; everything else depends on it.
     — **Done when:** the file parses as JSON, lists exactly the 8 enum members and the 8 `TekkCheckOperatorEnum` members, and matches the operator↔keyword table in the ticket.
     — **Consumers affected:** `workflow_inputs.py`, `workflow-inputs.ts`, test suites.
-- [ ] **1.2** Author `…/workflow-input-types/vectors/1.0.0.json` with named cases covering every AC3 item plus helper cases (helper name, args, expected schema).
+    — **Done:** authored 1.0.0.json (marks, platform-filled names, 8 input types with label/help/shape/allowed operators/default rule, 8 operators with symbol/word/keyword, x-verdict operator table); files: python/canvastekk_workflow_sdk/data/schemas/workflow-input-types/1.0.0.json; fixes: none
+- [x] **1.2** Author `…/workflow-input-types/vectors/1.0.0.json` with named cases covering every AC3 item plus helper cases (helper name, args, expected schema).
     — **Why:** one vector set drives both languages' tests and the parity claim.
     — **Done when:** a coverage test (added in 5.1) can assert every type, every operator×type, and each named AC3 case is present.
     — **Consumers affected:** `python/tests/test_workflow_inputs.py`, `typescript/tests/workflow-inputs.test.ts`.
+    — **Done:** authored vectors/1.0.0.json from the spec with a scratch generator: 180 cases (8 types, 64 operator x type, 11 helper cases, every AC3 item; integral-float and tiny-number literals pin the number formatter); files: python/canvastekk_workflow_sdk/data/schemas/workflow-input-types/vectors/1.0.0.json; fixes: none
 
 ### Phase 2: Python module, `_value_kind` replacement, manifest property, CLI (ticket part 2)
 
