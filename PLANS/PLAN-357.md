@@ -259,10 +259,11 @@
     — **Done when:** the commit is docs-only and the tree is clean.
     — **Consumers affected:** future sessions.
     — **Done:** six LEARNINGS entries written under solutions, patterns and anti-patterns (never _index.md); PLAN ticks and the gate memos are folded into this commit; files: LEARNINGS/solutions/*.md (4), LEARNINGS/patterns/*.md (1), LEARNINGS/anti-patterns/*.md (1), PLANS/PLAN-357.md; fixes: none
-- [ ] **8.3** Push and open the PR to `dev` (Closes #357; non-engineer summary; per-AC evidence; survey table; parity proof; upgrade-safety proofs; gate memo). Do not merge; do not remove the worktree.
+- [x] **8.3** Push and open the PR to `dev` (Closes #357; non-engineer summary; per-AC evidence; survey table; parity proof; upgrade-safety proofs; gate memo). Do not merge; do not remove the worktree.
     — **Why:** ticket delivery.
     — **Done when:** PR URL recorded in the final reply.
     — **Consumers affected:** orchestrator (release 1.15.0), reviewers, downstream CWE-1 / FE-A / FE-B tickets.
+    — **Done:** PR #358 opened to dev with Closes #357, the non-engineer summary, per-AC evidence, the registry survey table, the classification-parity and cross-language proofs, the upgrade-safety proofs and the gate memo; label minor applied through the REST API (gh pr edit fails on the Projects-classic GraphQL error); ticket #357 carries the re-validation deltas; not merged, worktree kept; files: https://github.com/betekk/canvastekk-workflow-sdk/pull/358; fixes: PR body figure corrected (35 default cases, not 33) before the label step
 
 ## Technical Notes
 
@@ -307,3 +308,4 @@
 - LOG review (Phase 8): fix-and-re-review iteration 1; fixes in commit 3288cac. Cross-repo findings recorded for the orchestrator, not fixable here.
 - LOG exit gate (ticket): tier=full, unconditional. Python: ruff clean, pytest 1929 passed (1658 baseline + 271). TypeScript: npm ci, tsc, typecheck:tests, eslint, vitest 986 passed (742 baseline + 244), tsup build (both runs), pack-test with the subpath smoke. Extra: schema dump identical to 1.14 (658d7eab), cross-runtime vector dumps identical (528dcd2c), real-corpus validator outputs identical (129 manifests / 931 registry inputs), skill mirror diff empty. Supplementary mypy (not a CI gate): no new errors, 0 in the new module and script. Not run locally: Python 3.13 (only 3.12 installed); CI covers it.
 - GATE 3288cac tier=full lint=t typecheck=t build=t unit=t e2e=n.a
+- LOG final: the pushed head is 3288cac (gated tree) plus markdown only (PLAN and LEARNINGS); code tree identical to the GATE 3288cac line above. PR: https://github.com/betekk/canvastekk-workflow-sdk/pull/358
