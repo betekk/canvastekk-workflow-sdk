@@ -497,6 +497,48 @@ export default app;
 
 Write a run's result as one standard JSON file with `writeResultFile(context, ...)` and declare the output with `resultFileOutputSchema()`. The writer validates the header and `summary` before saving. Full guide: [`docs/RESULT-FILE.md`](../docs/RESULT-FILE.md).
 
+### Point Cloud Checker result body (#353)
+
+The SDK publishes the `point_cloud_check.check` 2.0.0 body schema, the header `summary` definition and the shared histogram edges, with validators that state the schema plus the rules a schema cannot:
+
+```ts
+import {
+  DEVIATION_HISTOGRAM_BINS_MM,          // the 501 shared signed edges (mm)
+  deviationHistogramBinIndex,           // signed mm -> bin 0..501 (null when not measured)
+  validatePointCloudCheckBody,          // throws PointCloudCheckError, naming the path
+  validatePointCloudCheckSummary,
+} from "@betekk/canvastekk-workflow-sdk";
+```
+
+A deviation-report has no verdict and no tolerance, records `parameters.scan_file_ids` as a list and holds one `measurements[]` row per element or surface on the shared bins; the Absolute Deviation old-input path validates in the same shape. Never per-point data. Examples and vectors: [`schemas/result-body/point_cloud_check.check/`](../schemas/result-body/README.md).
+
+### Surface bundle metadata (#353)
+
+The triangles a deviation run measures against travel between nodes as a surface bundle: one metadata document the SDK validates, plus node-owned array files it describes:
+
+```ts
+import { validateSurfaceBundleMetadata } from "@betekk/canvastekk-workflow-sdk";
+
+validateSurfaceBundleMetadata(metadata); // throws SurfaceBundleError, naming the path
+```
+
+Schema, examples and vectors: [`schemas/surface-bundle/`](../schemas/surface-bundle/README.md).
+
+### Split a surface into triangles (#353)
+
+A user surface is split using only its own points, in the given order; the Python SDK gives the same triangles, so the frontend preview and the backend calculation agree:
+
+```ts
+import { splitIntoTriangles, SURFACE_TRIANGLE_TEST_VECTORS } from "@betekk/canvastekk-workflow-sdk";
+
+splitIntoTriangles([
+  { x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }, { x: 0, y: 1, z: 0 },
+]);
+// [[0, 1, 2], [0, 2, 3]]  — index triples, each in the outline's order
+```
+
+Too few or too many points, a bad point, a repeated point, points on one line or a crossing outline throw `SurfaceSplitError` with a `code`. `SURFACE_TRIANGLE_TEST_VECTORS` exports the shared vectors for a preview's own tests. Rule and vectors: [`schemas/surface-triangles/`](../schemas/surface-triangles/README.md).
+
 ## SDK Components
 
 ### WorkflowNodeManifest

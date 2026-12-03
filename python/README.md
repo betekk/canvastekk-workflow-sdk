@@ -611,6 +611,46 @@ curl -X POST http://localhost:8001/execute \
 
 Write a run's result as one standard JSON file with `write_result_file(...)` and declare the output with `result_file_output_schema()`. The writer validates the header and `summary` before saving. Full guide: [`docs/RESULT-FILE.md`](../docs/RESULT-FILE.md).
 
+### Point Cloud Checker result body (#353)
+
+The SDK publishes the `point_cloud_check.check` 2.0.0 body schema, the header `summary` definition and the shared histogram edges, with validators that state the schema plus the rules a schema cannot:
+
+```python
+from canvastekk_workflow_sdk.point_cloud_check import (
+    DEVIATION_HISTOGRAM_BINS_MM,          # the 501 shared signed edges (mm)
+    deviation_histogram_bin_index,        # signed mm -> bin 0..501 (None when not measured)
+    validate_point_cloud_check_body,      # raises PointCloudCheckError, naming the path
+    validate_point_cloud_check_summary,
+)
+```
+
+A deviation-report has no verdict and no tolerance, records `parameters.scan_file_ids` as a list and holds one `measurements[]` row per element or surface on the shared bins; the Absolute Deviation old-input path validates in the same shape. Never per-point data. Examples and vectors: [`schemas/result-body/point_cloud_check.check/`](../schemas/result-body/README.md).
+
+### Surface bundle metadata (#353)
+
+The triangles a deviation run measures against travel between nodes as a surface bundle: one metadata document the SDK validates, plus node-owned array files it describes (no numpy in the SDK):
+
+```python
+from canvastekk_workflow_sdk.surface_bundle import validate_surface_bundle_metadata
+
+validate_surface_bundle_metadata(metadata)   # raises SurfaceBundleError, naming the path
+```
+
+Schema, examples and vectors: [`schemas/surface-bundle/`](../schemas/surface-bundle/README.md).
+
+### Split a surface into triangles (#353)
+
+A user surface is split using only its own points, in the given order; the TypeScript SDK gives the same triangles, so the frontend preview and the backend calculation agree:
+
+```python
+from canvastekk_workflow_sdk.surface_triangles import split_into_triangles
+
+split_into_triangles([{"x": 0, "y": 0, "z": 0}, {"x": 1, "y": 0, "z": 0}, {"x": 1, "y": 1, "z": 0}, {"x": 0, "y": 1, "z": 0}])
+# [(0, 1, 2), (0, 2, 3)]  — index triples, each in the outline's order
+```
+
+Too few or too many points, a bad point, a repeated point, points on one line or a crossing outline raise `SurfaceSplitError` with a `code`. Rule and vectors: [`schemas/surface-triangles/`](../schemas/surface-triangles/README.md).
+
 ## Template Variable Substitution
 
 The workflow engine automatically resolves `{{variable}}` placeholders in string node inputs after edge resolution. Your `execute()` method receives fully resolved strings — you do not handle `{{}}` syntax in your node code.

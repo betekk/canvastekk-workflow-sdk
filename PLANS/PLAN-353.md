@@ -97,10 +97,11 @@
 
 ### Phase 4: Docs sweep and exit gate
 
-- [ ] **4.1** Update `README.md` (Result Files line and a Surface geometry section), `python/README.md` and `typescript/README.md` (new sections: Point Cloud Check result body, Surface bundle, Split into triangles).
+- [x] **4.1** Update `README.md` (Result Files line and a Surface geometry section), `python/README.md` and `typescript/README.md` (new sections: Point Cloud Check result body, Surface bundle, Split into triangles).
     — **Why:** SDK changes must sweep the root and language READMEs in the same change.
     — **Done when:** `grep` for each new module name finds it in the root README and its language README.
     — **Consumers affected:** node authors.
+    — **Done:** root README gains the published-schema sentence and a Surface deviation section; both language READMEs gain three sections (result body, bundle, splitter) with import lines; files: `README.md`, `python/README.md`, `typescript/README.md`; fixes: none
 - [ ] **4.2** Run the full gate (ruff, pytest, eslint, tsc, vitest, tsup build, pack-test) on the final tree and record the memo.
     — **Why:** the ticket exit gate is `tier=full`.
     — **Done when:** every gate command exits 0 on the pushed SHA.
@@ -129,3 +130,5 @@ GATE ab7f2ff tier=full lint=t typecheck=t build=t unit=t e2e=n.a
 LOG full gate: Phase 1 touched the package entry point `typescript/src/index.ts` (critical-area anchor)
 GATE 69112f4 tier=full lint=t typecheck=t build=t unit=t e2e=n.a
 LOG full gate: Phase 2 touched the package entry point `typescript/src/index.ts` (critical-area anchor)
+GATE 434870d tier=full lint=t typecheck=t build=t unit=t e2e=n.a
+LOG full gate: Phase 3 touched the package entry point `typescript/src/index.ts` (critical-area anchor)

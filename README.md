@@ -634,7 +634,19 @@ execution slug=ifc-consolidate-lambda status=pass duration_ms=1420
 
 ## Result Files
 
-One standard JSON result file per run, written by the producing node through the SDK writer (Python `write_result_file`, TypeScript `writeResultFile`). Layout, manifest convention and header reader: [`docs/RESULT-FILE.md`](./docs/RESULT-FILE.md).
+One standard JSON result file per run, written by the producing node through the SDK writer (Python `write_result_file`, TypeScript `writeResultFile`). Layout, manifest convention and header reader: [`docs/RESULT-FILE.md`](./docs/RESULT-FILE.md). The SDK also publishes the body schemas of the checks whose result both a producer and a reader must agree on (`model_check.check`, `model_check.suggestion`, `ifc.consolidation`, `point_cloud_check.check`) under [`schemas/result-body/`](./schemas/result-body/README.md), each with a validator.
+
+## Surface deviation (#353)
+
+Three published pieces let the backend nodes and the frontend treat a deviation surface the same way (Python and TypeScript, mirrored tests):
+
+| Piece | Python | TypeScript | Published at |
+|---|---|---|---|
+| Split a user surface into triangles using only its own points, in the given order | `from canvastekk_workflow_sdk.surface_triangles import split_into_triangles` | `import { splitIntoTriangles } from "@betekk/canvastekk-workflow-sdk"` | [`schemas/surface-triangles/`](./schemas/surface-triangles/README.md) |
+| Validate a surface bundle's metadata (the triangles a run measures against) | `from canvastekk_workflow_sdk.surface_bundle import validate_surface_bundle_metadata` | `validateSurfaceBundleMetadata` | [`schemas/surface-bundle/`](./schemas/surface-bundle/README.md) |
+| Validate a Point Cloud Checker result body and its summary; the shared histogram bins | `from canvastekk_workflow_sdk.point_cloud_check import validate_point_cloud_check_body, validate_point_cloud_check_summary, DEVIATION_HISTOGRAM_BINS_MM` | `validatePointCloudCheckBody`, `validatePointCloudCheckSummary`, `DEVIATION_HISTOGRAM_BINS_MM` | [`schemas/result-body/point_cloud_check.check/`](./schemas/result-body/README.md) |
+
+A convex outline is the fan from its first point (A, B, C, D gives (A, B, C) and (A, C, D)); every triangle keeps the outline's winding, so its normal points to the positive side. The result body holds one row per element or surface on fixed signed histogram bins and never per-point data. Guide: [`docs/RESULT-FILE.md`](./docs/RESULT-FILE.md#point_cloud_checkcheck-body-200-353).
 
 ## External Author Guide
 
