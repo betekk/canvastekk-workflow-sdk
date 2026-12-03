@@ -38,6 +38,7 @@ import {
   invalidCtkReason,
 } from "./workflow-node-registry.js";
 import { versionTuple, compareVersionTuples } from "./workflow-node-manifest-diff.js";
+import { workflowInputWarnings } from "./workflow-inputs.js";
 
 const ENGINE_REQUEST_ALLOWED = new Set([
   "name",
@@ -106,6 +107,7 @@ export function probeManifest(raw: unknown): {
   valid: boolean;
   errors: string[];
   warnings: string[];
+  input_warnings: string[];
   probes: string[];
   registry_diff?: RegistryDiffReport;
 } {
@@ -116,7 +118,13 @@ export function probeManifest(raw: unknown): {
     for (const issue of parsed.error.issues) {
       errors.push(`${issue.path.join(".")}: ${issue.message}`);
     }
-    return { valid: false, errors, warnings, probes: ["manifest", "engine-request-mirror", "host-ceiling"] };
+    return {
+      valid: false,
+      errors,
+      warnings,
+      input_warnings: [],
+      probes: ["manifest", "engine-request-mirror", "host-ceiling"],
+    };
   }
   const payload = buildEngineRequest(parsed.data);
   const missing = ENGINE_REQUEST_REQUIRED.filter((k) => {
@@ -142,10 +150,15 @@ export function probeManifest(raw: unknown): {
   if (!ENGINE_NAME_PATTERN.test(String(payload.name))) {
     errors.push(`engine name '${String(payload.name)}' does not match ${ENGINE_NAME_PATTERN}`);
   }
+  // #357: input contract warnings (x-input-type, x-allowed, description, default) live in
+  // their own list so `warnings` stays exactly as in 1.14 (gates that fail on any warning are
+  // unaffected by the upgrade). Warnings only: they never change the verdict, like Python.
+  const inputWarnings = workflowInputWarnings(parsed.data.input_schema).map((warning) => warning.message);
   return {
     valid: errors.length === 0,
     errors,
     warnings,
+    input_warnings: inputWarnings,
     probes: ["manifest", "engine-request-mirror", "host-ceiling"],
   };
 }
@@ -202,7 +215,7 @@ function usage(): number {
  * lower version → fail (engine rejects downgrades).
  */
 export async function applyRegistryDiff(
-  report: { valid: boolean; errors: string[]; warnings: string[]; registry_diff?: RegistryDiffReport },
+  report: Pick<ReturnType<typeof probeManifest>, "valid" | "errors" | "warnings" | "registry_diff">,
   payload: Record<string, unknown>,
   engineUrl: string | undefined,
   token: string | undefined,
@@ -368,7 +381,9 @@ async function runProbe(args: string[]): Promise<number> {
     raw = JSON.parse(readFileSync(manifestSource, "utf8"));
   } catch (e) {
     if (useJson) {
-      process.stdout.write(JSON.stringify({ valid: false, errors: [(e as Error).message] }, null, 2) + "\n");
+      process.stdout.write(
+        JSON.stringify({ valid: false, errors: [(e as Error).message], input_warnings: [] }, null, 2) + "\n",
+      );
     } else {
       process.stderr.write(`Error loading manifest: ${(e as Error).message}\n`);
     }
@@ -391,6 +406,7 @@ async function runProbe(args: string[]): Promise<number> {
     );
     for (const err of report.errors) process.stdout.write(`  ERROR: ${err}\n`);
     for (const warn of report.warnings) process.stdout.write(`  WARN: ${warn}\n`);
+    for (const warn of report.input_warnings) process.stdout.write(`  INPUT: ${warn}\n`);
     if (report.registry_diff) {
       process.stdout.write(
         `  Registry diff: ${report.registry_diff.status}` +

@@ -539,6 +539,50 @@ splitIntoTriangles([
 
 Too few or too many points, a bad point, a repeated point, points on one line or a crossing outline throw `SurfaceSplitError` with a `code`. `SURFACE_TRIANGLE_TEST_VECTORS` exports the shared vectors for a preview's own tests. Rule and vectors: [`schemas/surface-triangles/`](../schemas/surface-triangles/README.md).
 
+## Workflow Inputs (`/workflow-inputs` subpath)
+
+Inputs a user fills declare their type (`x-input-type`), their allowed values (`x-allowed`, stated with the `x-verdict` operators) and a checked default (#357). The same contract as the Python SDK, read from one shared data file. Import it from the **browser-safe subpath**: that module imports only `zod`, so a frontend needs no `transpilePackages` (the root export pulls in Node-only modules).
+
+```ts
+import {
+  WorkflowInputBuilder,
+  TekkWorkflowInputTypeEnum,
+  workflowInputTypeOf,
+  workflowInputWarnings,
+} from "@betekk/canvastekk-workflow-sdk/workflow-inputs";
+
+const minConfidence = WorkflowInputBuilder.number("Smallest confidence a finding needs.", {
+  allowed: { GT: 0, LTE: 1 }, // writes x-allowed and also exclusiveMinimum 0, maximum 1
+  default: 0.6,
+});
+const modelFile = WorkflowInputBuilder.file("The model to check."); // a CDS file ID; no default
+
+workflowInputTypeOf({ type: "number" }); // "NUMBER" (inferred when x-input-type is absent)
+workflowInputWarnings({ type: "object", properties: { min_confidence: minConfidence, model_file: modelFile } }); // []
+workflowInputWarnings({
+  type: "object",
+  properties: { ratio: { type: "integer", default: 2.5, description: "Ratio.", "x-input-type": "INTEGER" } },
+});
+// [{ code: "default_wrong_type", input: "ratio", message: "Input 'ratio' default 2.5 is not a valid INTEGER value (expected a whole number)." }]
+```
+
+| Input type | Helper | Operators it accepts |
+|---|---|---|
+| `NUMBER` | `WorkflowInputBuilder.number` | `GT`, `GTE`, `LT`, `LTE`, `NOT_IN`, `EQ`, `NE` |
+| `INTEGER` | `WorkflowInputBuilder.integer` | `GT`, `GTE`, `LT`, `LTE`, `NOT_IN`, `EQ`, `NE` |
+| `BOOLEAN` | `WorkflowInputBuilder.boolean` | `EQ` |
+| `CHOICE` | `WorkflowInputBuilder.choice` (`choices`) | `IN`, `EQ` |
+| `TEXT` | `WorkflowInputBuilder.text` | `NOT_IN`, `EQ`, `NE` |
+| `TEXT_LIST` | `WorkflowInputBuilder.textList` | `IN`, `EQ` |
+| `FILE` | `WorkflowInputBuilder.file` | `EQ` |
+| `FILE_LIST` | `WorkflowInputBuilder.fileList` | `EQ` |
+
+Options are `{ allowed, default, nullable }` plus any other JSON Schema keyword (`title`, `minLength`, ...). The keywords an operator restates, `default` and `description` are refused: state them through the options. `description` is required.
+
+`workflowInputWarnings(inputSchema)` returns `{ code, input, message }` entries: a missing or mismatching `x-input-type`, `x-allowed` that disagrees with the keywords, an `x-verdict` operator that does not fit, a missing description, an invalid default (checked against the type, then `x-allowed`, then the Draft 7 keywords the eight input types carry). It never throws. A default is additionally checked with `Draft7Validator` by the Python SDK.
+
+Upgrading the SDK alone needs no node version bump; adopting the keys or adding descriptions changes manifest data, so bump the node version (the manifest diff treats both keys as annotations). `ctk probe` prints input warnings as `INPUT:` lines, or under `input_warnings` with `--json`. The existing `warnings` list and exit code are unchanged.
+
 ## SDK Components
 
 ### WorkflowNodeManifest

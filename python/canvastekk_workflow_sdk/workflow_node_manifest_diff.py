@@ -14,6 +14,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+# #357: x-input-type and x-allowed declare how an input is shown. They only restate the
+# standard keywords (workflow_input_warnings checks that they agree), so adopting them on
+# an existing node is not a breaking change; a real bound change is still caught through
+# the keywords it restates.
+from canvastekk_workflow_sdk.workflow_inputs import ALLOWED_MARK, INPUT_TYPE_MARK
+
 VERSION_BUMPS = ("major", "minor", "patch")
 
 _SCHEMA_KEYS = ("input_schema", "output_schema")
@@ -33,7 +39,10 @@ _SCHEMA_FIELDS = {
     "type", "properties", "required", "items", "additionalProperties", "enum", "const",
     "exclusiveMinimum", "exclusiveMaximum", *_BOUNDS,
 }
-_ANNOTATIONS = {"title", "description", "default", "examples", "deprecated", "readOnly", "writeOnly", "$comment"}
+_ANNOTATIONS = {
+    "title", "description", "default", "examples", "deprecated", "readOnly", "writeOnly", "$comment",
+    INPUT_TYPE_MARK, ALLOWED_MARK,
+}
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:

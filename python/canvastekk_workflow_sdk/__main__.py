@@ -53,13 +53,14 @@ def _validate_definition(definition) -> dict:
         definition: A fully-validated :class:`WorkflowNodeManifest` instance.
 
     Returns:
-        A dict with keys ``valid``, ``errors``, ``warnings``,
+        A dict with keys ``valid``, ``errors``, ``warnings``, ``input_warnings``,
         ``file_input_fields``, and ``file_output_fields``.
     """
     report = {
         "valid": True,
         "errors": [],
         "warnings": [],
+        "input_warnings": [],
         "file_input_fields": [],
         "file_output_fields": [],
         "slug": definition.slug,
@@ -84,6 +85,12 @@ def _validate_definition(definition) -> dict:
 
         field_report["extensions"] = extensions
         report["file_input_fields"].append(field_report)
+
+    # #357: input contract warnings (x-input-type, x-allowed, description, default) live in
+    # their own key so ``warnings`` stays exactly as in 1.14: existing gates that fail on any
+    # ``warnings`` entry are unaffected by the upgrade. Opt in by reading ``input_warnings``.
+    # Warnings only: they never change ``valid`` or the exit code.
+    report["input_warnings"].extend(str(warning) for warning in definition.input_warnings)
 
     for name in definition.file_output_fields:
         schema = definition.output_schema.get("properties", {}).get(name, {})
@@ -801,7 +808,7 @@ def main() -> None:
             definition = _load_definition(args[1])
         except Exception as e:
             if use_json:
-                print(json.dumps({"valid": False, "errors": [str(e)], "warnings": []}, indent=2))
+                print(json.dumps({"valid": False, "errors": [str(e)], "warnings": [], "input_warnings": []}, indent=2))
             else:
                 print(f"Error loading definition: {e}", file=sys.stderr)
             sys.exit(load_fail_code)
@@ -816,7 +823,7 @@ def main() -> None:
             )
             report = _probe_definition(definition, engine_url=engine_url, token=token or None)
     except Exception as e:
-        report = {"valid": False, "errors": [str(e)], "warnings": []}
+        report = {"valid": False, "errors": [str(e)], "warnings": [], "input_warnings": []}
 
     if use_json:
         print(json.dumps(report, indent=2))
@@ -831,6 +838,9 @@ def main() -> None:
 
         for warning in report.get("warnings", []):
             print(f"  WARN: {warning}")
+
+        for warning in report.get("input_warnings", []):
+            print(f"  INPUT: {warning}")
 
         if report["file_input_fields"]:
             print(f"  File inputs: {[f['name'] for f in report['file_input_fields']]}")

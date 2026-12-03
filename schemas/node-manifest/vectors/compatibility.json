@@ -126,4 +126,31 @@
     "breaking": false,
     "version_error": false
   }
+,
+  {
+    "name": "adding x-input-type to an existing input is an annotation, not a breaking change",
+    "old": {"input_schema": {"properties": {"confidence": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}}}},
+    "new": {"version": "1.1.0", "input_schema": {"properties": {"confidence": {"type": "number", "exclusiveMinimum": 0, "maximum": 1, "x-input-type": "NUMBER"}}}},
+    "breaking": false,
+    "version_error": false,
+    "path": "x-input-type changed"
+  }
+,
+  {
+    "name": "adding x-allowed that restates the existing keywords is an annotation, not a breaking change",
+    "old": {"input_schema": {"properties": {"confidence": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}}}},
+    "new": {"version": "1.1.0", "input_schema": {"properties": {"confidence": {"type": "number", "exclusiveMinimum": 0, "maximum": 1, "x-input-type": "NUMBER", "x-allowed": {"GT": 0, "LTE": 1}}}}},
+    "breaking": false,
+    "version_error": false,
+    "path": "x-allowed changed"
+  }
+,
+  {
+    "name": "a real bound change is still breaking when x-allowed restates it",
+    "old": {"input_schema": {"properties": {"confidence": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}}}},
+    "new": {"version": "1.1.0", "input_schema": {"properties": {"confidence": {"type": "number", "exclusiveMinimum": 1, "maximum": 1, "x-input-type": "NUMBER", "x-allowed": {"GT": 1, "LTE": 1}}}}},
+    "breaking": true,
+    "version_error": true,
+    "path": "minimum changed"
+  }
 ]

@@ -1,0 +1,935 @@
+"""Workflow inputs: input types, allowed operators and checked defaults (#357, epic tracker#4419).
+
+A node or a workflow definition declares each input as a JSON Schema property. This
+module is the one place the SDK classifies those properties:
+
+- :data:`INPUT_TYPE_MARK` (``x-input-type``): one of :class:`TekkWorkflowInputTypeEnum`.
+- :data:`ALLOWED_MARK` (``x-allowed``): the allowed values, stated with the
+  ``x-verdict`` operators (``{"GT": 0, "LTE": 1}``). The standard keywords stay and
+  remain what validators enforce; ``x-allowed`` restates them so readers can show
+  inclusive versus exclusive limits.
+- :func:`workflow_input_type_of`: the declared type, else the type inferred from the shape.
+- :func:`workflow_input_warnings`: every problem with an input's declaration. It never
+  raises: SDK 1.x warns, it does not reject.
+- :class:`WorkflowInputBuilder`: helpers that write the type, ``x-allowed`` and the
+  standard keywords together, so they cannot disagree.
+
+The rules live in one data file shared with the TypeScript SDK
+(``data/schemas/workflow-input-types/1.0.0.json``). ``x-verdict`` validation
+(``check_verdict``) classifies through the shape-only :func:`workflow_input_verdict_type_of`
+so that declaring ``x-input-type`` can never change which manifests validate.
+"""
+
+from __future__ import annotations
+
+import copy
+import enum
+import json
+import math
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from functools import cache
+from importlib import resources
+from typing import Any, Literal, get_args
+
+from jsonschema import Draft7Validator
+
+INPUT_TYPE_MARK = "x-input-type"
+"""Input-schema extension that declares an input's type."""
+
+ALLOWED_MARK = "x-allowed"
+"""Input-schema extension that states an input's allowed values with operators."""
+
+ENGINE_INJECTED_MARK = "x-engine-injected"
+"""Input-schema extension marking an input the engine fills, not the user."""
+
+WORKFLOW_INPUT_TYPES_VERSION = "1.0.0"
+"""Version of the shared workflow input contract this SDK reads."""
+
+_VERDICT_MARK = "x-verdict"
+_VERDICT_LIMIT_ROLES = ("LIMIT", "WARNING_LIMIT")
+
+FILE_FORMAT = "cds-file-id"
+"""``format`` of an input whose value is a CDS file ID the user picks."""
+
+
+class TekkWorkflowInputTypeEnum(str, enum.Enum):  # noqa: UP042 — str mixin keeps JSON values plain
+    """How an input is shown to the user. One value maps to one frontend component."""
+
+    NUMBER = "NUMBER"
+    INTEGER = "INTEGER"
+    BOOLEAN = "BOOLEAN"
+    CHOICE = "CHOICE"
+    TEXT = "TEXT"
+    TEXT_LIST = "TEXT_LIST"
+    FILE = "FILE"
+    FILE_LIST = "FILE_LIST"
+
+
+WorkflowInputWarningCode = Literal[
+    "input_type_missing",
+    "input_type_unknown",
+    "input_type_mismatch",
+    "allowed_not_object",
+    "allowed_unknown_operator",
+    "allowed_operator_not_fit",
+    "allowed_disagrees",
+    "allowed_missing",
+    "allowed_duplicate_bound",
+    "allowed_fixed_input",
+    "verdict_operator_not_fit",
+    "description_missing",
+    "default_not_allowed",
+    "default_wrong_type",
+    "default_not_allowed_by",
+    "default_invalid",
+    "check_failed",
+]
+"""Stable identifiers of :func:`workflow_input_warnings` entries."""
+
+WORKFLOW_INPUT_WARNING_CODES: frozenset[str] = frozenset(get_args(WorkflowInputWarningCode))
+
+WorkflowInputVerdictType = Literal["number", "string", "boolean", "string_list"]
+"""What an ``x-verdict`` rule compares for an input, by the JSON type of its value."""
+
+
+# --- the shared contract -----------------------------------------------------------------------
+
+
+@cache
+def load_workflow_input_types() -> dict[str, Any]:
+    """Return the shipped workflow input contract.
+
+    Raises:
+        FileNotFoundError: If the packaged data file is missing.
+    """
+    root = resources.files("canvastekk_workflow_sdk").joinpath(
+        "data", "schemas", "workflow-input-types", f"{WORKFLOW_INPUT_TYPES_VERSION}.json"
+    )
+    return json.loads(root.read_text(encoding="utf-8"))  # type: ignore[no-any-return]
+
+
+_CONTRACT = load_workflow_input_types()
+
+WORKFLOW_INPUT_TYPES: Mapping[str, Mapping[str, Any]] = _CONTRACT["input_types"]
+"""Per input type: label, help, required schema shape, allowed operators, default rule."""
+
+WORKFLOW_INPUT_OPERATORS: Mapping[str, Mapping[str, Any]] = _CONTRACT["operators"]
+"""Per operator: symbol, word and the standard keyword it restates."""
+
+WORKFLOW_INPUT_VERDICT_OPERATORS: Mapping[str, tuple[str, ...]] = {
+    value_type: tuple(operators) for value_type, operators in _CONTRACT["verdict_operators"].items()
+}
+"""``x-verdict`` operators that fit an input, by :func:`workflow_input_verdict_type_of`."""
+
+PLATFORM_FILLED_INPUTS: frozenset[str] = frozenset(_CONTRACT["platform_filled_inputs"])
+"""Input names the platform fills; they get the description and default checks only."""
+
+_INPUT_TYPE_NAMES = list(TekkWorkflowInputTypeEnum.__members__)
+_OPERATOR_NAMES = list(WORKFLOW_INPUT_OPERATORS)
+
+
+def _input_type_spec(input_type: TekkWorkflowInputTypeEnum) -> Mapping[str, Any]:
+    return WORKFLOW_INPUT_TYPES[input_type.value]
+
+
+def _allowed_operators(input_type: TekkWorkflowInputTypeEnum) -> list[str]:
+    return list(_input_type_spec(input_type)["allowed_operators"])
+
+
+# --- text that matches the TypeScript SDK -------------------------------------------------------
+
+
+def _number_text(value: float) -> str:
+    """Format a float the way JavaScript's ``String(number)`` does (ECMA-262 Number::toString).
+
+    JavaScript prints the shortest digits that round-trip and no fraction mark for whole
+    values, so ``1500.0`` is ``1500`` and ``1.2345678901234568e20`` is ``123456789012345680000``.
+    Python's ``repr`` gives the same shortest digits; ``normalize()`` drops its trailing
+    ``.0`` zero.
+    """
+    if not math.isfinite(value):
+        return "null"  # JSON.stringify prints NaN and infinity as null
+    if value == 0:
+        return "0"
+    sign, digits, exponent = Decimal(repr(value)).normalize().as_tuple()
+    digits_text = "".join(str(digit) for digit in digits)
+    k = len(digits_text)
+    n = int(exponent) + k  # a str only for NaN and infinity, handled above
+    if k <= n <= 21:
+        body = digits_text + "0" * (n - k)
+    elif 0 < n <= 21:
+        body = digits_text[:n] + "." + digits_text[n:]
+    elif -6 < n <= 0:
+        body = "0." + "0" * -n + digits_text
+    elif k == 1:
+        body = f"{digits_text}e{'+' if n > 0 else '-'}{abs(n - 1)}"
+    else:
+        body = f"{digits_text[0]}.{digits_text[1:]}e{'+' if n > 0 else '-'}{abs(n - 1)}"
+    return ("-" if sign else "") + body
+
+
+def json_text(value: Any) -> str:
+    """Return ``value`` as compact JSON text, identical to JavaScript ``JSON.stringify``.
+
+    Numbers follow JavaScript (``1500.0`` prints ``1500``), strings use double quotes,
+    and collections have no spaces.
+    """
+    if value is None:
+        return "null"
+    if value is True:
+        return "true"
+    if value is False:
+        return "false"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float):
+        return _number_text(value)
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, (list, tuple)):
+        return "[" + ",".join(json_text(item) for item in value) + "]"
+    if isinstance(value, Mapping):
+        return "{" + ",".join(json.dumps(str(key), ensure_ascii=False) + ":" + json_text(item) for key, item in value.items()) + "}"
+    return json.dumps(value, ensure_ascii=False)  # type: ignore[no-any-return]
+
+
+def json_equal(left: Any, right: Any) -> bool:
+    """Return whether two JSON values are equal (``true`` is not ``1``; ``1`` equals ``1.0``)."""
+    if isinstance(left, bool) or isinstance(right, bool):
+        return left is right
+    if isinstance(left, (int, float)) and isinstance(right, (int, float)):
+        return left == right
+    if isinstance(left, (list, tuple)) and isinstance(right, (list, tuple)):
+        return len(left) == len(right) and all(json_equal(a, b) for a, b in zip(left, right, strict=True))
+    if isinstance(left, Mapping) and isinstance(right, Mapping):
+        return left.keys() == right.keys() and all(json_equal(value, right[key]) for key, value in left.items())
+    return type(left) is type(right) and left == right
+
+
+# --- classification ----------------------------------------------------------------------------
+
+
+def _type_set(schema: Mapping[str, Any]) -> set[str]:
+    """JSON types named by ``type``, without ``null``."""
+    declared = schema.get("type")
+    types = set(declared) if isinstance(declared, list) else ({declared} if isinstance(declared, str) else set())
+    types.discard("null")
+    return types
+
+
+def _non_null_branch(schema: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The one ``anyOf`` branch that accepts a non-null value, if there is exactly one."""
+    branches = schema.get("anyOf")
+    if not isinstance(branches, list):
+        return None
+    candidates = [branch for branch in branches if isinstance(branch, Mapping) and _type_set(branch)]
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def _nullable(schema: Mapping[str, Any]) -> bool:
+    """Return whether ``null`` is an accepted value (a type list or an ``anyOf`` null branch)."""
+    declared = schema.get("type")
+    if (isinstance(declared, list) and "null" in declared) or declared == "null":
+        return True
+    branches = schema.get("anyOf")
+    if isinstance(branches, list):
+        for branch in branches:
+            if isinstance(branch, Mapping) and (branch.get("type") == "null" or branch.get("type") == ["null"]):
+                return True
+    return False
+
+
+def _effective_schema(schema: Mapping[str, Any]) -> Mapping[str, Any]:
+    """The schema a non-null value must satisfy (the non-null ``anyOf`` branch, else the schema)."""
+    if "type" not in schema:
+        branch = _non_null_branch(schema)
+        if branch is not None:
+            return branch
+    return schema
+
+
+def _untyped(schema: Mapping[str, Any]) -> bool:
+    """Return whether the schema says nothing about its type (so nothing can be inferred)."""
+    return "type" not in schema and not isinstance(schema.get("anyOf"), list)
+
+
+def _is_node_file(schema: Mapping[str, Any]) -> bool:
+    """Return whether the input is a node's own file (``format: "file"``), not an end-user input."""
+    if schema.get("format") == "file":
+        return True
+    items = schema.get("items")
+    return _type_set(schema) == {"array"} and isinstance(items, Mapping) and items.get("format") == "file"
+
+
+def workflow_input_verdict_type_of(schema: Mapping[str, Any]) -> WorkflowInputVerdictType | None:
+    """Return the ``x-verdict`` value type of an input's shape, or None.
+
+    This is the classification ``check_verdict`` validates against. It reads only the
+    ``type`` keyword and ``items``, ignores ``x-input-type``, and is unchanged from the
+    private classifier it replaces (#357): ``number`` for numbers and integers,
+    ``string``, ``boolean``, ``string_list`` for an array of strings.
+
+    Args:
+        schema: One input's JSON Schema.
+
+    Returns:
+        ``number``, ``string``, ``boolean``, ``string_list`` or None.
+    """
+    if not isinstance(schema, Mapping):
+        return None
+    types = _type_set(schema)
+    if types and types <= {"number", "integer"}:
+        return "number"
+    if types == {"string"}:
+        return "string"
+    if types == {"boolean"}:
+        return "boolean"
+    if types == {"array"}:
+        items = schema.get("items")
+        if isinstance(items, Mapping) and _type_set(items) == {"string"}:
+            return "string_list"
+    return None
+
+
+def _inferred_input_type(schema: Mapping[str, Any]) -> TekkWorkflowInputTypeEnum | None:
+    """Infer the input type from the shape alone."""
+    value_type = workflow_input_verdict_type_of(schema)
+    if value_type is None:
+        if "type" not in schema:
+            branch = _non_null_branch(schema)
+            return _inferred_input_type(branch) if branch is not None else None
+        if _type_set(schema) == {"array"}:
+            items = schema.get("items")
+            if isinstance(items, Mapping) and _type_set(items) and _type_set(items) <= {"number", "integer"}:
+                return TekkWorkflowInputTypeEnum.FILE_LIST if items.get("format") == FILE_FORMAT else None
+        return None
+    fmt = schema.get("format")
+    if value_type == "number":
+        if fmt == FILE_FORMAT:
+            return TekkWorkflowInputTypeEnum.FILE
+        return TekkWorkflowInputTypeEnum.NUMBER if "number" in _type_set(schema) else TekkWorkflowInputTypeEnum.INTEGER
+    if value_type == "string":
+        if fmt == FILE_FORMAT:
+            return TekkWorkflowInputTypeEnum.FILE
+        if fmt == "file":
+            return None
+        return TekkWorkflowInputTypeEnum.CHOICE if isinstance(schema.get("enum"), list) else TekkWorkflowInputTypeEnum.TEXT
+    if value_type == "boolean":
+        return TekkWorkflowInputTypeEnum.BOOLEAN
+    items_format = schema["items"].get("format")
+    if items_format == FILE_FORMAT:
+        return TekkWorkflowInputTypeEnum.FILE_LIST
+    if items_format == "file":
+        return None
+    return TekkWorkflowInputTypeEnum.TEXT_LIST
+
+
+def workflow_input_type_of(schema: Mapping[str, Any]) -> TekkWorkflowInputTypeEnum | None:
+    """Return an input's type: its ``x-input-type`` when that is a known value, else the inferred type.
+
+    Inference recognises "can be empty" as a type list (``[T, "null"]``) or as ``anyOf``
+    with a null branch, and ``format: cds-file-id`` as :attr:`TekkWorkflowInputTypeEnum.FILE`
+    or :attr:`TekkWorkflowInputTypeEnum.FILE_LIST`. A node's own file (``format: "file"``)
+    and shapes with no end-user input type (objects, arrays of other values) give None.
+    An unknown ``x-input-type`` value falls back to inference; :func:`workflow_input_warnings`
+    reports it.
+
+    Args:
+        schema: One input's JSON Schema.
+
+    Returns:
+        The input type, or None.
+    """
+    if not isinstance(schema, Mapping):
+        return None
+    declared = schema.get(INPUT_TYPE_MARK)
+    if isinstance(declared, str) and declared in TekkWorkflowInputTypeEnum.__members__:
+        return TekkWorkflowInputTypeEnum(declared)
+    return _inferred_input_type(schema)
+
+
+def _keyword_path(operator: str, input_type: TekkWorkflowInputTypeEnum) -> str:
+    """Path of the standard keyword an operator restates (``items.enum`` for ``IN`` on a list)."""
+    spec = WORKFLOW_INPUT_OPERATORS[operator]
+    if input_type is TekkWorkflowInputTypeEnum.TEXT_LIST and spec.get("items_keyword"):
+        return "items." + str(spec["items_keyword"])
+    return str(spec["keyword"])
+
+
+def _get_path(schema: Mapping[str, Any], path: str) -> tuple[Any, bool]:
+    node: Any = schema
+    for part in path.split("."):
+        if not isinstance(node, Mapping) or part not in node:
+            return None, False
+        node = node[part]
+    return node, True
+
+
+def _set_path(schema: dict[str, Any], path: str, value: Any) -> None:
+    parts = path.split(".")
+    node = schema
+    for part in parts[:-1]:
+        node = node.setdefault(part, {})
+    node[parts[-1]] = value
+
+
+# --- warnings ----------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class WorkflowInputWarning:
+    """One problem with one input's declaration.
+
+    Attributes:
+        code: A :data:`WorkflowInputWarningCode`; stable, for tests and backfills.
+        input: The input's name.
+        message: The problem in words, identical in the TypeScript SDK.
+    """
+
+    code: WorkflowInputWarningCode
+    input: str
+    message: str
+
+    def __str__(self) -> str:
+        return self.message
+
+
+def _warn(code: WorkflowInputWarningCode, name: str, message: str) -> WorkflowInputWarning:
+    return WorkflowInputWarning(code, name, f"Input '{name}' {message}")
+
+
+def _input_type_warnings(name: str, schema: Mapping[str, Any]) -> list[WorkflowInputWarning]:
+    declared = schema.get(INPUT_TYPE_MARK)
+    declared_type = (
+        TekkWorkflowInputTypeEnum(declared) if isinstance(declared, str) and declared in TekkWorkflowInputTypeEnum.__members__ else None
+    )
+    inferred = _inferred_input_type(schema)
+    if declared is not None and declared_type is None:
+        return [_warn("input_type_unknown", name, f"x-input-type {json_text(declared)} is not one of {', '.join(_INPUT_TYPE_NAMES)}.")]
+    if declared_type is None:
+        return [_warn("input_type_missing", name, f"has no x-input-type; {inferred.value} fits its schema.")] if inferred else []
+    if inferred is not None:
+        if declared_type != inferred:
+            return [_warn("input_type_mismatch", name, f"x-input-type {declared_type.value} does not match its schema, which reads as {inferred.value}.")]
+        return []
+    if _untyped(schema):
+        return []
+    if _is_node_file(schema):
+        return [_warn("input_type_mismatch", name, f"x-input-type {declared_type.value} does not fit a node file input (format 'file'), which is not an end-user input.")]
+    return [_warn("input_type_mismatch", name, f"x-input-type {declared_type.value} does not fit its schema, which has no end-user input type.")]
+
+
+def _allowed_warnings(name: str, schema: Mapping[str, Any], input_type: TekkWorkflowInputTypeEnum | None) -> list[WorkflowInputWarning]:
+    allowed = schema[ALLOWED_MARK]
+    if not isinstance(allowed, Mapping):
+        return [_warn("allowed_not_object", name, "x-allowed must be an object of operator → value.")]
+    out: list[WorkflowInputWarning] = []
+    fitting = _allowed_operators(input_type) if input_type is not None else []
+    for operator, value in allowed.items():
+        if operator not in WORKFLOW_INPUT_OPERATORS:
+            out.append(_warn("allowed_unknown_operator", name, f"x-allowed operator {json_text(operator)} is not one of {', '.join(_OPERATOR_NAMES)}."))
+            continue
+        if input_type is None:
+            out.append(_warn("allowed_operator_not_fit", name, f"x-allowed {operator} does not fit an input that has no end-user input type."))
+            continue
+        if operator not in fitting:
+            out.append(_warn("allowed_operator_not_fit", name, f"x-allowed {operator} does not fit a {input_type.value} input; allowed: {', '.join(fitting)}."))
+            continue
+        path = _keyword_path(operator, input_type)
+        actual, present = _get_path(schema, path)
+        if not present:
+            out.append(_warn("allowed_disagrees", name, f"x-allowed {operator} {json_text(value)} disagrees with the schema: it has no {path}."))
+        elif not json_equal(actual, value):
+            out.append(_warn("allowed_disagrees", name, f"x-allowed {operator} {json_text(value)} disagrees with the schema: {path} is {json_text(actual)}."))
+    if input_type is not None:
+        for operator in WORKFLOW_INPUT_OPERATORS:
+            if operator in allowed or operator not in fitting:
+                continue
+            path = _keyword_path(operator, input_type)
+            actual, present = _get_path(schema, path)
+            if present:
+                out.append(_warn("allowed_missing", name, f"schema {path} {json_text(actual)} is not restated in x-allowed ({operator})."))
+    if "GT" in allowed and "GTE" in allowed:
+        out.append(_warn("allowed_duplicate_bound", name, "x-allowed states two lower bounds (GT and GTE); keep one."))
+    if "LT" in allowed and "LTE" in allowed:
+        out.append(_warn("allowed_duplicate_bound", name, "x-allowed states two upper bounds (LT and LTE); keep one."))
+    if "EQ" in allowed and "EQ" in fitting:
+        out.append(_warn("allowed_fixed_input", name, f"x-allowed EQ {json_text(allowed['EQ'])} fixes the input; a fixed input is not really an input."))
+    return out
+
+
+def _verdict_fit_warnings(name: str, schema: Mapping[str, Any]) -> list[WorkflowInputWarning]:
+    mark = schema.get(_VERDICT_MARK)
+    if not isinstance(mark, Mapping) or mark.get("role") not in _VERDICT_LIMIT_ROLES:
+        return []
+    operator = mark.get("operator")
+    if operator not in WORKFLOW_INPUT_OPERATORS:
+        return []  # check_verdict reports unknown operators
+    value_type = workflow_input_verdict_type_of(schema)
+    if value_type is None:
+        return [_warn("verdict_operator_not_fit", name, f"x-verdict {operator} needs a number, string, boolean or string-list input.")]
+    if operator not in WORKFLOW_INPUT_VERDICT_OPERATORS[value_type]:
+        fitting = ", ".join(WORKFLOW_INPUT_VERDICT_OPERATORS[value_type])
+        return [_warn("verdict_operator_not_fit", name, f"x-verdict {operator} does not fit a {value_type} input; allowed: {fitting}.")]
+    return []
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _is_integer(value: Any) -> bool:
+    return (isinstance(value, int) and not isinstance(value, bool)) or (isinstance(value, float) and value.is_integer())
+
+
+def _is_file_id(value: Any) -> bool:
+    return (isinstance(value, int) and not isinstance(value, bool)) or isinstance(value, str)
+
+
+def _wrong_input_type(value: Any, input_type: TekkWorkflowInputTypeEnum) -> bool:
+    """Return whether ``value`` cannot be a value of ``input_type``."""
+    if input_type is TekkWorkflowInputTypeEnum.NUMBER:
+        return not _is_number(value)
+    if input_type is TekkWorkflowInputTypeEnum.INTEGER:
+        return not _is_integer(value)
+    if input_type is TekkWorkflowInputTypeEnum.BOOLEAN:
+        return not isinstance(value, bool)
+    if input_type in (TekkWorkflowInputTypeEnum.CHOICE, TekkWorkflowInputTypeEnum.TEXT):
+        return not isinstance(value, str)
+    if input_type is TekkWorkflowInputTypeEnum.TEXT_LIST:
+        return not (isinstance(value, list) and all(isinstance(item, str) for item in value))
+    if input_type is TekkWorkflowInputTypeEnum.FILE:
+        return not _is_file_id(value)
+    return not (isinstance(value, list) and all(_is_file_id(item) for item in value))
+
+
+def _operator_holds(operator: str, value: Any, bound: Any) -> bool | None:
+    """Return whether ``value`` satisfies ``operator bound``; None when they cannot be compared."""
+    if operator in ("GT", "GTE", "LT", "LTE"):
+        if not (_is_number(value) and _is_number(bound)):
+            return None
+        return {"GT": value > bound, "GTE": value >= bound, "LT": value < bound, "LTE": value <= bound}[operator]  # type: ignore[no-any-return]
+    if operator in ("EQ", "NE"):
+        return json_equal(value, bound) if operator == "EQ" else not json_equal(value, bound)
+    members = bound if isinstance(bound, list) else None
+    if members is None:
+        return None
+    if isinstance(value, list):
+        holds = all(any(json_equal(item, member) for member in members) for item in value)
+    else:
+        holds = any(json_equal(value, member) for member in members)
+    return holds if operator == "IN" else not holds
+
+
+def _has_json_type(value: Any, name: str) -> bool:
+    if name == "number":
+        return _is_number(value)
+    if name == "integer":
+        return _is_integer(value)
+    if name == "boolean":
+        return isinstance(value, bool)
+    if name == "string":
+        return isinstance(value, str)
+    if name == "array":
+        return isinstance(value, list)
+    if name == "object":
+        return isinstance(value, Mapping)
+    return value is None
+
+
+_EVALUATED_KEYWORDS: frozenset[str] = frozenset(
+    {
+        "type",
+        "enum",
+        "const",
+        "minimum",
+        "maximum",
+        "exclusiveMinimum",
+        "exclusiveMaximum",
+        "minLength",
+        "maxLength",
+        "pattern",
+        "minItems",
+        "maxItems",
+        "uniqueItems",
+        "items",
+        "not",
+    }
+)
+"""Draft 7 keywords checked against a default. The TypeScript SDK evaluates the same ones."""
+
+
+def _reduced(schema: Mapping[str, Any]) -> dict[str, Any]:
+    """Copy of ``schema`` keeping only the evaluated keywords (recursively under ``items`` and ``not``)."""
+    out: dict[str, Any] = {}
+    for key, value in schema.items():
+        if key not in _EVALUATED_KEYWORDS:
+            continue
+        if key in ("items", "not") and isinstance(value, Mapping):
+            out[key] = _reduced(value)
+        else:
+            out[key] = value
+    return out
+
+
+def _text_length(value: str) -> int:
+    return len(value)
+
+
+def _unique(items: list[Any]) -> bool:
+    seen: list[Any] = []
+    for item in items:
+        if any(json_equal(item, previous) for previous in seen):
+            return False
+        seen.append(item)
+    return True
+
+
+def _keyword_problem(schema: Mapping[str, Any], value: Any) -> str | None:
+    """Return why ``value`` fails the schema's evaluated keywords, in a fixed order, or None."""
+    if "type" in schema:
+        names = schema["type"] if isinstance(schema["type"], list) else [schema["type"]]
+        if not any(isinstance(name, str) and _has_json_type(value, name) for name in names):
+            return "is not of type " + " or ".join(str(name) for name in names)
+    if isinstance(schema.get("enum"), list) and not any(json_equal(value, option) for option in schema["enum"]):
+        return f"is not one of {json_text(schema['enum'])}"
+    if "const" in schema and not json_equal(value, schema["const"]):
+        return f"is not {json_text(schema['const'])}"
+    if _is_number(value):
+        minimum = schema.get("minimum")
+        if _is_number(minimum) and value < minimum:
+            return f"is below the minimum {json_text(minimum)}"
+        exclusive_minimum = schema.get("exclusiveMinimum")
+        if _is_number(exclusive_minimum) and value <= exclusive_minimum:
+            return f"is at or below the exclusiveMinimum {json_text(exclusive_minimum)}"
+        maximum = schema.get("maximum")
+        if _is_number(maximum) and value > maximum:
+            return f"is above the maximum {json_text(maximum)}"
+        exclusive_maximum = schema.get("exclusiveMaximum")
+        if _is_number(exclusive_maximum) and value >= exclusive_maximum:
+            return f"is at or above the exclusiveMaximum {json_text(exclusive_maximum)}"
+    if isinstance(value, str):
+        min_length = schema.get("minLength")
+        if isinstance(min_length, int) and _text_length(value) < min_length:
+            return f"is shorter than minLength {json_text(min_length)}"
+        max_length = schema.get("maxLength")
+        if isinstance(max_length, int) and _text_length(value) > max_length:
+            return f"is longer than maxLength {json_text(max_length)}"
+        pattern = schema.get("pattern")
+        if isinstance(pattern, str) and re.search(pattern, value) is None:
+            return f"does not match the pattern {json_text(pattern)}"
+    if isinstance(value, list):
+        min_items = schema.get("minItems")
+        if isinstance(min_items, int) and len(value) < min_items:
+            return f"has fewer than minItems {json_text(min_items)} items"
+        max_items = schema.get("maxItems")
+        if isinstance(max_items, int) and len(value) > max_items:
+            return f"has more than maxItems {json_text(max_items)} items"
+        if schema.get("uniqueItems") is True and not _unique(value):
+            return "has duplicate items"
+        items = schema.get("items")
+        if isinstance(items, Mapping):
+            for index, item in enumerate(value):
+                problem = _keyword_problem(items, item)
+                if problem is not None:
+                    return f"item {index + 1} {problem}"
+    forbidden = schema.get("not")
+    if isinstance(forbidden, Mapping) and _reduced(forbidden):
+        if _keyword_problem(forbidden, value) is None:
+            if "const" in forbidden:
+                return f"is a forbidden value {json_text(forbidden['const'])}"
+            if isinstance(forbidden.get("enum"), list):
+                return f"is one of the forbidden values {json_text(forbidden['enum'])}"
+            return "matches a forbidden value"
+    return None
+
+
+def _default_warnings(name: str, schema: Mapping[str, Any], input_type: TekkWorkflowInputTypeEnum | None) -> list[WorkflowInputWarning]:
+    """Check ``default`` in order: the input type, then ``x-allowed``, then the keywords. First failure wins."""
+    value = schema["default"]
+    if value is None:
+        if not _nullable(schema):
+            return [_warn("default_wrong_type", name, 'default null, but the input cannot be empty (add "null" to its type).')]
+        return []
+    if input_type is not None:
+        if not _input_type_spec(input_type)["default_allowed"]:
+            return [_warn("default_not_allowed", name, f"is a {input_type.value} input and takes no default: file IDs belong to one project.")]
+        if _wrong_input_type(value, input_type):
+            expected = str(_input_type_spec(input_type)["value_help"])
+            return [_warn("default_wrong_type", name, f"default {json_text(value)} is not a valid {input_type.value} value (expected {expected}).")]
+    allowed = schema.get(ALLOWED_MARK)
+    if isinstance(allowed, Mapping) and input_type is not None:
+        for operator, bound in allowed.items():
+            if operator in WORKFLOW_INPUT_OPERATORS and _operator_holds(operator, value, bound) is False:
+                word = str(WORKFLOW_INPUT_OPERATORS[operator]["word"])
+                return [_warn("default_not_allowed_by", name, f"default {json_text(value)} is not allowed: {operator} {json_text(bound)} ({word} {json_text(bound)}).")]
+    effective = _effective_schema(schema)
+    problem = _keyword_problem(effective, value)
+    if problem is None and Draft7Validator(_reduced(effective)).is_valid(value):
+        return []
+    return [_warn("default_invalid", name, f"default {json_text(value)} is invalid: {problem or 'does not satisfy the schema'}.")]
+
+
+def _input_warnings(name: str, schema: Mapping[str, Any]) -> list[WorkflowInputWarning]:
+    try:
+        out: list[WorkflowInputWarning] = []
+        platform_filled = name in PLATFORM_FILLED_INPUTS or bool(schema.get(ENGINE_INJECTED_MARK))
+        input_type = workflow_input_type_of(schema)
+        if not platform_filled:
+            out.extend(_input_type_warnings(name, schema))
+            if ALLOWED_MARK in schema:
+                out.extend(_allowed_warnings(name, schema, input_type))
+            out.extend(_verdict_fit_warnings(name, schema))
+        description = schema.get("description")
+        if not isinstance(description, str) or not description.strip():
+            out.append(_warn("description_missing", name, "has no description; every input needs one a user can read."))
+        if "default" in schema:
+            # A default is judged by what validators enforce: the shape. The declared type
+            # only steps in when the shape cannot be inferred.
+            default_type = _inferred_input_type(schema) or input_type
+            out.extend(_default_warnings(name, schema, default_type))
+    except Exception as exc:  # noqa: BLE001 — a warning must never raise
+        return [_warn("check_failed", name, f"could not be checked ({type(exc).__name__}).")]
+    return out
+
+
+def workflow_input_warnings(input_schema: Mapping[str, Any]) -> list[WorkflowInputWarning]:
+    """Return every problem with the inputs declared in ``input_schema``. Never raises.
+
+    Per input, in this order:
+
+    - ``x-input-type`` missing (when a type fits the schema), unknown, or not matching the shape;
+    - ``x-allowed`` that is not an object, names an unknown operator, uses an operator
+      that does not fit the input type, disagrees with the standard keywords, leaves a
+      keyword unstated, states two lower or two upper bounds, or fixes the input with ``EQ``;
+    - an ``x-verdict`` operator that does not fit the input's shape;
+    - a missing or empty ``description``;
+    - an invalid ``default``, checked in order: the input type, then ``x-allowed``, then
+      the property's own keywords via Draft 7.
+
+    Platform-filled names (:data:`PLATFORM_FILLED_INPUTS`) and ``x-engine-injected``
+    inputs get only the description and default checks. Node files (``format: "file"``)
+    and inputs with no end-user input type never get an "``x-input-type`` missing" warning.
+
+    Args:
+        input_schema: A node's or a definition's input JSON Schema.
+
+    Returns:
+        One entry per problem, each naming its input.
+    """
+    properties = input_schema.get("properties") if isinstance(input_schema, Mapping) else None
+    if not isinstance(properties, Mapping):
+        return []
+    out: list[WorkflowInputWarning] = []
+    for name, schema in properties.items():
+        if isinstance(schema, Mapping):
+            out.extend(_input_warnings(str(name), schema))
+    return out
+
+
+# --- helpers -----------------------------------------------------------------------------------
+
+_UNSET = object()
+_HELPER_RESERVED: frozenset[str] = frozenset(
+    {
+        "type",
+        "format",
+        "items",
+        "enum",
+        "const",
+        "minimum",
+        "maximum",
+        "exclusiveMinimum",
+        "exclusiveMaximum",
+        "not",
+        INPUT_TYPE_MARK,
+        ALLOWED_MARK,
+        "description",
+        "default",
+    }
+)
+
+
+class WorkflowInputBuilder:
+    """Write one input's schema with ``x-input-type``, ``x-allowed`` and the standard keywords together.
+
+    Every helper takes ``description`` first (required) and returns the property schema::
+
+        "min_confidence": WorkflowInputBuilder.number(
+            description="Smallest confidence a finding needs before the check reports it.",
+            allowed={"GT": 0, "LTE": 1},
+            default=0.6,
+        )
+
+    ``allowed`` maps an operator to its value; the helper writes both ``x-allowed`` and
+    the keyword it restates. ``nullable=True`` lets the input be empty (``[T, "null"]``).
+    Other keywords (``title``, ``minLength``, ...) pass through. The keywords an operator
+    restates, ``default`` and ``description`` are refused: state them through the parameters.
+    """
+
+    @classmethod
+    def number(
+        cls,
+        description: str,
+        *,
+        allowed: Mapping[str, Any] | None = None,
+        default: Any = _UNSET,
+        nullable: bool = False,
+        **keywords: Any,
+    ) -> dict[str, Any]:
+        """A number input the user types, with or without decimals."""
+        return cls._build(TekkWorkflowInputTypeEnum.NUMBER, description, allowed, default, nullable, keywords)
+
+    @classmethod
+    def integer(
+        cls,
+        description: str,
+        *,
+        allowed: Mapping[str, Any] | None = None,
+        default: Any = _UNSET,
+        nullable: bool = False,
+        **keywords: Any,
+    ) -> dict[str, Any]:
+        """A whole-number input the user types."""
+        return cls._build(TekkWorkflowInputTypeEnum.INTEGER, description, allowed, default, nullable, keywords)
+
+    @classmethod
+    def boolean(
+        cls,
+        description: str,
+        *,
+        default: Any = _UNSET,
+        nullable: bool = False,
+        **keywords: Any,
+    ) -> dict[str, Any]:
+        """A yes or no switch."""
+        return cls._build(TekkWorkflowInputTypeEnum.BOOLEAN, description, None, default, nullable, keywords)
+
+    @classmethod
+    def choice(
+        cls,
+        description: str,
+        *,
+        choices: Sequence[str],
+        default: Any = _UNSET,
+        nullable: bool = False,
+        **keywords: Any,
+    ) -> dict[str, Any]:
+        """One option from a fixed list; the list is written as ``enum`` and restated as ``IN``.
+
+        Raises:
+            ValueError: ``choices`` is empty or holds a non-string.
+        """
+        if not choices or not all(isinstance(choice, str) for choice in choices):
+            raise ValueError("choices must be a non-empty list of strings")
+        return cls._build(TekkWorkflowInputTypeEnum.CHOICE, description, {"IN": list(choices)}, default, nullable, keywords)
+
+    @classmethod
+    def text(
+        cls,
+        description: str,
+        *,
+        allowed: Mapping[str, Any] | None = None,
+        default: Any = _UNSET,
+        nullable: bool = False,
+        **keywords: Any,
+    ) -> dict[str, Any]:
+        """A single line of text."""
+        return cls._build(TekkWorkflowInputTypeEnum.TEXT, description, allowed, default, nullable, keywords)
+
+    @classmethod
+    def text_list(
+        cls,
+        description: str,
+        *,
+        allowed: Mapping[str, Any] | None = None,
+        default: Any = _UNSET,
+        nullable: bool = False,
+        **keywords: Any,
+    ) -> dict[str, Any]:
+        """Several lines of text; ``IN`` lists the items allowed (``items.enum``)."""
+        return cls._build(TekkWorkflowInputTypeEnum.TEXT_LIST, description, allowed, default, nullable, keywords)
+
+    @classmethod
+    def file(cls, description: str, *, nullable: bool = False, **keywords: Any) -> dict[str, Any]:
+        """One CDS file the user picks, by its file ID. Takes no default: file IDs belong to one project."""
+        return cls._build(TekkWorkflowInputTypeEnum.FILE, description, None, _UNSET, nullable, keywords)
+
+    @classmethod
+    def file_list(cls, description: str, *, nullable: bool = False, **keywords: Any) -> dict[str, Any]:
+        """Several CDS files the user picks, by their file IDs. Takes no default."""
+        return cls._build(TekkWorkflowInputTypeEnum.FILE_LIST, description, None, _UNSET, nullable, keywords)
+
+    @classmethod
+    def _build(
+        cls,
+        input_type: TekkWorkflowInputTypeEnum,
+        description: str,
+        allowed: Mapping[str, Any] | None,
+        default: Any,
+        nullable: bool,
+        keywords: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        """Write one input's schema.
+
+        Raises:
+            ValueError: ``description`` is missing or blank, a refused keyword is passed,
+                an operator is unknown or does not fit the input type, or a type that
+                takes no default is given one.
+        """
+        if not isinstance(description, str) or not description.strip():
+            raise ValueError("description is required: every input needs one a user can read")
+        if "default" in keywords and not _input_type_spec(input_type)["default_allowed"]:
+            raise ValueError(f"a {input_type.value} input takes no default: file IDs belong to one project")
+        refused = sorted(_HELPER_RESERVED.intersection(keywords))
+        if refused:
+            raise ValueError(f"the helper writes {', '.join(refused)}: state limits with allowed= and a default with default=")
+        schema: dict[str, Any] = copy.deepcopy(dict(_input_type_spec(input_type)["shape"]))
+        if nullable:
+            schema["type"] = [schema["type"], "null"]
+        x_allowed: dict[str, Any] = {}
+        for operator, value in (allowed or {}).items():
+            if operator not in WORKFLOW_INPUT_OPERATORS:
+                raise ValueError(f"unknown operator {operator!r}; allowed: {', '.join(_OPERATOR_NAMES)}")
+            fitting = _allowed_operators(input_type)
+            if operator not in fitting:
+                raise ValueError(f"{operator} does not fit a {input_type.value} input; allowed: {', '.join(fitting)}")
+            _set_path(schema, _keyword_path(operator, input_type), copy.deepcopy(value))
+            x_allowed[operator] = copy.deepcopy(value)
+        schema["x-allowed"] = x_allowed
+        if default is not _UNSET:
+            if not _input_type_spec(input_type)["default_allowed"]:
+                raise ValueError(f"a {input_type.value} input takes no default: file IDs belong to one project")
+            schema["default"] = default
+        schema["description"] = description
+        schema[INPUT_TYPE_MARK] = input_type.value
+        schema.update(keywords)
+        return schema
+
+
+__all__ = [
+    "ALLOWED_MARK",
+    "ENGINE_INJECTED_MARK",
+    "FILE_FORMAT",
+    "INPUT_TYPE_MARK",
+    "PLATFORM_FILLED_INPUTS",
+    "WORKFLOW_INPUT_OPERATORS",
+    "WORKFLOW_INPUT_TYPES",
+    "WORKFLOW_INPUT_TYPES_VERSION",
+    "WORKFLOW_INPUT_VERDICT_OPERATORS",
+    "WORKFLOW_INPUT_WARNING_CODES",
+    "TekkWorkflowInputTypeEnum",
+    "WorkflowInputBuilder",
+    "WorkflowInputWarning",
+    "WorkflowInputWarningCode",
+    "WorkflowInputVerdictType",
+    "json_equal",
+    "json_text",
+    "load_workflow_input_types",
+    "workflow_input_type_of",
+    "workflow_input_verdict_type_of",
+    "workflow_input_warnings",
+]

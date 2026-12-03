@@ -180,3 +180,43 @@ describe("error cases", () => {
     expect(() => diffWorkflowNodeManifests("not an object", manifest())).toThrow(TypeError);
   });
 });
+
+// #357 upgrade safety: adopting x-input-type / x-allowed is an annotation, not a breaking change.
+describe("x-input-type and x-allowed are annotations", () => {
+  const old = manifest({
+    input_schema: { type: "object", properties: { confidence: { type: "number", exclusiveMinimum: 0, maximum: 1 } } },
+  });
+  const adopted = (version: string, confidence: Record<string, unknown> = {}) =>
+    manifest({
+      version,
+      input_schema: {
+        type: "object",
+        properties: { confidence: { type: "number", exclusiveMinimum: 0, maximum: 1, "x-input-type": "NUMBER", "x-allowed": { GT: 0, LTE: 1 }, ...confidence } },
+      },
+    });
+
+  it("adopting both keys is not breaking", () => {
+    const diff = diffWorkflowNodeManifests(old, adopted("1.1.0"));
+    expect(diff.breaking).toBe(false);
+    expect(diff.errors).toEqual([]);
+    expect([...diff.nonBreakingChanges].sort()).toEqual([
+      "input 'confidence': x-allowed changed",
+      "input 'confidence': x-input-type changed",
+    ]);
+  });
+
+  it("adopting the keys needs a version bump", () => {
+    const diff = diffWorkflowNodeManifests(old, adopted("1.0.0"));
+    expect(diff.breaking).toBe(false);
+    expect(diff.errors.some((error) => error.includes("same version"))).toBe(true);
+  });
+
+  it("a real bound change is still caught", () => {
+    const tightened = diffWorkflowNodeManifests(old, adopted("1.1.0", { exclusiveMinimum: 1, "x-allowed": { GT: 1, LTE: 1 } }));
+    expect(tightened.breaking).toBe(true);
+    expect(tightened.breakingChanges.some((change) => change.includes("minimum changed"))).toBe(true);
+    const loosened = diffWorkflowNodeManifests(old, adopted("1.1.0", { maximum: 2, "x-allowed": { GT: 0, LTE: 2 } }));
+    expect(loosened.breaking).toBe(false);
+    expect(loosened.nonBreakingChanges.some((change) => change.includes("maximum changed"))).toBe(true);
+  });
+});

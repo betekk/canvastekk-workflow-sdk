@@ -88,7 +88,7 @@ manifest = WorkflowNodeManifest(
 
 
 class MyNode(WorkflowNodeBase):
-    definition = definition  # Class attribute (same object)
+    manifest = manifest  # Class attribute the base class requires (same object)
 
     def execute(self, inputs: dict, context: NodeExecutionContext) -> dict:
         context.report_progress(0.5, "Processing")
@@ -101,9 +101,11 @@ app = MyNode().create_app()
 ### Key Requirements
 
 1. **Subclass `WorkflowNodeBase`** — inherit from `canvastekk_workflow_sdk.WorkflowNodeBase`
-2. **Define `definition`** as both a module-level variable and a class attribute
+2. **Define `manifest`** as both a module-level variable and a class attribute named `manifest` (the base class rejects a subclass without it; the old `definition` alias was removed in SDK 1.0.0)
 3. **Implement `execute(inputs, context)`** — return a dict matching your `output_schema`
 4. **Call `.create_app()`** — produces a ready-to-run FastAPI app
+
+Declare every input a user fills with a `WorkflowInputBuilder` helper (`canvastekk_workflow_sdk.workflow_inputs`): it writes the input type (`x-input-type`), the allowed values (`x-allowed`, stated with operators) and the standard keywords together, and `description` is required. `manifest.input_warnings` must be empty. Operators, input types and rules: [Workflow Input Contract](../README.md#workflow-input-contract).
 
 ### Error fields live on the response envelope — never in `outputs`
 

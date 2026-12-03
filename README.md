@@ -125,6 +125,43 @@ Classify changes between two manifest exports before publishing a new version:
 python -m canvastekk_workflow_sdk diff old.json new.json
 ```
 
+### Workflow Input Contract
+
+Inputs a user fills declare their type, their allowed values and a checked default, from one data file shared by both SDKs (#357):
+
+- `x-input-type`: one of `NUMBER`, `INTEGER`, `BOOLEAN`, `CHOICE`, `TEXT`, `TEXT_LIST`, `FILE`, `FILE_LIST`. The type the frontend shows.
+- `x-allowed`: the allowed values stated with the `x-verdict` operators (`{"GT": 0, "LTE": 1}`), restating the standard keywords that validators keep enforcing.
+- `WorkflowInputBuilder` helpers write both keys and the keywords together; `description` is required.
+- `workflow_input_warnings` lists a missing or mismatching type, `x-allowed` that disagrees with the keywords, a missing description and an invalid default (checked against the type, then `x-allowed`, then the keywords). Warnings only: nothing that validates today starts failing, and `WorkflowNodeManifest.input_warnings` never reaches the wire.
+
+```python
+from canvastekk_workflow_sdk.workflow_inputs import WorkflowInputBuilder, workflow_input_warnings
+
+input_schema = {
+    "type": "object",
+    "properties": {
+        "min_confidence": WorkflowInputBuilder.number(
+            description="Smallest confidence a finding needs before the check reports it.",
+            allowed={"GT": 0, "LTE": 1},  # also writes exclusiveMinimum 0 and maximum 1
+            default=0.6,
+        ),
+        "model_file": WorkflowInputBuilder.file(description="The model to check."),  # a CDS file ID; no default
+    },
+    "required": ["model_file"],
+}
+assert workflow_input_warnings(input_schema) == []
+```
+
+```ts
+// Browser-safe subpath: imports only zod, so no transpilePackages is needed.
+import { WorkflowInputBuilder, workflowInputWarnings } from "@betekk/canvastekk-workflow-sdk/workflow-inputs";
+
+const minConfidence = WorkflowInputBuilder.number("Smallest confidence a finding needs.", { allowed: { GT: 0, LTE: 1 }, default: 0.6 });
+workflowInputWarnings({ type: "object", properties: { min_confidence: minConfidence } }); // []
+```
+
+Python's `ctk validate` and both SDKs' `ctk probe` print input warnings as `INPUT:` lines. With `--json`, read `input_warnings`; the existing `warnings` list and exit code are unchanged, so existing validation gates keep working on upgrade. Upgrading the SDK alone needs no node version bump; adopting the keys or adding descriptions changes manifest data, so bump the node version (the manifest diff treats both keys as annotations, not breaking). Registry maintainers survey a directory of definitions with `cd python && poetry run python scripts/survey_workflow_inputs.py <dir>`. The operator table and every rule: the `canvastekk-node-patterns` skill, "Declaring inputs".
+
 ### Template Variable Substitution
 
 The workflow engine automatically resolves `{{variable}}` placeholders in string node inputs after edge resolution. Node authors receive fully resolved strings — no code changes needed.
