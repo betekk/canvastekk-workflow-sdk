@@ -265,8 +265,8 @@ def test_bin_index(value: float, index: int) -> None:
     assert deviation_histogram_bin_index(value) == index
 
 
-@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
-def test_bin_index_is_none_without_a_finite_value(value: float) -> None:
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf"), None, "3"])
+def test_bin_index_is_none_without_a_finite_number(value: Any) -> None:
     assert deviation_histogram_bin_index(value) is None
 
 

@@ -100,7 +100,10 @@ def _coordinates(points: Sequence[SurfacePoint]) -> list[tuple[float, float, flo
         for axis, value in zip("xyz", raw, strict=True):
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 raise SurfaceSplitError(f"point {index} {axis} is not a number; got {value!r}", "INVALID_POINT")
-            number = float(value)
+            try:
+                number = float(value)
+            except OverflowError as exc:
+                raise SurfaceSplitError(f"point {index} {axis} is not finite; got {value!r}", "INVALID_POINT") from exc
             if not math.isfinite(number):
                 raise SurfaceSplitError(f"point {index} {axis} is not finite; got {value!r}", "INVALID_POINT")
             values.append(number)

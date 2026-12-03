@@ -142,11 +142,12 @@ def test_too_many_points() -> None:
         ({"x": 0, "y": 0}, "point 1 needs x, y and z"),
         ({"x": 0, "y": 0, "z": float("nan")}, "point 1 z is not finite"),
         ({"x": 0, "y": float("inf"), "z": 0}, "point 1 y is not finite"),
+        ({"x": 10**400, "y": 0, "z": 0}, "point 1 x is not finite"),
         ({"x": 0, "y": 0, "z": "0"}, "point 1 z is not a number"),
         ({"x": 0, "y": 0, "z": True}, "point 1 z is not a number"),
         ("not a point", "point 1 needs x, y and z"),
     ],
-    ids=["missing z", "nan", "inf", "text", "boolean", "text point"],
+    ids=["missing z", "nan", "inf", "huge int", "text", "boolean", "text point"],
 )
 def test_invalid_point(point: Any, message: str) -> None:
     with pytest.raises(SurfaceSplitError, match=message) as refused:

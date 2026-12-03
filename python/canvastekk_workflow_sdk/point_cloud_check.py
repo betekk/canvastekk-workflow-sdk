@@ -102,10 +102,15 @@ def deviation_histogram_bin_index(value_mm: float) -> int | None:
     Bin ``i`` covers ``[edges[i], edges[i+1])`` for ``i`` in ``0..499``;
     :data:`DEVIATION_HISTOGRAM_OVERFLOW_BELOW_INDEX` holds values below the
     lowest edge and :data:`DEVIATION_HISTOGRAM_OVERFLOW_ABOVE_INDEX` values at
-    or above the highest. Returns ``None`` for a value that is not finite
-    (not measured).
+    or above the highest. Returns ``None`` for a value that is not a finite
+    number (not measured), as the TypeScript twin does.
     """
-    number = float(value_mm)
+    if isinstance(value_mm, bool) or not isinstance(value_mm, (int, float)):
+        return None
+    try:
+        number = float(value_mm)
+    except OverflowError:
+        return None
     if not math.isfinite(number):
         return None
     if number < DEVIATION_HISTOGRAM_BINS_MM[0]:
