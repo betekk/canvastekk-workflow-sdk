@@ -36,15 +36,15 @@
     — **Consumers affected:** none
 
 ### Phase 2: Release pipeline on GitHub-hosted runners
-- [ ] **2.1** reusable-release.yml: delete the `pick-runner` job (app-token/probe steps and probe comments go with it); `release` job: drop `needs`, drop the picker-tolerance `if:`, `runs-on: ${{ inputs.runner_pool }}`; `runner_pool` default `ubuntu-24.04` with the new description; `notify-failure` needs `release` only; the three workflow outputs stay byte-identical
+- [x] **2.1** reusable-release.yml: delete the `pick-runner` job (app-token/probe steps and probe comments go with it); `release` job: drop `needs`, drop the picker-tolerance `if:`, `runs-on: ${{ inputs.runner_pool }}`; `runner_pool` default `ubuntu-24.04` with the new description; `notify-failure` needs `release` only; the three workflow outputs stay byte-identical
     — **Why:** the only caller passes a literal label now; the `if` existed solely to tolerate a skipped picker
     — **Done when:** no picker remains; outputs block untouched in the diff
     — **Consumers affected:** release.yml (only caller, no external callers)
-- [ ] **2.2** release.yml: `runner_pool: ubuntu-24.04`; publish-job comment becomes `# Public repo: GitHub-hosted only (betekk/canvastekk-workflow-sdk#369).`
+- [x] **2.2** release.yml: `runner_pool: ubuntu-24.04`; publish-job comment becomes `# Public repo: GitHub-hosted only (betekk/canvastekk-workflow-sdk#369).`
     — **Why:** no more `auto` probing; the old comment described a Tier H exception that no longer applies
     — **Done when:** gate grep finds no `runner_pool: auto` / `pick-runner` in the file
     — **Consumers affected:** release pipeline
-- [ ] **2.3** Commit items 3–4 as `ci(release): run releases on GitHub-hosted runners`
+- [x] **2.3** Commit items 3–4 as `ci(release): run releases on GitHub-hosted runners`
     — **Why:** second atomic commit
     — **Done when:** commit exists with PLAN steps 2.1–2.2 ticked
     — **Consumers affected:** none

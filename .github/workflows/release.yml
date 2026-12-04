@@ -17,14 +17,14 @@ jobs:
     with:
       tag_prefix: v
       cliff_config: cliff.toml
-      runner_pool: auto
+      runner_pool: ubuntu-24.04
     secrets: inherit
 
   publish:
     name: Build & publish SDK (release merges only)
     needs: [release]
     if: needs.release.outputs.is_release == 'true' && needs.release.outputs.new_tag != ''
-    # documented pick-runner exception (Tier H): sub-minute job — picker overhead exceeds the saving
+    # Public repo: GitHub-hosted only (betekk/canvastekk-workflow-sdk#369).
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
