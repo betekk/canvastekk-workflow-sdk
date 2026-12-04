@@ -22,15 +22,15 @@
 
 ## Implementation Phases
 ### Phase 1: CI workflows on GitHub-hosted runners
-- [ ] **1.1** ci-python.yml: delete the `pick-runner` job (its job-scoped `defaults.run.working-directory` override dies with it — that override only existed to root the pre-checkout picker, LEARNINGS/solutions/pick-gate-working-directory-override.md); drop `needs: [pick-runner]` from `lint-and-test`, `schema-stability`, `skill-mirror-guard`; each gets `runs-on: ubuntu-24.04`
+- [x] **1.1** ci-python.yml: delete the `pick-runner` job (its job-scoped `defaults.run.working-directory` override dies with it — that override only existed to root the pre-checkout picker, LEARNINGS/solutions/pick-gate-working-directory-override.md); drop `needs: [pick-runner]` from `lint-and-test`, `schema-stability`, `skill-mirror-guard`; each gets `runs-on: ubuntu-24.04`
     — **Why:** public repo — GitHub-hosted runners are free; the org-pool picker only adds a probe hop
     — **Done when:** no `pick-runner` job or `needs.pick-runner` read remains in the file; all three jobs say `runs-on: ubuntu-24.04`
     — **Consumers affected:** Python CI required checks (job names unchanged)
-- [ ] **1.2** ci-typescript.yml: same deletion for `pick-runner`; `typecheck-test-build` loses `needs` and gains `runs-on: ubuntu-24.04`
+- [x] **1.2** ci-typescript.yml: same deletion for `pick-runner`; `typecheck-test-build` loses `needs` and gains `runs-on: ubuntu-24.04`
     — **Why:** same public-repo standard
     — **Done when:** grep finds no `pick-runner`/`self-hosted`/`local` in the file
     — **Consumers affected:** TypeScript CI required checks (job names unchanged)
-- [ ] **1.3** Commit items 1–2 as `ci(ci): run Python and TypeScript CI on GitHub-hosted runners`
+- [x] **1.3** Commit items 1–2 as `ci(ci): run Python and TypeScript CI on GitHub-hosted runners`
     — **Why:** atomic per layer (CI vs release), as tasked
     — **Done when:** commit exists with PLAN steps 1.1–1.2 ticked
     — **Consumers affected:** none

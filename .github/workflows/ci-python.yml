@@ -24,62 +24,8 @@ permissions:
   actions: read
 
 jobs:
-  pick-runner:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions: {}
-    outputs:
-      labels: ${{ steps.pick.outputs.labels }}
-    steps:
-      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
-        id: app-token
-        continue-on-error: true
-        with:
-          client-id: ${{ vars.GH_APP_CLIENT_ID }}
-          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-      - id: pick
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: |
-          probe() {
-            gh api orgs/${{ github.repository_owner }}/actions/runners --paginate \
-              --jq '[.runners[] | select(.labels[].name=="local") | select(.status=="online" and .busy==false)] | length' 2>/dev/null
-          }
-          # Retry: a transient API failure must not cost us the local pool
-          # when runners are actually idle. --paginate applies the jq filter
-          # PER PAGE (one count line per page) — never capture that raw into
-          # a shell variable; awk sums the pages into one scalar. The
-          # `if pages=$(probe)` form keeps Actions' default `bash -e` from
-          # errexiting the retry/degrade machinery on a hard API failure.
-          idle=""
-          for attempt in 1 2 3; do
-            if pages=$(probe); then
-              idle=$(printf '%s\n' "$pages" | awk 'NR>0 { s+=$1 } END { print s+0 }')
-              if [ "$idle" -gt 0 ]; then break; fi
-            fi
-            sleep 2
-          done
-          if [ -n "$idle" ] && [ "$idle" -gt 0 ]; then
-            echo "Local pool: $idle idle runner(s) — routing to self-hosted."
-            echo 'labels=["self-hosted","local"]' >> "$GITHUB_OUTPUT"
-          elif [ -z "$idle" ]; then
-            # Probe failed 3x: distinguish from a genuinely busy pool so the
-            # degradation is visible instead of silent.
-            echo "::warning::Runner probe failed after 3 attempts — degrading to ubuntu-24.04. Check GH_APP_CLIENT_ID / GH_APP_PRIVATE_KEY (canvastekk-config-manager app)."
-            echo 'labels=["ubuntu-24.04"]' >> "$GITHUB_OUTPUT"
-          else
-            echo "Local pool busy (0 idle) — routing to ubuntu-24.04."
-            echo 'labels=["ubuntu-24.04"]' >> "$GITHUB_OUTPUT"
-          fi
-
-    defaults:
-      run:
-        working-directory: ${{ github.workspace }}
-
   lint-and-test:
-    needs: [pick-runner]
-    runs-on: ${{ fromJSON(needs.pick-runner.outputs.labels) }}
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -132,8 +78,7 @@ jobs:
 
   schema-stability:
     name: Manifest schema stability
-    needs: [pick-runner]
-    runs-on: ${{ fromJSON(needs.pick-runner.outputs.labels) }}
+    runs-on: ubuntu-24.04
     if: github.event_name == 'pull_request'
     defaults:
       run:
@@ -227,8 +172,7 @@ jobs:
 
   skill-mirror-guard:
     name: Skill mirrors match bundled canonical
-    needs: [pick-runner]
-    runs-on: ${{ fromJSON(needs.pick-runner.outputs.labels) }}
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: ${{ github.workspace }}
