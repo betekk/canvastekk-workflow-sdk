@@ -73,3 +73,8 @@
 - Silent needs-graph breakage (a job still naming `pick-runner`, e.g. notify-failure) → final item-6 grep catches any survivor.
 - Output drift in the reusable workflow → the `outputs:` block is left byte-identical and checked in the diff.
 - actionlint unknown-label failures → no custom labels remain, so none are expected.
+
+## Trace
+
+GATE 7509515 tier=full actionlint=pass yaml=pass tests=pass
+
