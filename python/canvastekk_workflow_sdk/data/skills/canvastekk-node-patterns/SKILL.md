@@ -26,9 +26,11 @@ Load this skill when:
 - A user asks "how do I use InstanceSet/MeasurementSet/PlaneSet in a node?"
 - You need to add authentication, middleware, or webhooks to an existing node
 - You want example code for testing file I/O with mocked presigned URLs
-- The `canvastekk-node-builder` skill has been loaded and you need domain-specific patterns
+- You are creating a node from scratch and need code for the handler
 
-This skill complements `canvastekk-node-builder` — load both when creating a node from scratch.
+This skill complements `canvastekk-workflow-sdk-assistant`: the assistant gates the node
+on the contract and picks the dependencies, this skill supplies the code. Load the
+assistant first when creating a node from scratch.
 
 ---
 

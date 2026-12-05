@@ -6,7 +6,7 @@ This project uses the CanvasTEKK Workflow SDK. When a user asks to create, scaff
 
 | User Request Pattern | Skill to Load | When |
 |----------------------|---------------|------|
-| "Create a workflow node" / "Build a CanvasTEKK node" / "Scaffold a node" / "create a node using FastAPI" | `canvastekk-workflow-sdk-assistant` → `canvastekk-node-builder` | Assistant first — contract gate + dependency decision; then builder for code templates |
+| "Create a workflow node" / "Build a CanvasTEKK node" / "Scaffold a node" / "create a node using FastAPI" | `canvastekk-workflow-sdk-assistant` → `canvastekk-node-patterns` | Assistant first — contract gate + dependency decision; then patterns for the code and test examples |
 | "Create a point cloud segmentation node" | `canvastekk-workflow-sdk-assistant` + `canvastekk-node-patterns` | Assistant gates the contract; patterns for the domain example |
 | "How do I use InstanceSet/MeasurementSet/PlaneSet?" | `canvastekk-node-patterns` | Load for domain-specific patterns and examples |
 | "How do I declare an input?" / input types / `x-allowed` operators / a default that fails at run time | `canvastekk-node-patterns` | "Declaring inputs": the `WorkflowInputBuilder` helpers, the operator table, the default and description rules |

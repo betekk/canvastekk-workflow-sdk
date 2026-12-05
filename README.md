@@ -316,7 +316,7 @@ from my_node.handler import MyNode
 app = create_workflow_node_app(MyNode())  # contract stamped from the manifest (D8)
 ```
 
-Deploy the container, then register (see the node-builder skill's *Engine Registration* section for credential paths):
+Deploy the container, then register (see [External Author Guide, step 5](./docs/EXTERNAL-AUTHOR-GUIDE.md#step-5-register-with-the-engine) for the registry credential and parameters):
 
 ```python
 from canvastekk_workflow_sdk.workflow_node_registry import register_workflow_node

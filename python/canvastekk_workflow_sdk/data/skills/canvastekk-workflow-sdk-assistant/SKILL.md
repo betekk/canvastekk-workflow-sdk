@@ -7,20 +7,24 @@ license: Apache-2.0
 # canvastekk-workflow-sdk-assistant
 
 Entry point for the CanvasTEKK Workflow SDK. I answer SDK questions, gate node
-creation on the contract, and audit existing nodes. I do not carry the deep
-code-generation templates — those live in the sibling skills (below).
+creation on the contract, and audit existing nodes. I do not carry code
+examples — those live in the sibling skill (below) and the SDK repository's docs.
 
 ## Mode dispatch
 
 | Request sounds like | Mode | Do this |
 |---------------------|------|---------|
-| "create/build a node …" (any framework — FastAPI, Flask, …) | **CREATE** | §The contract + §CREATE, then load `canvastekk-node-builder` (+ `canvastekk-node-patterns` for domain examples) |
+| "create/build a node …" (any framework — FastAPI, Flask, …) | **CREATE** | §The contract + §CREATE, then load `canvastekk-node-patterns` for the code and test patterns; finish at the offline gate |
 | "review my node", "audit my dependencies", "what changed", "am I on the latest SDK" | **AUDIT** | §AUDIT checklist, report PASS/FAIL |
-| any other SDK how-do-I question | **ANSWER** | §Quick reference; point into the sibling skills for depth |
+| any other SDK how-do-I question | **ANSWER** | §Quick reference; point into the sibling skill and the SDK repository's docs for depth |
 
-Sibling skills (load on demand — never preload both for a question):
-`canvastekk-node-builder` (7-step creation workflow, templates, tests),
-`canvastekk-node-patterns` (the workflow input contract and 10 domain code examples).
+Sibling skill (load on demand — not needed for a contract or audit question):
+`canvastekk-node-patterns` (the workflow input contract, 10 domain code examples and
+testing patterns). The SDK bundles just these two skills; `python -m
+canvastekk_workflow_sdk init` copies them into `.agents/skills/` (`--only <skill>`
+selects some of them). A project may hold other CanvasTEKK skills, installed
+separately. If a file refers to one that is missing, this contract plus the
+patterns skill are enough to create the node.
 
 ## The contract (non-negotiable minimums)
 
@@ -82,9 +86,11 @@ never install an extra "just in case".
 Rung selection: **SDK-served** (recommended — the SDK mounts the contract for
 you), **self-hosted** (you serve the routes; the SDK still
 validates/verifies/registers), or **no HTTP** (in-process; engine-admin-gated,
-not a public surface). After picking the rung and the dependency line, load
-`canvastekk-node-builder` and generate the code; finish at the offline gate
-above. A node is done only when the contract section passes in full.
+not a public surface). After picking the rung and the dependency line, generate
+the code from the examples in `canvastekk-node-patterns` and the SDK repository's
+`examples/echo_node/` (a complete node: handler, Dockerfile, `pyproject.toml`,
+tests); finish at the offline gate above. A node is done only when the contract
+section passes in full.
 
 ## AUDIT — checklist
 
@@ -170,6 +176,9 @@ keys from `workflow_input_contract_to_copy` / `workflowInputContractToCopy`, inc
 any description, and merge the nested `items` patch separately. Survey a registry
 directory with `python -m canvastekk_workflow_sdk survey <dir> [--json]`.
 
-Deep mechanics (full API reference, templates, tests, Dockerfile):
-`canvastekk-node-builder`. Domain examples (point clouds, measurement,
-inference, auth, middleware, webhooks): `canvastekk-node-patterns`.
+Domain examples (point clouds, measurement, inference, auth, middleware,
+webhooks) and test patterns: `canvastekk-node-patterns`. Deep mechanics (API
+reference, file templates, Dockerfile, engine registration): the SDK repository,
+https://github.com/betekk/canvastekk-workflow-sdk — `docs/EXTERNAL-AUTHOR-GUIDE.md`
+(create, containerize, deploy, register), `python/README.md` and
+`examples/echo_node/`.
