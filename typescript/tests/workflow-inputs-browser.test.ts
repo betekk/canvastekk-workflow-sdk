@@ -24,6 +24,7 @@ import definitionVectors from "../src/workflow-input-definition-vectors.json" wi
 import requirementVectors from "../src/workflow-input-requirement-vectors.json" with { type: "json" };
 import vectors from "../src/workflow-input-vectors.json" with { type: "json" };
 import type * as WiringApi from "../src/workflow-inputs.js";
+import { minimumBumpCases } from "./workflow-minimum-bump-cases.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = join(ROOT, "src");
@@ -79,6 +80,7 @@ interface BrowserApi extends Pick<typeof WiringApi,
   | "VERDICT_MARK"
   | "readWorkflowInputRequirements"
   | "validateWorkflowInputRequirements"
+  | "workflowDefinitionMinimumBump"
   | "workflowInputContractDifferences"
   | "workflowInputContractToCopy"
   | "workflowInputWarnings"
@@ -260,6 +262,17 @@ describe("a real browser bundle", () => {
     expect(ran).toBe(vectors.cases.length);
     expect(ran).toBeGreaterThanOrEqual(29);
   });
+});
+
+it("runs the shared minimum bump vectors in the browser", () => {
+  const code = bundleForBrowser(join(SRC, "workflow-inputs.ts"), "WorkflowInputs");
+  const context = createContext({});
+  runInContext(code, context, { filename: "workflow-inputs.browser.js" });
+  const api = context.WorkflowInputs as BrowserApi;
+  expect(runInContext("typeof process", context)).toBe("undefined");
+  for (const { name, previous, following, expected } of minimumBumpCases) {
+    expect(JSON.stringify(api.workflowDefinitionMinimumBump(previous, following)), name).toBe(JSON.stringify(expected));
+  }
 });
 
 describe("the surface-triangles browser bundle", () => {

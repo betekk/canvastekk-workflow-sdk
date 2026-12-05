@@ -87,6 +87,7 @@ WORKFLOW_DEFINITION_ALLOWLIST = {
     "validate_workflow_definition",
     "workflow_definition_file_key",  # bundle entry key for a workflow definition's file
     "workflow_definition_input_warnings",  # lints a whole workflow definition (#386)
+    "workflow_definition_minimum_bump",  # compares workflow-level START inputs (#387)
 }
 
 
@@ -181,6 +182,7 @@ def test_no_node_level_definition_in_ts_modules_or_exports() -> None:
             "workflowDefinitionFileKey",
             "workflowDefinitionInputWarnings",  # lints a whole workflow definition (#386)
             "WorkflowDefinitionNodeInputSchema",  # a spec node's entry for that check
+            "workflowDefinitionMinimumBump",
         }
     ]
     assert not offenders, f"node-level TS exports contain 'definition': {offenders}"

@@ -35,7 +35,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from functools import cache
 from importlib import resources
-from typing import Any, Literal, get_args
+from itertools import combinations
+from typing import Any, Literal, TypedDict, get_args
 
 from jsonschema import Draft7Validator
 
@@ -1082,6 +1083,17 @@ def _rejects_presence(prop: Any, *, filled: bool) -> bool:
     )
 
 
+def _requirement_closure(seed: set[str], dependencies: Mapping[str, list[str]]) -> set[str]:
+    filled = set(seed)
+    pending = list(seed)
+    while pending:
+        for name in dependencies.get(pending.pop(), []):
+            if name not in filled:
+                filled.add(name)
+                pending.append(name)
+    return filled
+
+
 def _satisfiability_warnings(
     schema: Mapping[str, Any], properties: Mapping[str, Any], rules: list[_RequirementRule],
 ) -> list[WorkflowInputWarning]:
@@ -1095,16 +1107,6 @@ def _satisfiability_warnings(
     } if _name_list(required) else set()
     impossible = {name for name in mentioned if _rejects_presence(properties[name], filled=True)}
 
-    def close(seed: set[str]) -> set[str]:
-        filled = set(seed)
-        pending = list(seed)
-        while pending:
-            for name in dependencies.get(pending.pop(), []):
-                if name not in filled:
-                    filled.add(name)
-                    pending.append(name)
-        return filled
-
     def viable(filled: set[str]) -> bool:
         return not impossible.intersection(filled) and (
             exclusive is None or sum(filled.issuperset(group) for group in exclusive) == 1
@@ -1115,7 +1117,7 @@ def _satisfiability_warnings(
     witnesses = []
     for alternative in alternatives:
         for group in exclusive if exclusive is not None else [[]]:
-            filled = close(mandatory.union(alternative, group))
+            filled = _requirement_closure(mandatory.union(alternative, group), dependencies)
             if viable(filled):
                 witnesses.append(filled)
     if not witnesses:
@@ -1123,7 +1125,7 @@ def _satisfiability_warnings(
     warnings: list[WorkflowInputWarning] = []
     for rule in rules:
         if rule.trigger is not None:
-            activated = close({rule.trigger})
+            activated = _requirement_closure({rule.trigger}, dependencies)
             if not any(viable(filled | activated) for filled in witnesses):
                 warnings.append(_requirement_warning(
                     "requirement_unsatisfiable", f"dependentRequired[{json_text(rule.trigger)}]",
@@ -1182,6 +1184,328 @@ def validate_workflow_input_requirements(input_schema: Any, values: Any) -> Work
     result = read_workflow_input_requirements(input_schema, values)
     unmet = [rule for rule in result.rules if rule.status in ("missing", "conflict")]
     return WorkflowInputRequirementValidation(not result.warnings and not unmet, unmet, result.warnings)
+
+
+# --- START input versioning ---------------------------------------------------------------------
+
+WorkflowInputBump = Literal["none", "patch", "minor", "major"]
+
+
+class WorkflowInputBumpReason(TypedDict):
+    """An input change that determines the minimum bump."""
+
+    code: str
+    input: str
+    message: str
+
+
+class WorkflowInputMinimumBump(TypedDict):
+    """The minimum bump and its reasons, in stable input order."""
+
+    bump: WorkflowInputBump
+    reasons: list[WorkflowInputBumpReason]
+
+
+_BUMP_DISPLAY = frozenset({"title", "description", "examples", "$comment", "deprecated", "readOnly", "writeOnly"})
+_BUMP_BEHAVIOR = frozenset({"default", INPUT_TYPE_MARK, ENGINE_INJECTED_MARK, _VERDICT_MARK})
+_BUMP_ANNOTATIONS = _BUMP_DISPLAY | _BUMP_BEHAVIOR | {ALLOWED_MARK, "$schema", "$id"}
+_BUMP_TYPE_ATOMS = frozenset({"null", "integer", "fractional", "string", "boolean", "array", "object"})
+_BUMP_REQUIREMENTS = frozenset({"anyOf", "oneOf", "dependentRequired"})
+_BUMP_SCALAR_KEYWORDS = frozenset({
+    "type", "enum", "const", "not", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
+    "multipleOf", "minLength", "maxLength",
+})
+_ABSENT = object()
+
+
+def _bump_schema(value: Any) -> Mapping[str, Any]:
+    if isinstance(value, Mapping):
+        return value
+    return {"type": []} if value is False else {}
+
+
+def _bump_nullable_branch(schema: Mapping[str, Any]) -> Mapping[str, Any]:
+    branches = schema.get("anyOf")
+    if not isinstance(branches, list) or len(branches) != 2 or schema.keys() - _BUMP_ANNOTATIONS != {"anyOf"}:
+        return schema
+    for null_branch, other in (branches, branches[::-1]):
+        if null_branch not in ({"type": "null"}, {"type": ["null"]}) or not isinstance(other, Mapping):
+            continue
+        declared = other.get("type")
+        if not isinstance(declared, str) or declared not in (_BUMP_TYPE_ATOMS | {"number"}) - {"null", "fractional"}:
+            continue
+        if other.keys() - _BUMP_ANNOTATIONS - _BUMP_SCALAR_KEYWORDS - {"pattern", "items", "minItems", "maxItems", "uniqueItems", "minProperties", "maxProperties"}:
+            continue
+        flattened = {**other, **{key: schema[key] for key in schema if key != "anyOf"}, "type": [declared, "null"]}
+        # Unlike a type union, this anyOf permits null even when the other branch
+        # lists choices or forbids null. Keep those constraints on non-null values.
+        if "enum" in other and isinstance(other["enum"], list):
+            flattened["enum"] = [*other["enum"], None]
+        if "const" in other:
+            flattened["enum"] = [*(_bump_choices(other) or []), None]
+            del flattened["const"]
+        if "not" in other:
+            forbidden = _forbidden_choices(other)
+            if forbidden is None:
+                return schema
+            flattened["not"] = {"enum": [choice for choice in forbidden if choice is not None]}
+        return flattened
+    return schema
+
+
+def _bump_types(schema: Mapping[str, Any]) -> set[str]:
+    declared = schema.get("type", _ABSENT)
+    if declared is _ABSENT:
+        return set(_BUMP_TYPE_ATOMS)
+    parts = declared if isinstance(declared, list) else [declared]
+    atoms = {name for name in parts if isinstance(name, str)}
+    if "number" in atoms:
+        atoms.remove("number")
+        atoms.update(("integer", "fractional"))
+    return atoms
+
+
+def _bump_bound(schema: Mapping[str, Any], *, lower: bool, integer: bool) -> tuple[float, bool]:
+    inclusive = schema.get("minimum" if lower else "maximum")
+    exclusive = schema.get("exclusiveMinimum" if lower else "exclusiveMaximum")
+    sign = 1 if lower else -1
+    bound = max(
+        (sign * inclusive, False) if _is_number(inclusive) else (-math.inf, False),
+        (sign * exclusive, True) if _is_number(exclusive) else (-math.inf, False),
+    )
+    if integer and math.isfinite(bound[0]):
+        return (math.floor(bound[0]) + 1 if bound[1] else math.ceil(bound[0])), False
+    return bound
+
+
+def _bump_choices(schema: Mapping[str, Any]) -> list[Any] | None:
+    options = schema.get("enum")
+    if "const" in schema:
+        choice = schema["const"]
+        return [choice] if not isinstance(options, list) or any(json_equal(choice, item) for item in options) else []
+    return options if isinstance(options, list) else None
+
+
+def _forbidden_choices(schema: Mapping[str, Any]) -> list[Any] | None:
+    rule = schema.get("not", _ABSENT)
+    if rule is _ABSENT:
+        return []
+    if isinstance(rule, Mapping) and rule and rule.keys() <= {"enum", "const"}:
+        return _bump_choices(rule)
+    return None
+
+
+def _choice_loss(previous: list[Any], following: list[Any]) -> bool:
+    return any(not any(json_equal(value, other) for other in following) for value in previous)
+
+
+def _bump_annotation_changed(previous: Mapping[str, Any], following: Mapping[str, Any], keys: frozenset[str]) -> bool:
+    if any(not json_equal(previous.get(key, _ABSENT), following.get(key, _ABSENT)) for key in keys):
+        return True
+    return (
+        "items" in previous and "items" in following
+        and _bump_annotation_changed(_bump_schema(previous["items"]), _bump_schema(following["items"]), keys)
+    )
+
+
+def _allows_multiple(previous: Any, following: Any) -> bool:
+    if not _is_number(following) or following <= 0:
+        return True
+    if not _is_number(previous) or previous < 0:
+        return False
+    old_numerator, old_denominator = Decimal(json_text(previous)).as_integer_ratio()
+    new_numerator, new_denominator = Decimal(json_text(following)).as_integer_ratio()
+    return (old_numerator * new_denominator) % (new_numerator * old_denominator) == 0
+
+
+def _bump_value_loss(previous: Mapping[str, Any], following: Mapping[str, Any]) -> str | None:
+    """Name the first constraint in following that may reject a previous value."""
+    previous_types, next_types = _bump_types(previous), _bump_types(following)
+    if not previous_types:
+        return None
+    choices_before, choices_after = _bump_choices(previous), _bump_choices(following)
+    forbidden_before, forbidden_after = _forbidden_choices(previous), _forbidden_choices(following)
+    if (
+        choices_before is not None and forbidden_before is not None and forbidden_after is not None
+        and not (previous.keys() | following.keys()) - _BUMP_SCALAR_KEYWORDS - _BUMP_ANNOTATIONS
+        and all(not isinstance(choice, (Mapping, list)) for choice in choices_before)
+    ):
+        # Finite choices can be checked directly. A bound only narrows this input
+        # if it actually excludes one of its previously valid choices.
+        def accepts(schema: Mapping[str, Any], value: Any) -> bool:
+            scalar = {key: schema[key] for key in schema.keys() & (_BUMP_SCALAR_KEYWORDS - {"multipleOf", "not"})}
+            forbidden = _forbidden_choices(schema) or []
+            return (
+                Draft7Validator(scalar).is_valid(value)
+                and not any(json_equal(value, choice) for choice in forbidden)
+                and (not _is_number(value) or _allows_multiple(abs(value), schema.get("multipleOf")))
+            )
+
+        return "choices" if any(accepts(previous, choice) and not accepts(following, choice) for choice in choices_before) else None
+    if previous_types - next_types:
+        return "type"
+    if choices_after is not None and (choices_before is None or _choice_loss(choices_before, choices_after)):
+        return "choices"
+    if forbidden_before is not None and forbidden_after is not None:
+        if _choice_loss(forbidden_after, forbidden_before):
+            return "forbidden choices"
+    elif not json_equal(previous.get("not", _ABSENT), following.get("not", _ABSENT)):
+        return "not"
+
+    handled = {"type", "enum", "const", "not"}
+    if previous_types & {"integer", "fractional"}:
+        integer = "fractional" not in previous_types
+        for lower in (True, False):
+            if _bump_bound(following, lower=lower, integer=integer) > _bump_bound(previous, lower=lower, integer=integer):
+                return "minimum" if lower else "maximum"
+        if not _allows_multiple(previous.get("multipleOf", 1 if integer else None), following.get("multipleOf")):
+            return "multipleOf"
+    handled.update(("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"))
+
+    for kind, suffix in (("string", "Length"), ("array", "Items"), ("object", "Properties")):
+        low, high = f"min{suffix}", f"max{suffix}"
+        handled.update((low, high))
+        if kind in previous_types:
+            for key, default, sign in ((low, 0, 1), (high, math.inf, -1)):
+                old, new = previous.get(key), following.get(key)
+                if sign * (new if _is_number(new) else default) > sign * (old if _is_number(old) else default):
+                    return key
+    if "string" in previous_types and "pattern" in following and not json_equal(previous.get("pattern"), following["pattern"]):
+        return "pattern"
+    if "array" in previous_types:
+        if following.get("uniqueItems") is True and previous.get("uniqueItems") is not True:
+            return "uniqueItems"
+        old_items, new_items = previous.get("items"), following.get("items")
+        if not isinstance(old_items, list) and not isinstance(new_items, list):
+            old_item_schema = _bump_nullable_branch(_bump_schema(old_items))
+            new_item_schema = _bump_nullable_branch(_bump_schema(new_items))
+            if not json_equal(old_item_schema, new_item_schema) and (nested := _bump_value_loss(old_item_schema, new_item_schema)):
+                return f"items.{nested}"
+        elif not json_equal(old_items, new_items):
+            return "items"
+    if "object" in previous_types:
+        old_extra = previous.get("additionalProperties", True)
+        new_extra = following.get("additionalProperties", True)
+        if new_extra is not True and old_extra is not False and not json_equal(old_extra, new_extra):
+            return "additionalProperties"
+    handled.update(("pattern", "uniqueItems", "items", "additionalProperties"))
+    for key in sorted((previous.keys() | following.keys()) - handled - _BUMP_ANNOTATIONS, key=_bump_sort_key):
+        if not json_equal(previous.get(key, _ABSENT), following.get(key, _ABSENT)):
+            return key
+    return None
+
+
+def _bump_sort_key(name: str) -> bytes:
+    return name.encode("utf-16-be", "surrogatepass")
+
+
+def _requirement_loss(schema: Mapping[str, Any], rules: list[_RequirementRule], target: _RequirementRule) -> bool:
+    properties = _input_properties(schema)
+    required = schema.get("required")
+    mandatory = {
+        name for name in required if name in properties and _rejects_presence(_bump_nullable_branch(_bump_schema(properties[name])), filled=False)
+    } if _name_list(required) else set()
+    dependencies = {rule.trigger: rule.groups[0] for rule in rules if rule.trigger is not None}
+    alternatives = next((rule.groups for rule in rules if rule.keyword == "anyOf"), [[]])
+    exclusive = next((rule.groups for rule in rules if rule.keyword == "oneOf"), None)
+
+    # A missing target group remains missing in a minimal source witness. To find
+    # a conflict, start with two target groups; filling more inputs cannot resolve it.
+    seeds: list[list[str]] = [[target.trigger]] if target.trigger is not None else [[]]
+    if target.keyword == "oneOf":
+        seeds.extend(left + right for left, right in combinations(target.groups, 2))
+    for seed in seeds:
+        for alternative in alternatives:
+            for group in exclusive if exclusive is not None else [[]]:
+                filled = _requirement_closure(mandatory.union(seed, alternative, group), dependencies)
+                if any(
+                    name not in properties or _rejects_presence(_bump_nullable_branch(_bump_schema(properties[name])), filled=True)
+                    for name in filled
+                ):
+                    continue
+                if exclusive is not None and sum(filled.issuperset(group) for group in exclusive) != 1:
+                    continue
+                matches = sum(filled.issuperset(choice) for choice in target.groups)
+                if matches == 0 or (target.keyword == "oneOf" and matches > 1):
+                    return True
+    return False
+
+
+def workflow_definition_minimum_bump(previous_input_schema: Any, next_input_schema: Any) -> WorkflowInputMinimumBump:
+    """Compare two START input schemas and return the minimum compatible version bump.
+
+    The SDK compares the supported input and cross-input contracts. Unsupported
+    validation changes are treated as potentially breaking. Reasons list the
+    inputs that determine the highest bump. An absent schema has no inputs.
+    """
+    previous, following = _bump_schema(previous_input_schema), _bump_schema(next_input_schema)
+    old_properties, new_properties = _input_properties(previous), _input_properties(following)
+    levels: dict[WorkflowInputBump, list[WorkflowInputBumpReason]] = {"major": [], "minor": [], "patch": [], "none": []}
+
+    def add(level: WorkflowInputBump, code: str, name: str, detail: str) -> None:
+        levels[level].append({"code": code, "input": name, "message": f"Input {json_text(name)} {detail}."})
+
+    def required(schema: Mapping[str, Any]) -> set[str]:
+        names = schema.get("required")
+        return set(names) if _name_list(names) else set()
+
+    old_required, new_required = required(previous), required(following)
+    names = sorted(old_properties.keys() | new_properties.keys() | old_required | new_required, key=_bump_sort_key)
+    if names:
+        ignored = _BUMP_ANNOTATIONS | _BUMP_REQUIREMENTS | {"properties", "required"}
+        old_root = {"type": "object", **{key: value for key, value in previous.items() if key not in ignored}}
+        new_root = {"type": "object", **{key: value for key, value in following.items() if key not in ignored}}
+        if constraint := _bump_value_loss(old_root, new_root):
+            add("major", "input_object_narrowed", names[0], f"belongs to a stricter START object ({constraint})")
+        elif constraint := _bump_value_loss(new_root, old_root):
+            add("minor", "input_object_widened", names[0], f"belongs to a less restrictive START object ({constraint})")
+    for name in names:
+        if name in old_properties and name not in new_properties:
+            add("major", "input_removed", name, "was removed")
+        elif name in new_required and name not in old_required:
+            add("major", "input_required", name, "is now required")
+        elif name not in old_properties and name in new_properties:
+            add("minor", "input_added", name, "was added")
+        elif name in old_required and name not in new_required:
+            add("minor", "input_optional", name, "is now optional")
+
+        if name not in old_properties or name not in new_properties:
+            continue
+        before = _bump_nullable_branch(_bump_schema(old_properties[name]))
+        after = _bump_nullable_branch(_bump_schema(new_properties[name]))
+        if json_equal(before, after):
+            continue
+        if constraint := _bump_value_loss(before, after):
+            add("major", "input_values_rejected", name, f"may reject previous values ({constraint})")
+        elif constraint := _bump_value_loss(after, before):
+            add("minor", "input_values_accepted", name, f"accepts more values ({constraint})")
+        elif _bump_annotation_changed(before, after, _BUMP_BEHAVIOR):
+            add("minor", "input_behavior_changed", name, "has a behavior change")
+        elif _bump_annotation_changed(before, after, _BUMP_DISPLAY):
+            add("patch", "input_display_changed", name, "has a display change")
+
+    if _bump_annotation_changed(previous, following, _BUMP_REQUIREMENTS):
+        old_rules, old_warnings = _parse_requirements(previous)
+        new_rules, new_warnings = _parse_requirements(following)
+        if any(warning.code != "requirement_unsatisfiable" for warning in old_warnings + new_warnings):
+            if names:
+                add("major", "requirements_unclassified", names[0], "belongs to a changed schema with unsupported or invalid requirements")
+        else:
+            for schema, source, targets, level, code, detail in (
+                (previous, old_rules, new_rules, "major", "requirement_tightened", "is affected by a tighter"),
+                (following, new_rules, old_rules, "minor", "requirement_relaxed", "is affected by a looser"),
+            ):
+                for target in targets:
+                    if _requirement_loss(schema, source, target):
+                        affected = [target.trigger] if target.trigger is not None else sorted(
+                            {name for group in target.groups for name in group}, key=_bump_sort_key,
+                        )
+                        for name in affected or names[:1]:
+                            add(level, code, name, f"{detail} {target.keyword} requirement")
+    for bump, reasons in levels.items():
+        if reasons:
+            return {"bump": bump, "reasons": sorted(reasons, key=lambda reason: _bump_sort_key(reason["input"]))}
+    return {"bump": "none", "reasons": []}
 
 
 # --- helpers -----------------------------------------------------------------------------------
@@ -1377,6 +1701,9 @@ __all__ = [
     "WORKFLOW_INPUT_WARNING_CODES",
     "TekkWorkflowInputTypeEnum",
     "WorkflowInputBuilder",
+    "WorkflowInputBump",
+    "WorkflowInputBumpReason",
+    "WorkflowInputMinimumBump",
     "WorkflowInputRequirementField",
     "WorkflowInputRequirementGroup",
     "WorkflowInputRequirementRead",
@@ -1391,6 +1718,7 @@ __all__ = [
     "read_workflow_input_requirements",
     "validate_workflow_input_requirements",
     "workflow_definition_input_warnings",
+    "workflow_definition_minimum_bump",
     "workflow_input_contract_differences",
     "workflow_input_contract_to_copy",
     "workflow_input_type_of",
