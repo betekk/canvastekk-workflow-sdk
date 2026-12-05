@@ -168,7 +168,8 @@ function write(value: unknown, path: string, out: string[], places: number | nul
     // By index, not forEach: forEach steps over the holes of a sparse array, which would shorten the output.
     for (let index = 0; index < value.length; index += 1) {
       if (index) out.push(",");
-      write(value[index], path ? `${path}/${index}` : String(index), out, places); // a hole reads as undefined and is refused
+      // A hole reads as undefined and is refused.
+      write(value[index], path ? `${path}/${index}` : String(index), out, places);
     }
     out.push("]");
   } else if (isRecord(value)) writeObject(value, path, out);

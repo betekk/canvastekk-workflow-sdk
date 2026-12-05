@@ -96,7 +96,14 @@ def _number_text(value: float) -> str:
         return sign + text[:point] + "." + text[point:]
     if -6 < point <= 0:
         return sign + "0." + "0" * -point + text
-    return sign + text[0] + (f".{text[1:]}" if size > 1 else "") + "e" + ("+" if point > 0 else "-") + str(abs(point - 1))
+    return (
+        sign
+        + text[0]
+        + (f".{text[1:]}" if size > 1 else "")
+        + "e"
+        + ("+" if point > 0 else "-")
+        + str(abs(point - 1))
+    )
 
 
 def _decimal_places(step: float) -> int:
@@ -166,7 +173,9 @@ def _sorted_units(units: Sequence[Any], path: str) -> list[Mapping[str, Any]]:
 def _write_object(value: Mapping[Any, Any], path: str, out: list[str]) -> None:
     for key in value:
         if not isinstance(key, str):
-            raise _refuse(f"{path}/{key}" if path else str(key), f"{type(key).__name__} is not a string: object keys are strings")
+            raise _refuse(
+                f"{path}/{key}" if path else str(key), f"{type(key).__name__} is not a string: object keys are strings"
+            )
     out.append("{")
     for index, key in enumerate(sorted(value, key=_sort_key)):
         if index:

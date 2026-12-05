@@ -156,7 +156,8 @@ def _unit_id() -> re.Pattern[str]:
     return re.compile(str(load_federation_header()["definitions"]["unit_id"]["pattern"]))
 
 
-# Capture groups of the unit id grammar: the index of a file unit, the step index, and the earlier file of an across unit.
+# Capture groups of the unit id grammar: the index of a file unit, the step index, and the earlier
+# file of an across unit.
 _FILE, _STEP, _AGAINST = 2, 3, 5
 
 
@@ -308,7 +309,9 @@ def _refuse_constant(name: str) -> Any:
     raise ValueError(f"{name} is not JSON")
 
 
-def read_federation_document(path: str | os.PathLike[str], schema: str, version: str = FEDERATION_SCHEMA_VERSION) -> dict[str, Any]:
+def read_federation_document(
+    path: str | os.PathLike[str], schema: str, version: str = FEDERATION_SCHEMA_VERSION
+) -> dict[str, Any]:
     """Read a federation artifact from a JSON file and validate it.
 
     Args:

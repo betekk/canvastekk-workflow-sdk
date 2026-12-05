@@ -141,7 +141,10 @@ interface MergePlanUnit {
   merge_blockers: unknown[];
 }
 
-/** A federation header or artifact is not valid; `path` names the first problem (`"(root)"` when the document itself is the problem). */
+/**
+ * A federation header or artifact is not valid; `path` names the first problem (`"(root)"` when the
+ * document itself is the problem).
+ */
 export class FederationSchemaError extends Error {
   readonly path: string | null;
 
@@ -242,8 +245,13 @@ function checkHeader(header: FederationHeader): void {
   });
 }
 
-/** The unit id grammar, read from the embedded schema so the two cannot drift. Capture groups: file index, step index, earlier file. */
-const UNIT_ID = new RegExp(String((FEDERATION_HEADER_SCHEMA_1_0_0.definitions as Record<string, { pattern: string }>).unit_id.pattern));
+/**
+ * The unit id grammar, read from the embedded schema so the two cannot drift.
+ * Capture groups: file index, step index, earlier file.
+ */
+const UNIT_ID = new RegExp(
+  String((FEDERATION_HEADER_SCHEMA_1_0_0.definitions as Record<string, { pattern: string }>).unit_id.pattern),
+);
 
 function checkUnits(document: FederationDocument): void {
   const what = "federation document";
@@ -274,7 +282,9 @@ function checkUnits(document: FederationDocument): void {
 function checkMergePlan(document: FederationDocument): void {
   const what = "federation document";
   const units = document.units as unknown as MergePlanUnit[]; // the schema has checked the merge-plan shape
-  const excluded = new Set(units.filter((unit) => unit.scope === "file" && unit.merge_blockers.length > 0).map((unit) => unit.step));
+  const excluded = new Set(
+    units.filter((unit) => unit.scope === "file" && unit.merge_blockers.length > 0).map((unit) => unit.step),
+  );
   units.forEach((unit, unitIndex) => {
     unit.decisions.forEach((decision, decisionIndex) => {
       const where = `units/${unitIndex}/decisions/${decisionIndex}`;
@@ -318,7 +328,11 @@ export function validateFederationHeader(header: unknown, version: string = FEDE
  * @param version The schema version to check against.
  * @throws {FederationSchemaError} If the label or version is not shipped, or naming the first problem found, by path
  */
-export function validateFederationDocument(document: unknown, schema: string, version: string = FEDERATION_SCHEMA_VERSION): void {
+export function validateFederationDocument(
+  document: unknown,
+  schema: string,
+  version: string = FEDERATION_SCHEMA_VERSION,
+): void {
   const validate = validator("schema", schema, version);
   if (!validate(document)) throw firstError(validate.errors, `${schema} document`);
   const typed = document as FederationDocument;
@@ -337,7 +351,11 @@ export function validateFederationDocument(document: unknown, schema: string, ve
  * @throws {FederationSchemaError} If the label or version is not shipped, the file is not JSON, or the
  *   artifact is invalid, naming the first problem found, by path
  */
-export function readFederationDocument(path: string | Buffer | URL, schema: string, version: string = FEDERATION_SCHEMA_VERSION): FederationDocument {
+export function readFederationDocument(
+  path: string | Buffer | URL,
+  schema: string,
+  version: string = FEDERATION_SCHEMA_VERSION,
+): FederationDocument {
   checkSupported("schema", schema, version); // before the file is read, as the Python SDK does
   const text = readFileSync(path, "utf8"); // a missing file is a file error, not a schema error
   let document: unknown;
