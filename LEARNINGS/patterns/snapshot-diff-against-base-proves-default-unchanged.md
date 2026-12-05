@@ -24,4 +24,16 @@ snapshot of the command run against two trees.
    the change is meant to alter (#373: `--help` and the two `--only` cases;
    11 no-option scenarios identical across 5 artefacts each).
 
+Library variant, 2026-12-05 (#371, a new optional manifest field): the base
+tree is `git archive origin/dev python/canvastekk_workflow_sdk | tar -x -C
+<tmp>`, extracted twice (two copies at different paths prove the harness is
+path-independent). One script runs the corpus with `python -P` and
+`PYTHONPATH=<tree>/python` per run and writes every serialized form (`to_dict`,
+`model_dump_json`, the registry payload, the export, the CLI reports, the
+served `/manifest` body). TypeScript: archive `typescript/`, symlink the
+checkout's `node_modules`, `npm run build` in each extract, run one node
+script against each `dist`. The corpus is every manifest literal under
+`examples/`, `release-verify/` and the new test. Expected difference: the
+model's JSON schema gains the field; every other byte must match.
+
 Related: `LEARNINGS/anti-patterns/lenient-flag-parser-hides-missing-option-value.md`.
