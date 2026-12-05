@@ -20,6 +20,11 @@ Expectation semantics (the comparison contract):
   excluded from version comparison (e.g. ``sdk_version`` legitimately
   differs between baseline and candidate).
 - ``body_keys``: flat keys that must be present in the JSON body.
+- ``body_keys_exact``: the JSON body's key set must equal the listed set
+  (order-free). Unlike the subset pins above, this sees an added key, so it
+  proves "no key appeared" across releases (#380: ``/health`` without a
+  supplied application version). The observed key set is recorded, so a
+  later change of the set is a ``CONTRACT_CHANGE`` between releases.
 - ``headers``: lower-cased header name/value match, same token support.
 - ``receiver``: a side-channel POST (callback progress ping) that must
   arrive at ``path`` with a matching body subset.
@@ -28,6 +33,9 @@ Per-language expectations (``expect_by_language``) overlay the shared
 expectation; cases carrying them (or a ``known_divergence`` marker) are
 excluded from cross-language divergence detection and are reported as
 intentional language differences.
+
+Each config names its node authentication (``auth``: ``api-key`` or
+``none``); the runner passes it to the synthetic node's app factory.
 """
 
 from __future__ import annotations
@@ -91,7 +99,7 @@ class CaseOutcome:
         case_id: Fixture case identifier.
         language: ``python`` or ``typescript``.
         asset: ``candidate`` or ``baseline``.
-        config: Fixture config name (``guarded`` / ``devmode``).
+        config: Fixture config name (``guarded`` / ``devmode`` / ``appversion``).
         passed: Whether every expectation matched.
         reasons: Human-readable failure reasons (empty when passed).
         observed: Pinned observation: concrete values of pinned fields,
@@ -133,6 +141,10 @@ def load_suite(path: Path) -> dict[str, Any]:
     configs = suite.get("configs")
     if not isinstance(configs, dict) or not configs:
         raise ValueError("fixture suite: configs must be a non-empty mapping")
+    for name, config in configs.items():
+        auth = config.get("auth", "api-key" if name == "guarded" else "none")
+        if auth not in ("api-key", "none"):
+            raise ValueError(f"config {name!r}: auth must be 'api-key' or 'none', found {auth!r}")
     seen: set[str] = set()
     for case in cases:
         for key in ("id", "config", "node", "request", "expect"):
@@ -146,6 +158,12 @@ def load_suite(path: Path) -> dict[str, Any]:
         request = case["request"]
         if not request.get("method") or not request.get("path"):
             raise ValueError(f"case {case['id']}: request needs method and path")
+        exact = case["expect"].get("body_keys_exact")
+        if exact is not None and (
+            not isinstance(exact, list) or not exact or not all(isinstance(key, str) for key in exact)
+            or len(set(exact)) != len(exact)
+        ):
+            raise ValueError(f"case {case['id']}: body_keys_exact must be a non-empty list of unique strings")
         for language in case.get("expect_by_language", {}):
             if language not in ("python", "typescript"):
                 raise ValueError(f"case {case['id']}: unknown language {language!r}")
@@ -362,6 +380,17 @@ def evaluate_case(
         body_observed: dict[str, Any] = {}
         _walk_pins(expect["body"], http_result.body, "body.", reasons, body_observed)
         observed["body"] = body_observed
+
+    if "body_keys_exact" in expect:
+        expected_keys = sorted(expect["body_keys_exact"])
+        actual_keys = sorted(http_result.body) if isinstance(http_result.body, dict) else None
+        observed["body_keys_exact"] = actual_keys
+        if actual_keys is None:
+            reasons.append(
+                f"body keys: expected a JSON object, got {type(http_result.body).__name__}"
+            )
+        elif actual_keys != expected_keys:
+            reasons.append(f"body keys: expected exactly {expected_keys}, got {actual_keys}")
 
     for key in expect.get("body_keys", []):
         if not isinstance(http_result.body, dict) or key not in http_result.body:
