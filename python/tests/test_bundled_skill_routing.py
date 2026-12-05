@@ -21,23 +21,26 @@ SKILLS_DIR = DATA_DIR / "skills"
 TEMPLATES_DIR = DATA_DIR / "templates"
 # The pip install name shares the skills' prefix. It names a package, not a skill.
 PACKAGE_NAME = "canvastekk-workflow-sdk"
-SKILL_NAME = re.compile(r"canvastekk-[a-z0-9-]+")
+SKILL_NAME_PATTERN = re.compile(r"canvastekk-[a-z0-9-]+")
 
 
 def _bundled_skill_names() -> set[str]:
-    """Skill names `init` can copy: every `data/skills` directory that holds a SKILL.md."""
+    """Skill names `init` can copy: every `data/skills` directory that holds a SKILL.md.
+
+    The set form of the helper of the same name in `test_cli_init.py`.
+    """
     return {path.name for path in SKILLS_DIR.iterdir() if (path / "SKILL.md").is_file()}
 
 
 def _shipped_text_files() -> list[Path]:
-    """Every file `init` ships as written: the bundled skills and the templates."""
+    """Every file the package ships for agents: the bundled skills and the templates."""
     found = (path for directory in (SKILLS_DIR, TEMPLATES_DIR) for path in directory.rglob("*"))
     return sorted(path for path in found if path.is_file())
 
 
 def _unbundled_skill_names(text: str) -> set[str]:
     """Skill-shaped names in `text` that `init` cannot copy."""
-    named = set(SKILL_NAME.findall(text))
+    named = set(SKILL_NAME_PATTERN.findall(text))
     return named - _bundled_skill_names() - {PACKAGE_NAME}
 
 
