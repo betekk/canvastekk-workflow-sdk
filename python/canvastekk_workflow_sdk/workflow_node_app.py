@@ -492,8 +492,8 @@ def create_workflow_node_app(
     # It is set here and not through a model serializer on purpose: with a wrap
     # model_serializer FastAPI derives the response schema from the
     # serializer's return type, and the served OpenAPI lost every property of
-    # this model (seen in #380). The only other nullable field would be dropped
-    # the same way, which is this model's convention: unset means absent.
+    # this model (seen in #380). Any other nullable field on this model would be
+    # dropped the same way, which is the model's convention: unset means absent.
     @router.get(
         "/health",
         response_model=WorkflowNodeHealthResponse,

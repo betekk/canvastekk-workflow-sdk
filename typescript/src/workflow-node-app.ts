@@ -33,12 +33,6 @@ export interface CreateNodeAppOptions {
  * @param opts - Optional configuration for dependencies and extra routes
  * @returns Configured Express application
  */
-/**
- * Version of the deployed application hosting the node, read from the deployer's
- * environment; served by `/health` only when set (#380).
- */
-const APP_VERSION_ENV_VAR = "CANVASTEKK_APP_VERSION";
-
 /** True when any dependency middleware was produced by TekkNodeAuth (DA-1955). */
 function hasAuthDependency(
   dependencies?: Array<(req: Request, res: Response, next: NextFunction) => void>,
@@ -49,6 +43,12 @@ function hasAuthDependency(
     ) ?? false
   );
 }
+
+/**
+ * Version of the deployed application hosting the node, read from the deployer's
+ * environment; served by `/health` only when set (#380).
+ */
+const APP_VERSION_ENV_VAR = "CANVASTEKK_APP_VERSION";
 
 /**
  * The deployed application's version when the deployer supplied one, else undefined.
