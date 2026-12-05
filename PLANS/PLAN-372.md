@@ -171,18 +171,21 @@ also keeps this branch clear of the `feat/371` export-list edits.
 
 ### Phase 3: TypeScript canonical writer (AC1 TypeScript half)
 
-- [ ] **3.1** Add `typescript/src/canonical-json.ts` with the same public names (D3-D6), importing only `node:fs` and `node:path` for the file helper.
+- [x] **3.1** Add `typescript/src/canonical-json.ts` with the same public names (D3-D6), importing only `node:fs` and `node:path` for the file helper.
     — **Why:** AC1 is a two-writer claim.
     — **Done when:** `npx tsc --noEmit` passes; the module imports no other SDK module; its rounding is the D5 algorithm with `BigInt`.
     — **Consumers affected:** TypeScript federation bindings, `index.ts`.
-- [ ] **3.2** Add `typescript/tests/canonical-json.test.ts` (the same vectors, the same refusals, the AC2 runner) and re-export the module from `typescript/src/index.ts` in one block at the end of the file.
+    — **Done:** added `canonical-json.ts`, the twin of the Python writer (`UNIT_ROUNDING_STEPS`, `UNITS_KEY`, `UNIT_ID_KEY`, `CanonicalJsonError`, `canonicalJson`, `writeCanonicalJson`, the `CanonicalValue` type): the D5 rounding with `BigInt`, keys and `units` in JavaScript's own string order, `JSON.stringify` text; `tsc` passes and the module imports nothing but `node:fs`; files: typescript/src/canonical-json.ts; fixes: three found by the gates before any commit. A recursive type alias through `Readonly<Record>` does not compile (TS2456), and a typed parameter rejected inferred shapes such as an array of two object shapes, so the functions take `unknown` and check at run time. The declaration build refused a type-only import of `PathLike` from `node:fs` (the JS build passed, the `.d.ts` pass failed), so the parameter type is spelled out as `string | Buffer | URL`. The step text names `node:path`; the module never needed it.
+- [x] **3.2** Add `typescript/tests/canonical-json.test.ts` (the same vectors, the same refusals, the AC2 runner) and re-export the module from `typescript/src/index.ts` in one block at the end of the file.
     — **Why:** proves AC1 and AC2 in TypeScript; the package root re-exports every module. The block sits away from the manifest exports `feat/371` edits.
     — **Done when:** vitest passes; a one-off strict `tsc` on the test file is clean; the root export is identity-equal.
     — **Consumers affected:** CI `typecheck-test-build`, root importers.
-- [ ] **3.3** Record the cross-runtime check: run both writers over every `canonical.json` document and compare the bytes directly.
+    — **Done:** added `tests/canonical-json.test.ts` (42 tests: the six vectors byte for byte with no mutation, the rules as literals, the file writer and nothing written on refusal, 15 refusals with their path, objects that are not plain records refused, read-only steps, the import list, the root export, the thresholds runner and its non-vacuity check); a one-off strict `tsc` on the test file is clean; appended one export block at the end of `index.ts`, after #371's manifest exports landed there; files: typescript/tests/canonical-json.test.ts, typescript/src/index.ts; fixes: the test used `readdirSync` without importing it, which the one-off strict `tsc` caught and the vitest gate alone would not have
+- [x] **3.3** Record the cross-runtime check: run both writers over every `canonical.json` document and compare the bytes directly.
     — **Why:** AC1 says the two writers agree; the golden proves each against the text, this proves them against each other.
     — **Done when:** `cmp` reports no difference; the sha256 of the concatenated outputs is recorded in the Trace.
     — **Consumers affected:** none (evidence).
+    — **Done:** 4,006 documents (the six vectors and 4,000 random ones: floats across 22 orders of magnitude, every unit suffix, non-ASCII and lone-surrogate strings, nested and shuffled units), 1,750,387 bytes: the Python writer, the TypeScript source and the built `dist/index.js` give identical bytes; sha256 `f360d4aaa2c2b269ec61e87efc072f18353e513f6edba2e086b86df7621434a8` (recorded in the Trace); files: none, scratch evidence; fixes: none
 
 ### Phase 4: Python federation module and header-fixtures runner (AC3 Python half)
 
@@ -308,3 +311,6 @@ cannot be inspected here.
 - LOG sequencing (Phase 1): `vectors/canonical.json` is authored in 2.2 instead of 1.3, because its `expected` text is the Python writer's output; nothing is skipped.
 - GATE 707a412 tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 1998+ts 1030) e2e=n.a
 - LOG rebase (Phase 1): `origin/dev` moved to 484a822 (#371 merged). `feat/372` rebased with no conflict; the full gate was re-run on the rebased tree before the `--force-with-lease` push.
+- GATE 199269e tier=light lint=t(py ruff) typecheck=n.a build=- unit=t(py 2042) e2e=n.a
+- LOG full gate (Phase 3): anchor — `typescript/src/index.ts` (the package entry point) and the build.
+- LOG cross-runtime (3.3): Python writer, TypeScript source and built `dist/index.js` agree byte for byte on 4,006 documents, 1,750,387 bytes, sha256 f360d4aaa2c2b269ec61e87efc072f18353e513f6edba2e086b86df7621434a8.

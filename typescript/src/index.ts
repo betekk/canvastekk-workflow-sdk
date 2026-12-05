@@ -320,3 +320,12 @@ export type {
   ResultFileSummaryValue,
   WriteResultFileOptions,
 } from "./result-file.js";
+export {
+  UNIT_ID_KEY,
+  UNIT_ROUNDING_STEPS,
+  UNITS_KEY,
+  CanonicalJsonError,
+  canonicalJson,
+  writeCanonicalJson,
+} from "./canonical-json.js";
+export type { CanonicalValue } from "./canonical-json.js";
