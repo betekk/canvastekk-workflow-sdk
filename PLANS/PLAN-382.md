@@ -68,10 +68,11 @@ No cross-module code node: the CLI copies bytes (`shutil.copy2`, `__main__.py:61
     — **Done:** Commit `fix(skills): route bundled skills and AGENTS template to shipped skills` on `feat/382` with exactly the seven files (two canonical `SKILL.md`, two mirror `SKILL.md`, the template, the new test, this PLAN); the subject was shortened from the 82-character title first planned to 71 characters for the commit rule; fixes: none
 
 ### Phase 2: The README pointer
-- [ ] **2.1** Point `README.md:319` ("see the node-builder skill's *Engine Registration* section for credential paths") at the SDK's own text, `docs/EXTERNAL-AUTHOR-GUIDE.md` Step 5 "Register with the Engine"; commit as `docs(readme): point the registration note at the external author guide`
+- [x] **2.1** Point `README.md:319` ("see the node-builder skill's *Engine Registration* section for credential paths") at the SDK's own text, `docs/EXTERNAL-AUTHOR-GUIDE.md` Step 5 "Register with the Engine"; commit as `docs(readme): point the registration note at the external author guide`
     — **Why:** after this change nothing in the repository names the removed skill outside `PLANS/`, `LEARNINGS/` and `CHANGELOG.md`; the sentence currently sends readers to a section no shipped skill has
     — **Done when:** `git grep -n canvastekk-node-builder -- . ':!PLANS' ':!LEARNINGS' ':!CHANGELOG.md'` prints nothing; `grep -n '^## Step 5: Register with the Engine' docs/EXTERNAL-AUTHOR-GUIDE.md` finds the heading the link targets; the commit contains `README.md` and this PLAN only
     — **Consumers affected:** README readers
+    — **Done:** `README.md:319` now reads "see [External Author Guide, step 5](./docs/EXTERNAL-AUTHOR-GUIDE.md#step-5-register-with-the-engine) for the registry credential and parameters"; the heading exists (`docs/EXTERNAL-AUTHOR-GUIDE.md:502`) and the anchor follows the rule of the README's two existing anchors into the guide; `git grep -n canvastekk-node-builder -- . ':!PLANS' ':!LEARNINGS' ':!CHANGELOG.md'` prints nothing; files: README.md; fixes: none
 
 ### Phase 3: Verification and handoff
 - [ ] **3.1** Differential `init` snapshot: run the same scenarios against a `git archive origin/dev` extract and against the branch; compare exit code, stdout, stderr and the written files with modes, then the file hashes
@@ -133,3 +134,5 @@ No cross-module code node: the CLI copies bytes (`shutil.copy2`, `__main__.py:61
 - LOG Phase 1 gate escalated to full: the phase changes wheel content and the CI-guarded mirror and adds a test file; judged a shipped-artefact anchor.
 - LOG Phase 1 gate, attempt 1: red on `ts-vitest` only. `tests/output-size.test.ts:89` timed out at vitest's default 5000 ms, and did so again when its file was re-run alone. Not the diff: no file under `typescript/` differs from `origin/dev`, the same test passed in both baseline runs, and on this tree it takes 464 ms when it runs with enough CPU. The box was at load average 66 to 75 on 24 cores (other sessions and CI runners) and every gate step ran 3 to 10 times slower than baseline. No code fix; the gate was re-run.
 - LOG Phase 1 gate, attempt 2: green with the exact CI commands, 9 of 9 (Python 2218 passed, TypeScript 1249 passed, mirror `diff -r` empty); no flag or timeout was changed.
+- `GATE 1748a83 tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2218+ts 1249) e2e=n.a` (Phase 1 gate, green on attempt 2; rides this commit so it cites a real commit).
+- Phase 2 gate: light, docs only. No test reads `README.md` and the project configures no Markdown linter, so the checks are the link target and the repo-wide sweep of step 2.1.
