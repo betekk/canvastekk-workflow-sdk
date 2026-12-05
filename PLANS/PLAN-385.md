@@ -9,17 +9,18 @@
 
 From the ticket:
 
-- [ ] AC1 `git ls-files LEARNINGS | wc -l` is 0.
-- [ ] AC2 The ticket's four-pattern grep (the three write tokens it names, and `LEARNINGS/`), run as `git grep -nE '<patterns>' -- . ':!PLANS' ':!CHANGELOG.md'`, returns nothing. This PLAN refers to the three tokens by description and never spells them out, so a whole-tree count gains nothing from it.
+- [x] AC1 `git ls-files LEARNINGS | wc -l` is 0. Evidence on 8dbe336: `0`.
+- [x] AC2 The ticket's four-pattern grep (the three write tokens it names, and `LEARNINGS/`), run as `git grep -nE '<patterns>' -- . ':!PLANS' ':!CHANGELOG.md'`, returns nothing. This PLAN refers to the three tokens by description and never spells them out, so a whole-tree count gains nothing from it. Evidence on 8dbe336: the grep exits 1 with no line; the three write tokens, over the whole tree minus `PLANS/` and `CHANGELOG.md`, also return nothing and remain only in eight pre-existing `PLANS/` files.
 - [ ] AC3 Runbook and decision entries (if any) are dated, newest first; the triage counts per bucket are posted on this ticket.
-- [ ] AC4 The repo's own CI/gates pass.
+  The entries are dated, newest first (17 headings with 17 `Created:` lines, 8 with 8, verified on 8dbe336). Posting the bucket counts on the ticket is the orchestrator's step, so this box stays open until then; the counts are in Technical Notes and in the report.
+- [x] AC4 The repo's own CI/gates pass. Evidence on 8dbe336: the full gate in `## Trace`, every lane green, counts equal to the baseline on d2e437b.
 
 From the task brief (this is a published SDK):
 
-- [ ] AC5 No published contract doc changes meaning or anchor: `git diff --stat origin/dev...feat/385 -- README.md docs python/README.md typescript/README.md` lists only `docs/decisions.md` and `docs/runbooks.md`.
-- [ ] AC6 The built packages are unchanged: the wheel `RECORD` built from the branch head equals the one built from `origin/dev` (115 rows, sha256 of the sorted rows `b5d9999dd86699960990236925930acf0c046387d28d591338d3fd361849e47b`), and `git diff --stat origin/dev...feat/385 -- typescript python/canvastekk_workflow_sdk` is empty.
-- [ ] AC7 The deletion commit is a pure deletion: `git show --name-status --format= <sha>` is 133 `D` rows under `LEARNINGS/` and nothing else.
-- [ ] AC8 No test reads a deleted path and none is added: `git diff --stat origin/dev...feat/385 -- python/tests typescript/tests` shows only the two docstring edits, and `git diff origin/dev...feat/385 -- python/tests typescript/tests | grep -cE '^\+.*(def test_|it\(|test\()'` is 0.
+- [x] AC5 No published contract doc changes meaning or anchor: `git diff --stat origin/dev...feat/385 -- README.md docs python/README.md typescript/README.md` lists only `docs/decisions.md` and `docs/runbooks.md`. Evidence on 8dbe336: exactly those two files, 91 insertions.
+- [x] AC6 The built packages are unchanged: the wheel `RECORD` built from the branch head equals the one built from `origin/dev` (115 rows, sha256 of the sorted rows `b5d9999dd86699960990236925930acf0c046387d28d591338d3fd361849e47b`), and `git diff --stat origin/dev...feat/385 -- typescript python/canvastekk_workflow_sdk` is empty. Evidence on 8dbe336: `RECORD` 115 rows, digest `b5d9999d…`, identical; sdist 114 members, concatenated content `cd2d1fd2…`, identical; zero changed files under `typescript/` or the package.
+- [x] AC7 The deletion commit is a pure deletion: `git show --name-status --format= <sha>` is 133 `D` rows under `LEARNINGS/` and nothing else. Evidence: cb0d87c is `133 D` and nothing else.
+- [x] AC8 No test reads a deleted path and none is added: `git diff --stat origin/dev...feat/385 -- python/tests typescript/tests` shows only the two docstring edits, and `git diff origin/dev...feat/385 -- python/tests typescript/tests | grep -cE '^\+.*(def test_|it\(|test\()'` is 0. Evidence on 8dbe336: two files, 3 insertions and 3 deletions, zero added or removed test functions.
 
 ## Re-validation deltas (ticket vs origin/dev, 2026-12-06)
 
@@ -61,6 +62,7 @@ No code edge crosses the deletion: nothing parses the directory, and the one str
     — **Why:** the epic retires writes before it retires files; a source that still writes would refill the directory.
     — **Done when:** `git grep -nE '<the three write tokens>' -- . ':!PLANS' ':!LEARNINGS'` prints nothing; `grep -n LEARNINGS .gitignore opencode.json` prints nothing; `git ls-files | grep -c '<the retired skill'"'"'s name>'` is 0.
     — **Consumers affected:** none; no commit.
+    — **Done:** verified on d2e437b before any change: no write token outside `PLANS/` and the directory (grep rc 1), nothing in `.gitignore` or `opencode.json` (rc 1), no tracked copy of the retired skill, no tracked plugin or autoinject configuration; nothing to change, so no commit; files: none; fixes: none
 
 ### Phase 1: Promote the recurring rules
 
@@ -98,17 +100,19 @@ No code edge crosses the deletion: nothing parses the directory, and the one str
 
 ### Phase 4: Delete the directory
 
-- [ ] **4.1** `git rm -r LEARNINGS` as one commit of its own (`chore(memory): retire LEARNINGS`), then remove any untracked leftover.
+- [x] **4.1** `git rm -r LEARNINGS` as one commit of its own (`chore(memory): retire LEARNINGS`), then remove any untracked leftover.
     — **Why:** the procedure requires a pure deletion so the commit is auditable and revertable on its own.
     — **Done when:** `git show --name-status --format= <sha> | awk '{print $1}' | sort | uniq -c` prints one line, `133 D`, and every row starts with `LEARNINGS/`; `git ls-files LEARNINGS | wc -l` is 0; `git status --ignored -- LEARNINGS` prints nothing.
     — **Consumers affected:** `PLANS/*.md` keep their mentions as history (AC-2 excludes them).
+    — **Done:** `git rm -r LEARNINGS` committed as cb0d87c: 133 `D` rows, 2,775 deletions, nothing else in the commit; `git ls-files LEARNINGS | wc -l` is 0; no untracked or ignored leftover (`git status --ignored -- LEARNINGS` clean); on that head the ticket's grep prints nothing and the three write tokens remain only in eight pre-existing `PLANS/` files; this tick rides the record commit, because the deletion commit is a pure deletion; files: `LEARNINGS/**` (133 deleted); fixes: none
 
 ### Phase 5: Gate and record
 
-- [ ] **5.1** Run the full gate on the branch head (gate contract in Technical Notes), append the `GATE` line to `## Trace`, tick this PLAN, and push.
+- [x] **5.1** Run the full gate on the branch head (gate contract in Technical Notes), append the `GATE` line to `## Trace`, tick this PLAN, and push.
     — **Why:** AC4 and AC6 need evidence from the final tree, and the memo must name a commit whose tree was gated.
     — **Done when:** every gate command in Technical Notes, "Gate contract", exits 0 on the head, with one recorded exception: a vitest case that times out under host load is re-run alone on the unchanged tree and passes (the runbook entry for that case); the test counts on the head equal the baseline counts on the same base, plus or minus nothing, since no test is added or removed; the wheel `RECORD` from the head equals the base `RECORD`; AC1 to AC8 each print their expected output on the head; a `GATE <sha> tier=full` line names the last content commit.
     — **Consumers affected:** the orchestrator's Step 10 reads the memo line.
+    — **Done:** full gate run twice, on cb0d87c and again on 8dbe336 after the review fix, every lane green both times with the same counts (TypeScript 46 files and 1671 passed, `tsc`, `typecheck:tests`, `eslint`, `build`, `pack-test.sh`; Python 2683 passed and `ruff` clean on 3.12 and on 3.13; mirror guard, action pins, actionlint); the wheel `RECORD` and the sdist members from `git archive HEAD` equal the base; AC1, AC2 and AC4 to AC8 hold on 8dbe336, and AC3's posting clause is the orchestrator's; the memo names 8dbe336, the last content commit; files: PLANS/PLAN-385.md; fixes: none (no gate was red); one review round, four prose fixes in 8dbe336
 
 ## Technical Notes
 
@@ -278,3 +282,11 @@ GATE b500195 tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
 GATE 61d07d8 tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
 - 2026-12-06 Step 8, Phase 3.1: the four repoints committed as f43cb48. Light gate on its tree: `ruff check` on `release-verify/` clean, `node --check` on the handler green, `test_release_verify.py` 50 passed.
 GATE f43cb48 tier=light lint=t typecheck=n.a build=- unit=t e2e=n.a
+- 2026-12-06 Step 8, Phase 3.2: committed as 6f54b8c. Light gate on its tree: `ruff check` on the two test files clean, 16 passed, and the wheel built from the tree carried the base `RECORD`.
+GATE 6f54b8c tier=light lint=t typecheck=n.a build=t unit=t e2e=n.a
+- 2026-12-06 Step 8, Phase 4: the deletion committed as cb0d87c (133 `D` rows and nothing else). No code changed, so the light gate had no target; the ticket's grep printed nothing on that head.
+GATE cb0d87c tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
+- 2026-12-06 Step 9, inline code review (`code-review-inline-skill`, checklist `code-review-subagent.md`), round 1 on origin/dev...feat/385 at cb0d87c: 0 Critical, 0 Major, 4 Minor, all of one class, new prose that went further than the note it came from. R1 cited #382 where its source names #373; R3 listed a narrowed or renamed field where its sources cover a new or widened one; R4 omitted the exemption its source states for a version string injected as a constructor argument; D-A carried two rejected alternatives its source never names. All four fixed in 8dbe336. Direct-caller coverage complete: the changed runner message sits in `_boot_node` (one caller, `runner.py:511`, which does not parse it); no runtime path reads the edited docstrings (`__doc__` is never read, no doctest run); the README link's target heading exists and the anchor is its slug. Round 2 on 8dbe336: no finding remains. PLAN atomicity not checked here (Step 7).
+- 2026-12-06 Ticket exit gate, full and unconditional (escalation: the last gate of the run, and fixes landed after the first green run). First run on cb0d87c: every lane green, TypeScript 46 files and 1671 passed, Python 2683 passed on 3.12 and on 3.13, mirror guard, action pins and actionlint green, counts equal to the baseline on d2e437b. Re-run after the review fix on 8dbe336 (one-minute load 42 at start): the same counts, every lane green, tree clean afterwards. The wheel `RECORD` and the sdist members from `git archive HEAD` equal the base. AC1, AC2 and AC4 to AC8 hold on 8dbe336.
+GATE 8dbe336 tier=full lint=t typecheck=t build=t unit=t(py 2683+2683, ts 1671) e2e=n.a note="ticket exit gate on the review-fix commit; every lane green; counts equal the baseline on d2e437b"
+
