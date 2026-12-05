@@ -216,7 +216,7 @@
           "enum": ["keep", "drop", "rename", "unify"]
         },
         "reason": {
-          "description": "Why, as the merge plan decided: only_copy: no other file or place holds the GlobalId. kept_copy: the copy later copies of the group are decided against. identical: coincident and equal to the kept copy. property_mismatch: equal in class, shape and location but different properties, so the higher-priority copy is kept (A7). class_mismatch: same GlobalId, different IFC class (A5). geometry_mismatch: same GlobalId, relocated or reshaped (A6). within_file_repeat: the GlobalId occurs more than once in the file (B1). shared_spatial_structure: a site, building or storey the files share by design (A1). reissued: the merge plan made no decision on this root (a property set, a relationship or a type); the build gave it a new GlobalId because an earlier file's copy already holds its own, so that every GlobalId in the built model is unique (A8).",
+          "description": "Why, as the merge plan decided: only_copy: no other file or place holds the GlobalId. kept_copy: the copy later copies of the group are decided against. identical: coincident and equal to the kept copy. property_mismatch: equal in class, shape and location but different properties, so the higher-priority copy is kept (A7). class_mismatch: same GlobalId, different IFC class (A5). geometry_mismatch: same GlobalId, relocated or reshaped (A6). within_file_repeat: the GlobalId occurs more than once in the file (B1). shared_spatial_structure: a site, building or storey the files share by design (A1). reissued: the build's own reason, for a root the merge plan made no decision on (a property set, a relationship or a type): an earlier file's copy already holds the GlobalId, so the build gave this one a new one and every GlobalId in the built model is unique (A8).",
           "type": "string",
           "enum": ["only_copy", "kept_copy", "identical", "property_mismatch", "class_mismatch", "geometry_mismatch", "within_file_repeat", "shared_spatial_structure", "reissued"]
         },
@@ -243,7 +243,6 @@
             "type": "object",
             "properties": {
               "model_global_id": {
-                "description": "Never present on a dropped copy.",
                 "not": {}
               }
             }
