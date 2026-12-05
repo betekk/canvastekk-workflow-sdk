@@ -491,6 +491,155 @@
         ]
       },
       "expected": "{\"header\":{\"files\":[{\"file_id\":4101,\"priority\":0,\"sha256\":\"de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e\"},{\"file_id\":4102,\"priority\":1,\"sha256\":\"b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a\"}],\"frame\":{\"crs\":\"EPSG:3416\",\"files\":[{\"alignment\":{\"rotation\":[[1,0,0],[0,1,0],[0,0,1]],\"translation_m\":[0,0,0]},\"alignment_reason\":\"run_frame\",\"crs\":\"EPSG:3416\",\"unit_scale\":0.001},{\"alignment\":{\"rotation\":[[0,-1,0],[1,0,0],[0,0,1]],\"translation_m\":[3.2,-1.75,0]},\"alignment_reason\":\"georeferenced\",\"crs\":\"EPSG:3416\",\"unit_scale\":1}],\"length_unit\":\"m\",\"origin_m\":[12,-48.5,0]},\"schema\":\"ifc.geometry_diff\",\"schema_version\":\"1.0.0\"},\"units\":[{\"guid_groups\":[{\"copies\":[{\"classification\":\"identical\",\"largest_delta_mm\":0,\"priority\":0,\"step_id\":42}],\"global_id\":\"2BD2G4daFN_YHeZA5WsQJZ\",\"kept\":{\"priority\":0,\"step_id\":41}}],\"scope\":\"within\",\"step\":0,\"unit_id\":\"step:0/within/tile:0\"},{\"guid_groups\":[{\"copies\":[{\"classification\":\"relocated\",\"largest_delta_mm\":20.2,\"priority\":1,\"step_id\":77},{\"classification\":\"reshaped\",\"largest_delta_mm\":3.3,\"priority\":1,\"step_id\":78}],\"global_id\":\"0cv$1KFIE5ibG_ogsL3$0n\",\"kept\":{\"priority\":0,\"step_id\":51}}],\"scope\":\"across\",\"step\":1,\"unit_id\":\"step:1/across:0/tile:0\"},{\"guid_groups\":[],\"scope\":\"within\",\"step\":1,\"unit_id\":\"step:1/within/tile:0\"}]}"
+    },
+    {
+      "name": "reconciliation_sorts_units_and_rounds_only_the_frame",
+      "why": "A reconciliation written unit by unit, with keys and units out of order: the units are sorted, GlobalIds and integers are written as they are, and only the frame's lengths are rounded.",
+      "document": {
+        "units": [
+          {
+            "step": 1,
+            "scope": "across",
+            "unit_id": "step:1/across:0",
+            "copies": [
+              {
+                "reason": "identical",
+                "priority": 1,
+                "action": "drop",
+                "kept_priority": 0,
+                "global_id": "04NKKpwhYhb7WslX4vzR8k",
+                "step_id": 77
+              },
+              {
+                "model_global_id": "0WNn1wHpjxN3cl6U7ivD5y",
+                "reason": "class_mismatch",
+                "priority": 1,
+                "action": "rename",
+                "step_id": 78,
+                "kept_priority": 0,
+                "global_id": "1njK_VQJ$0eF0pFXTCLGur"
+              }
+            ]
+          },
+          {
+            "copies": [
+              {
+                "model_global_id": "3S1w52o6yaCizPjUg44o0x",
+                "reason": "only_copy",
+                "priority": 0,
+                "step_id": 412,
+                "action": "keep",
+                "global_id": "3S1w52o6yaCizPjUg44o0x"
+              }
+            ],
+            "scope": "file",
+            "unit_id": "file:0",
+            "step": 0
+          },
+          {
+            "unit_id": "file:1",
+            "copies": [
+              {
+                "reason": "reissued",
+                "priority": 1,
+                "step_id": 9031,
+                "action": "rename",
+                "kept_priority": 0,
+                "model_global_id": "2rB2ZbG1jF7wQm0YtQZxSL",
+                "global_id": "0cv$1KFIE5ibG_ogsL3$0n"
+              }
+            ],
+            "step": 1,
+            "scope": "file"
+          }
+        ],
+        "header": {
+          "frame": {
+            "length_unit": "m",
+            "origin_m": [
+              12.000000000000002,
+              -48.5,
+              0.0
+            ],
+            "crs": "EPSG:3416",
+            "files": [
+              {
+                "unit_scale": 0.001,
+                "crs": "EPSG:3416",
+                "alignment": {
+                  "rotation": [
+                    [
+                      1.0,
+                      0.0,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      1.0,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      0.0,
+                      1.0
+                    ]
+                  ],
+                  "translation_m": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                },
+                "alignment_reason": "run_frame"
+              },
+              {
+                "unit_scale": 1.0,
+                "crs": "EPSG:3416",
+                "alignment": {
+                  "rotation": [
+                    [
+                      0.0,
+                      -1.0,
+                      0.0
+                    ],
+                    [
+                      1.0,
+                      0.0,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      0.0,
+                      1.0
+                    ]
+                  ],
+                  "translation_m": [
+                    3.2000000000000006,
+                    -1.7500000000000002,
+                    1e-05
+                  ]
+                },
+                "alignment_reason": "georeferenced"
+              }
+            ]
+          },
+          "schema_version": "1.0.0",
+          "files": [
+            {
+              "priority": 0,
+              "file_id": 4101,
+              "sha256": "de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e"
+            },
+            {
+              "priority": 1,
+              "file_id": 4102,
+              "sha256": "b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a"
+            }
+          ],
+          "schema": "ifc.reconciliation"
+        }
+      },
+      "expected": "{\"header\":{\"files\":[{\"file_id\":4101,\"priority\":0,\"sha256\":\"de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e\"},{\"file_id\":4102,\"priority\":1,\"sha256\":\"b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a\"}],\"frame\":{\"crs\":\"EPSG:3416\",\"files\":[{\"alignment\":{\"rotation\":[[1,0,0],[0,1,0],[0,0,1]],\"translation_m\":[0,0,0]},\"alignment_reason\":\"run_frame\",\"crs\":\"EPSG:3416\",\"unit_scale\":0.001},{\"alignment\":{\"rotation\":[[0,-1,0],[1,0,0],[0,0,1]],\"translation_m\":[3.2,-1.75,0]},\"alignment_reason\":\"georeferenced\",\"crs\":\"EPSG:3416\",\"unit_scale\":1}],\"length_unit\":\"m\",\"origin_m\":[12,-48.5,0]},\"schema\":\"ifc.reconciliation\",\"schema_version\":\"1.0.0\"},\"units\":[{\"copies\":[{\"action\":\"keep\",\"global_id\":\"3S1w52o6yaCizPjUg44o0x\",\"model_global_id\":\"3S1w52o6yaCizPjUg44o0x\",\"priority\":0,\"reason\":\"only_copy\",\"step_id\":412}],\"scope\":\"file\",\"step\":0,\"unit_id\":\"file:0\"},{\"copies\":[{\"action\":\"rename\",\"global_id\":\"0cv$1KFIE5ibG_ogsL3$0n\",\"kept_priority\":0,\"model_global_id\":\"2rB2ZbG1jF7wQm0YtQZxSL\",\"priority\":1,\"reason\":\"reissued\",\"step_id\":9031}],\"scope\":\"file\",\"step\":1,\"unit_id\":\"file:1\"},{\"copies\":[{\"action\":\"drop\",\"global_id\":\"04NKKpwhYhb7WslX4vzR8k\",\"kept_priority\":0,\"priority\":1,\"reason\":\"identical\",\"step_id\":77},{\"action\":\"rename\",\"global_id\":\"1njK_VQJ$0eF0pFXTCLGur\",\"kept_priority\":0,\"model_global_id\":\"0WNn1wHpjxN3cl6U7ivD5y\",\"priority\":1,\"reason\":\"class_mismatch\",\"step_id\":78}],\"scope\":\"across\",\"step\":1,\"unit_id\":\"step:1/across:0\"}]}"
     }
   ]
 }

@@ -7,8 +7,8 @@
 
 ## Acceptance Criteria
 
-- [ ] The schema holds the old-to-new GlobalId map and every decision.
-- [ ] Header fixtures pass in both languages.
+- [x] The schema holds the old-to-new GlobalId map and every decision.
+- [x] Header fixtures pass in both languages.
 - [ ] Minor version bump of the SDK.
     - Not on this branch: the main session labels the PR `minor,release` and the release workflow bumps the version after merge (pipeline brief). This branch changes no package version and does not touch `CHANGELOG.md`.
 
@@ -33,26 +33,31 @@
 
 One atomic commit: the schema, its two packaged copies, both readers and the fixtures that pin them fail or pass together (`test_shipped_copies_are_the_canonical_files`, `test_constants_name_every_shipped_schema` and `sorted(vectors.bases) == LABELS` read all of them).
 
-- [ ] **1.1** Define `ifc.reconciliation` 1.0.0 with the shared header.
+- [x] **1.1** Define `ifc.reconciliation` 1.0.0 with the shared header.
     — **Why:** The build of the consolidated model (service-app #856) needs a published contract to write and the frontend step (#4522) one to read; without it the link from an element of the built model back to its source file has no shape.
     — **Done when:** The standalone draft-07 schema at `schemas/federation/ifc.reconciliation/1.0.0.json` embeds the 15 shared definitions unchanged, compiles in strict Ajv with no warning, accepts a document holding a kept, a dropped, a renamed and a unified copy, and refuses a missing `model_global_id` on a kept or a renamed copy, one on a dropped copy, an unknown `action` or `reason`, an unknown member and a unit without `copies`.
     — **Consumers affected:** SDK package mirrors; the consolidator's `merge_plan` policy (#856); frontend #4522.
-- [ ] **1.2** Ship the byte-identical packaged copies.
+    — **Done:** The standalone schema embeds the 15 shared definitions unchanged (the block is text-identical to `ifc.property_diff`'s and equal to the header's), passes `Draft7Validator.check_schema` and compiles in strict Ajv with no warning; accepts a document holding a kept, a dropped, a renamed and a unified copy and refuses each listed case at the member named; files: `schemas/federation/ifc.reconciliation/1.0.0.json`; fixes: none.
+- [x] **1.2** Ship the byte-identical packaged copies.
     — **Why:** A wheel or tarball user must validate against the published bytes, not a transcription, and each reader loads its own package's copy.
     — **Done when:** `python/canvastekk_workflow_sdk/data/schemas/federation/ifc.reconciliation/1.0.0.json` and `typescript/src/federation-ifc.reconciliation-1.0.0.json` equal the canonical file byte for byte, and the built wheel and `dist` carry them.
     — **Consumers affected:** Python and TypeScript package users; both readers (steps 1.3 and 1.4).
-- [ ] **1.3** Add the reconciliation rule a schema cannot state to the Python reader and register the label.
+    — **Done:** Both packaged copies equal the canonical file byte for byte (`cmp`); the built wheel lists the schema and both updated vectors byte-identical, and `dist/index.js` and `dist/index.cjs` bundle it; files: `python/canvastekk_workflow_sdk/data/schemas/federation/ifc.reconciliation/1.0.0.json`, `typescript/src/federation-ifc.reconciliation-1.0.0.json`; fixes: none.
+- [x] **1.3** Add the reconciliation rule a schema cannot state to the Python reader and register the label.
     — **Why:** A map whose key is listed twice is not a map. The schema ties `model_global_id` to `action` copy by copy but cannot compare two copies; only the reader can refuse the second copy at its path.
     — **Done when:** `canvastekk_workflow_sdk.federation` exports `IFC_RECONCILIATION_SCHEMA`, lists it in `FEDERATION_SCHEMAS` and `__all__`, `load_federation_schema` loads it, and `validate_federation_document` refuses a `model_global_id` listed twice at `units/<u>/copies/<c>/model_global_id`; the merge plan, header and unit rules are unchanged.
     — **Consumers affected:** Python callers of `validate_federation_document` and `read_federation_document`; `python/tests/test_parity.py`.
-- [ ] **1.4** Mirror the rule and the registration in the TypeScript reader and export the label.
+    — **Done:** `IFC_RECONCILIATION_SCHEMA` is exported and registered, `load_federation_schema` loads the packaged file, and the reader refuses a repeated `model_global_id` at the second copy's path with the message the TypeScript reader gives; Ruff is clean; files: `python/canvastekk_workflow_sdk/federation.py`; fixes: none.
+- [x] **1.4** Mirror the rule and the registration in the TypeScript reader and export the label.
     — **Why:** Both SDKs must resolve the same published label and refuse the same files at the same paths.
     — **Done when:** `federation.ts` embeds the schema, exports `IFC_RECONCILIATION_SCHEMA` and `IFC_RECONCILIATION_SCHEMA_1_0_0`, `index.ts` re-exports both, `validateFederationDocument` refuses the repeated `model_global_id` at the Python reader's path and message, and `FEDERATION_SCHEMAS` lists the label.
     — **Consumers affected:** TypeScript callers of `validateFederationDocument` and `readFederationDocument`; `typescript/tests/federation.test.ts`.
-- [ ] **1.5** Extend the shared fixtures, the tests that pin them, the parity guard and the installed-tarball smoke.
+    — **Done:** `federation.ts` embeds and exports the schema and both constants, `index.ts` re-exports them, and the reader refuses the repeated `model_global_id` at the Python path and message; both `tsc` runs pass; files: `typescript/src/federation.ts`, `typescript/src/index.ts`; fixes: none.
+- [x] **1.5** Extend the shared fixtures, the tests that pin them, the parity guard and the installed-tarball smoke.
     — **Why:** The acceptance criteria are proven by fixtures both language runners judge alike, not by a schema that exists.
     — **Done when:** `vectors/header.json` holds one valid `ifc.reconciliation` base and its cases, the three existing across-unit cases that fit the reconciliation name its label, `vectors/canonical.json` holds a reconciliation vector, both runners report the same outcome and path on every run, `MIRROR_PAIRS` and `TS_ONLY` list the new names, and `pack-test.sh` validates a reconciliation and sees the reader refuse a repeated `model_global_id` from the installed tarball.
     — **Consumers affected:** Both CI workflows; SDK public API parity; tarball users.
+    — **Done:** 86 cases make 309 runs, judged alike by both runners (407 Python and 404 TypeScript tests over the federation, parity and canonical suites): 13 reconciliation cases, 2 existing across-unit cases name the label, the 8th canonical vector is a valid reconciliation, `MIRROR_PAIRS` and `TS_ONLY` list the new names, and `pack-test.sh` sees the installed tarball refuse a repeated `model_global_id`; files: `schemas/federation/vectors/header.json`, `schemas/federation/vectors/canonical.json` and both packaged copies, `python/tests/test_federation.py`, `python/tests/test_parity.py`, `typescript/tests/federation.test.ts`, `typescript/scripts/pack-test.sh`; fixes: `tile_suffix_on_an_across_unit` asserts that a tile is accepted, which the reconciliation refuses, so the label left that case and `reconciliation_unit_with_a_tile_suffix` was added.
 
 ### Phase 2: Document the reconciliation artifact
 
@@ -106,3 +111,5 @@ One commit, documentation only.
 - Step 7 review note (Minor, no action here): adding a federation schema edits about a dozen files, two of them hard-coded run counts (`python/tests/test_federation.py`, `typescript/tests/federation.test.ts`). It is the convention #372 and #374 set and this plan follows it exactly; the count is what makes a lost fixture case fail.
 - Step 7 requirements gap, proceeded on a documented default: "every decision" could mean the merge plan's decisions only, or also GlobalIds the build itself re-issues (shared property-set and relationship GlobalIds, design A8). Default taken: the record vocabulary holds both (the plan's four actions and eight reasons, plus reason `reissued`); a producer that re-issues nothing writes no `reissued` record, so the reading that omits them still validates. Relayed to the main session in the Return block.
 - Step 7 design checks: the schema has no free-form object and no number beyond the shared header's frame, so the reserved `units` decision (`docs/decisions.md`) and the unit-suffix rule hold by construction; `kept_priority` and `reissued` each name the future need that justifies them (#856 and #4522, design A8).
+- LOG full gate (Phase 1): anchor — the schema file under `schemas/federation/` and its packaged copies (a critical-area anchor), and Consumer Map nodes with cross-module consumers.
+- Step 8: inline execution of `PLANS/PLAN-376.md`. `ruff format --check` is not a CI gate here (CI runs `ruff check` only) and 53 files on `origin/dev` fail it under the locked Ruff 0.17.2, so nothing is reformatted; the added code is format-stable.

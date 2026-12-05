@@ -145,6 +145,7 @@ MIRROR_PAIRS: dict[tuple[str, str], dict[str, str]] = {
         "IFC_MERGE_PLAN_SCHEMA": "IFC_MERGE_PLAN_SCHEMA",
         "IFC_PREFLIGHT_SCHEMA": "IFC_PREFLIGHT_SCHEMA",
         "IFC_PROPERTY_DIFF_SCHEMA": "IFC_PROPERTY_DIFF_SCHEMA",
+        "IFC_RECONCILIATION_SCHEMA": "IFC_RECONCILIATION_SCHEMA",
         "RENAME_ACTION": "RENAME_ACTION",
         "FederationSchemaError": "FederationSchemaError",
         "read_federation_document": "readFederationDocument",
@@ -220,6 +221,7 @@ TS_ONLY = {
     "IFC_IDENTITY_MATCHES_SCHEMA_1_0_0",
     "IFC_MERGE_PLAN_SCHEMA_1_0_0",
     "IFC_PROPERTY_DIFF_SCHEMA_1_0_0",
+    "IFC_RECONCILIATION_SCHEMA_1_0_0",
 }
 
 

@@ -16,7 +16,9 @@
  * - units: they rise by `unit_id` with none repeated, and each unit's `step` and file indexes agree
  *   with its `unit_id` and the header (the schema already ties `scope` to `unit_id`);
  * - merge plan: a copy is renamed exactly when it has a new GlobalId, and an excluded file has no
- *   decision.
+ *   decision;
+ * - reconciliation: every GlobalId of the built model belongs to one source copy, so a
+ *   `model_global_id` listed twice is refused.
  *
  * The merge plan judges nothing and neither does this module: a refused file is one that breaks its own
  * contract, never one whose content is unwelcome.
@@ -31,6 +33,7 @@ import identityMatchesSchema from "./federation-ifc.identity_matches-1.0.0.json"
 import mergePlanSchema from "./federation-ifc.merge_plan-1.0.0.json" with { type: "json" };
 import preflightSchema from "./federation-ifc.preflight-1.0.0.json" with { type: "json" };
 import propertyDiffSchema from "./federation-ifc.property_diff-1.0.0.json" with { type: "json" };
+import reconciliationSchema from "./federation-ifc.reconciliation-1.0.0.json" with { type: "json" };
 
 const Ajv = AjvModule.default ?? AjvModule;
 
@@ -58,6 +61,9 @@ export const IFC_PROPERTY_DIFF_SCHEMA = "ifc.property_diff";
 /** Label of the geometry comparisons between copies of a GlobalId. */
 export const IFC_GEOMETRY_DIFF_SCHEMA = "ifc.geometry_diff";
 
+/** Label of the reconciliation of a consolidated model built from a merge plan. */
+export const IFC_RECONCILIATION_SCHEMA = "ifc.reconciliation";
+
 /** Every federation artifact schema, with the versions this SDK ships for it. */
 export const FEDERATION_SCHEMAS: Readonly<Record<string, readonly string[]>> = Object.freeze({
   [IFC_PREFLIGHT_SCHEMA]: Object.freeze([FEDERATION_SCHEMA_VERSION]),
@@ -65,6 +71,7 @@ export const FEDERATION_SCHEMAS: Readonly<Record<string, readonly string[]>> = O
   [IFC_MERGE_PLAN_SCHEMA]: Object.freeze([FEDERATION_SCHEMA_VERSION]),
   [IFC_PROPERTY_DIFF_SCHEMA]: Object.freeze([FEDERATION_SCHEMA_VERSION]),
   [IFC_GEOMETRY_DIFF_SCHEMA]: Object.freeze([FEDERATION_SCHEMA_VERSION]),
+  [IFC_RECONCILIATION_SCHEMA]: Object.freeze([FEDERATION_SCHEMA_VERSION]),
 });
 
 /** `alignment_reason` of a file that is kept out because its georeferencing does not align. */
@@ -90,6 +97,9 @@ export const IFC_PROPERTY_DIFF_SCHEMA_1_0_0: Readonly<Record<string, unknown>> =
 
 /** The `ifc.geometry_diff` 1.0.0 artifact schema. */
 export const IFC_GEOMETRY_DIFF_SCHEMA_1_0_0: Readonly<Record<string, unknown>> = geometryDiffSchema;
+
+/** The `ifc.reconciliation` 1.0.0 artifact schema. */
+export const IFC_RECONCILIATION_SCHEMA_1_0_0: Readonly<Record<string, unknown>> = reconciliationSchema;
 
 /** One uploaded file and its position in the priority order. */
 export interface FederationFile {
@@ -157,6 +167,15 @@ interface MergePlanUnit {
   merge_blockers: unknown[];
 }
 
+interface ReconciliationCopy {
+  action: string;
+  model_global_id?: string;
+}
+
+interface ReconciliationUnit {
+  copies: ReconciliationCopy[];
+}
+
 /**
  * A federation header or artifact is not valid; `path` names the first problem (`"(root)"` when the
  * document itself is the problem).
@@ -181,6 +200,7 @@ const EMBEDDED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = Ob
   [`${IFC_MERGE_PLAN_SCHEMA}/${FEDERATION_SCHEMA_VERSION}`]: IFC_MERGE_PLAN_SCHEMA_1_0_0,
   [`${IFC_PROPERTY_DIFF_SCHEMA}/${FEDERATION_SCHEMA_VERSION}`]: IFC_PROPERTY_DIFF_SCHEMA_1_0_0,
   [`${IFC_GEOMETRY_DIFF_SCHEMA}/${FEDERATION_SCHEMA_VERSION}`]: IFC_GEOMETRY_DIFF_SCHEMA_1_0_0,
+  [`${IFC_RECONCILIATION_SCHEMA}/${FEDERATION_SCHEMA_VERSION}`]: IFC_RECONCILIATION_SCHEMA_1_0_0,
 });
 
 const compiled = new Map<string, ValidateFunction>();
@@ -317,6 +337,30 @@ function checkMergePlan(document: FederationDocument): void {
 }
 
 /**
+ * The reconciliation rule the schema cannot state: a GlobalId of the built model belongs to one
+ * source copy.
+ */
+function checkReconciliation(document: FederationDocument): void {
+  const what = "federation document";
+  const seen = new Set<string>();
+  const units = document.units as unknown as ReconciliationUnit[]; // the schema has checked the reconciliation shape
+  units.forEach((unit, unitIndex) => {
+    unit.copies.forEach((copy, copyIndex) => {
+      const modelGlobalId = copy.model_global_id;
+      if (modelGlobalId === undefined) return;
+      if (seen.has(modelGlobalId)) {
+        throw refuse(
+          what,
+          `units/${unitIndex}/copies/${copyIndex}/model_global_id`,
+          `model_global_id ${named(modelGlobalId)} is listed twice; every GlobalId in the built model belongs to one source copy`,
+        );
+      }
+      seen.add(modelGlobalId);
+    });
+  });
+}
+
+/**
  * Check the shared header of a federation artifact against its schema, then the rules a schema cannot state.
  *
  * The extra rules: files are in priority order with no file listed twice, there is one alignment per
@@ -337,9 +381,9 @@ export function validateFederationHeader(header: unknown, version: string = FEDE
  *
  * The schema pins the artifact's label and version, so a document that names another artifact is
  * refused at `header/schema`. The extra rules are those of `validateFederationHeader`, the unit rules
- * (units rise by `unit_id`; each unit's `step` and file indexes agree with its `unit_id` and the header)
- * and, for the merge plan, that a copy is renamed exactly when it has a new GlobalId and that an
- * excluded file has no decision.
+ * (units rise by `unit_id`; each unit's `step` and file indexes agree with its `unit_id` and the header),
+ * for the merge plan that a copy is renamed exactly when it has a new GlobalId and that an excluded
+ * file has no decision, and for the reconciliation that a GlobalId of the built model is listed once.
  *
  * @param document The parsed artifact.
  * @param schema The artifact's label, a key of `FEDERATION_SCHEMAS`.
@@ -357,6 +401,7 @@ export function validateFederationDocument(
   checkHeader(typed.header);
   checkUnits(typed);
   if (schema === IFC_MERGE_PLAN_SCHEMA) checkMergePlan(typed);
+  if (schema === IFC_RECONCILIATION_SCHEMA) checkReconciliation(typed);
 }
 
 /**
