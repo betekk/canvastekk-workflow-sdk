@@ -92,6 +92,8 @@ describe("canonical JSON writer (#372)", () => {
     ["nan in a root array", [NaN], "0"],
     ["undefined member", { a: { b: undefined } }, "a/b"],
     ["undefined in an array", { a: [1, undefined] }, "a/1"],
+    ["a sparse array", { a: new Array(3) }, "a/0"],
+    ["a sparse array with a value", { a: Object.assign(new Array(3), { 1: "x" }) }, "a/0"],
     ["a Date", { a: new Date(0) }, "a"],
     ["a Map", { a: new Map() }, "a"],
     ["a class instance", { a: new (class Node {})() }, "a"],
@@ -111,6 +113,11 @@ describe("canonical JSON writer (#372)", () => {
   it("refuses a value that is not JSON at the root", () => {
     const result = outcome(() => canonicalJson(NaN));
     expect(result).toEqual({ ok: false, path: null, message: "(root) is not a finite number" });
+    expect(outcome(() => canonicalJson(new Array(2)))).toEqual({
+      ok: false,
+      path: "0",
+      message: "0 is not a JSON value: undefined",
+    });
     expect(new CanonicalJsonError("x").path).toBeNull();
   });
 

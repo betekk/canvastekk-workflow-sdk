@@ -303,6 +303,15 @@ describe("the rules a schema cannot state, and the reader", () => {
     expect(outcome(() => validateFederationHeader(unaligned.header)).path).toBe("header/frame/files/0/alignment");
   });
 
+  it("reports a document that is not an object at the root, as the Python SDK does", () => {
+    for (const label of LABELS) {
+      const result = outcome(() => validateFederationDocument([], label));
+      expect(result.path, label).toBe("(root)");
+      expect(result.message.startsWith(`${label} document is invalid at (root): `), label).toBe(true);
+    }
+    expect(outcome(() => validateFederationHeader([])).path).toBe("header");
+  });
+
   it("reads what the writer wrote, byte for byte", () => {
     const root = mkdtempSync(join(tmpdir(), "federation-"));
     for (const [label, base] of Object.entries(vectors.bases)) {

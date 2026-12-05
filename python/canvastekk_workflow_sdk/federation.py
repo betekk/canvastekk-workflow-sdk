@@ -131,7 +131,7 @@ def _ecma_pattern(validator: Any, pattern: str, instance: Any, schema: Any) -> I
     if not validator.is_type(instance, "string"):
         return
     found = re.search(pattern, instance) is not None
-    if found and instance.endswith("\n") and pattern.endswith("$"):
+    if found and instance.endswith("\n") and pattern.endswith("$") and not pattern.endswith(r"\$"):
         found = re.search(pattern[:-1] + r"\Z", instance) is not None
     if not found:
         yield ValidationError(f"{instance!r} is not a {pattern!r}", validator="pattern")
@@ -156,7 +156,7 @@ def _unit_id() -> re.Pattern[str]:
     return re.compile(str(load_federation_header()["definitions"]["unit_id"]["pattern"]))
 
 
-# Capture groups of the unit id grammar: the file index, the step index, the scope word and the earlier file of an across unit.
+# Capture groups of the unit id grammar: the index of a file unit, the step index, and the earlier file of an across unit.
 _FILE, _STEP, _AGAINST = 2, 3, 5
 
 
@@ -207,10 +207,6 @@ def _check_header(header: Mapping[str, Any]) -> None:
             raise _refuse(what, f"header/frame/files/{index}/alignment", f"a file with alignment_reason {EXCLUDED_ALIGNMENT_REASON} has no alignment")
         if not excluded and entry["alignment"] is None:
             raise _refuse(what, f"header/frame/files/{index}/alignment", f"a file with alignment_reason {entry['alignment_reason']} has an alignment")
-
-
-def _sort_key(text: str) -> bytes:
-    return text.encode("utf-16-be", "surrogatepass")
 
 
 def _sort_key(text: str) -> bytes:

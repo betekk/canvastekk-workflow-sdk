@@ -141,7 +141,7 @@ interface MergePlanUnit {
   merge_blockers: unknown[];
 }
 
-/** A federation header or artifact is not valid; `path` names the first problem ("" is the root). */
+/** A federation header or artifact is not valid; `path` names the first problem (`"(root)"` when the document itself is the problem). */
 export class FederationSchemaError extends Error {
   readonly path: string | null;
 
@@ -205,8 +205,8 @@ function firstError(errors: ValidateFunction["errors"], what: string): Federatio
     .filter((error) => error.keyword !== "if") // an "if" error only repeats that its "then" branch failed
     .sort((a, b) => compareText(errorPath(a), errorPath(b)))[0];
   if (!first) return new FederationSchemaError(`${what} is invalid`, null);
-  const path = errorPath(first);
-  return new FederationSchemaError(`${what} is invalid at ${path || "(root)"}: ${first.message}`, path);
+  const path = errorPath(first) || "(root)"; // the document itself: the same path the Python SDK reports
+  return new FederationSchemaError(`${what} is invalid at ${path}: ${first.message}`, path);
 }
 
 function refuse(what: string, path: string, message: string): FederationSchemaError {

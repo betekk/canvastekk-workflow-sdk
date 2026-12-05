@@ -68,6 +68,15 @@ def _parts(value: float) -> tuple[bool, int, int]:
     return negative, int(whole + fraction), -len(fraction) + (int(exponent_text) if exponent_text else 0)
 
 
+def _normalized(value: float) -> tuple[bool, int, int]:
+    """``_parts`` with no trailing zero: the digits JavaScript prints. ``value`` is finite and not zero."""
+    negative, digits, exponent = _parts(value)
+    while digits % 10 == 0:
+        digits //= 10
+        exponent += 1
+    return negative, digits, exponent
+
+
 def _number_text(value: float) -> str:
     """Format a finite float as JavaScript's ``JSON.stringify`` prints it (ECMA-262 Number::toString)."""
     if value == 0:
@@ -76,10 +85,7 @@ def _number_text(value: float) -> str:
     if "e" not in text:
         # Python and JavaScript print the same fixed notation from 1e-4 up to 1e16; Python adds ".0" to whole values.
         return text[:-2] if text.endswith(".0") else text
-    negative, digits, exponent = _parts(value)
-    while digits % 10 == 0:
-        digits //= 10
-        exponent += 1
+    negative, digits, exponent = _normalized(value)
     text = str(digits)
     size = len(text)
     point = exponent + size
@@ -95,10 +101,7 @@ def _number_text(value: float) -> str:
 
 def _decimal_places(step: float) -> int:
     """Decimal places of a step that is a power of ten: 4 for 0.0001 and 8 for 1e-8."""
-    _, digits, exponent = _parts(float(step))
-    while digits % 10 == 0:
-        digits //= 10
-        exponent += 1
+    _, digits, exponent = _normalized(float(step))
     if digits != 1:
         raise ValueError(f"a rounding step is a power of ten, not {step!r}")
     return -exponent

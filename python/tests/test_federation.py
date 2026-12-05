@@ -298,6 +298,17 @@ def test_header_rules_name_their_path_inside_the_document() -> None:
     assert _outcome(lambda: validate_federation_header(document["header"])) == (False, "header/frame/files/0/alignment")
 
 
+def test_the_document_itself_is_reported_at_the_root() -> None:
+    """The path of a document that is not an object at all; the TypeScript SDK reports the same one."""
+    for label in LABELS:
+        with pytest.raises(FederationSchemaError) as refused:
+            validate_federation_document([], label)
+        assert (refused.value.path, str(refused.value).startswith(f"{label} document is invalid at (root): ")) == ("(root)", True)
+    with pytest.raises(FederationSchemaError) as refused:
+        validate_federation_header([])
+    assert refused.value.path == "header"
+
+
 def test_the_reader_reads_what_the_writer_wrote(tmp_path: Path) -> None:
     for label, base in sorted(VECTORS["bases"].items()):
         document = copy.deepcopy(base)

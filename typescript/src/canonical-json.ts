@@ -165,10 +165,11 @@ function write(value: unknown, path: string, out: string[], places: number | nul
   } else if (typeof value === "string") out.push(JSON.stringify(value));
   else if (Array.isArray(value)) {
     out.push("[");
-    value.forEach((item, index) => {
+    // By index, not forEach: forEach steps over the holes of a sparse array, which would shorten the output.
+    for (let index = 0; index < value.length; index += 1) {
       if (index) out.push(",");
-      write(item, path ? `${path}/${index}` : String(index), out, places);
-    });
+      write(value[index], path ? `${path}/${index}` : String(index), out, places); // a hole reads as undefined and is refused
+    }
     out.push("]");
   } else if (isRecord(value)) writeObject(value, path, out);
   else throw refuse(path, `is not a JSON value: ${describe(value)}`);
