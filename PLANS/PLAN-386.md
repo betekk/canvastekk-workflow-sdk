@@ -1,0 +1,76 @@
+# PLAN: Definition-level input warnings in the SDK
+
+**Branch**: `feat/386`
+**Issue**: https://github.com/betekk/canvastekk-workflow-sdk/issues/386
+**Base**: `dev` (`a1fcf2b2`, CHANGELOG 1.21.0)
+
+## Acceptance Criteria
+
+- [ ] Python and TypeScript return byte-identical results on shared vectors covering: a clean spec, START lint, cross-input requirement warnings, each skip rule, mismatched and matching wired inputs, and missing node schemas.
+- [ ] The vectors include CWE's existing `definition_input_warnings` cases (`tests/test_system_governance.py::test_save_commits_and_returns_input_warnings`, CWE `origin/dev` `f09ad45cf`), with identical output apart from the added `start=True` warnings.
+- [ ] The function is exported from the TypeScript browser subpath and passes the browser `vm` test.
+- [ ] `wired_input_mismatch` is in the contract and the warning code list; the previous contract version stays available.
+- [ ] README and bundled skills document the function.
+
+## Dependency & Consumer Map
+
+| Node (file/module) | Depends on (must precede) | Consumers (who depends on this) | Change risk |
+|---|---|---|---|
+| `python/canvastekk_workflow_sdk/data/schemas/workflow-input-types/1.2.0.json` and its byte-identical copy `typescript/src/workflow-input-types.json` | The unchanged 1.1.0 tables | `load_workflow_input_types` (Python), `ContractSchema` (TypeScript), the two contract tests | medium: two tests pin the version literal |
+| `python/canvastekk_workflow_sdk/workflow_inputs.py` | Contract 1.2.0 | Root package `__init__.py`; unchanged callers `workflow_node_manifest.py:587` and `_workflow_input_survey.py:84`; CWE `definition_input_warnings` (follow-up C1, other repo) | medium: new public function |
+| `typescript/src/workflow-inputs.ts` | The contract copy | Root `src/index.ts`; the `./workflow-inputs` subpath build; unchanged callers `cli.ts:156` and `workflow-node-manifest-diff.ts:11`; FE seam (follow-up F1, other repo) | medium: new public function |
+| `python/canvastekk_workflow_sdk/__init__.py` | The new names in `workflow_inputs.py` | Every root importer; `python/tests/test_parity.py`, `python/tests/test_rename_map.py`; CI schema-stability job | low: additive names only |
+| `typescript/src/index.ts` | The new names in `workflow-inputs.ts` | Every root importer; `typescript/scripts/pack-test.sh` | low: additive names only |
+| `…/workflow-input-types/vectors/1.2.0.json` and its copy `typescript/src/workflow-input-definition-vectors.json` | The two functions | `python/tests/test_workflow_inputs.py`; `typescript/tests/workflow-inputs.test.ts`, `typescript/tests/workflow-inputs-browser.test.ts` | low |
+| `python/tests/test_parity.py` | The public pair | CI `ci-python.yml` | low |
+| `README.md`, `python/README.md`, `typescript/README.md`, `.agents/skills/*/SKILL.md` and `python/canvastekk_workflow_sdk/data/skills/*/SKILL.md` | The public names | SDK readers, agents that load the skills, CI `skill-mirror-guard` | low |
+
+Cross-module nodes: the two package entry points (`__init__.py`, `index.ts`) and the `./workflow-inputs` subpath consume the new names, so Step 7 runs the architecture review.
+
+## Implementation Phases
+
+### Phase 1: Contract 1.2.0 and the definition check in both SDKs
+
+- [ ] **1.1** Publish contract `1.2.0.json` with a `definition_input_warnings` member that names `wired_input_mismatch`, the START and END node slugs and the skipped edges; keep every 1.1.0 table unchanged; point `WORKFLOW_INPUT_TYPES_VERSION` at it in both SDKs and ship the byte-identical TypeScript copy; keep `1.0.0.json` and `1.1.0.json` in the package.
+    — **Why:** The contract's own rule makes a new member a minor bump, and consumers detect support from the version; nothing in 1.1.0 may change.
+    — **Done when:** `rg -n '"version": "1.2.0"' python/canvastekk_workflow_sdk/data/schemas/workflow-input-types/1.2.0.json typescript/src/workflow-input-types.json` finds both files; `cmp` reports them identical; `rg -n 'test_definition_contract_keeps_the_previous_tables' python/tests/test_workflow_inputs.py` finds the new contract test and it asserts the previous tables equal 1.1.0's.
+    — **Consumers affected:** contract readers in both SDKs; the two tests that pin the version.
+- [ ] **1.2** Implement `workflow_definition_input_warnings(spec, node_input_schemas)` in Python and `workflowDefinitionInputWarnings(spec, nodeInputSchemas)` in TypeScript: `workflow_input_warnings(input_schema, start=True)`, then one `wired_input_mismatch` per direct START-to-node edge whose declarations differ; add the code to both warning code lists; export from both root packages; register the pair in `test_parity.py`.
+    — **Why:** One shared check replaces CWE's private copy so the editor, deploy and CWE cannot drift, and the SDK copy adds the cross-input warnings that CWE's save response lacks today.
+    — **Done when:** `poetry run pytest tests/test_parity.py -k "workflow_inputs"` passes with `"workflow_definition_input_warnings": "workflowDefinitionInputWarnings"` in `MIRROR_PAIRS`; `python -c "import canvastekk_workflow_sdk as s; s.workflow_definition_input_warnings"` exits 0; `rg -n 'workflowDefinitionInputWarnings' typescript/src/index.ts typescript/src/workflow-inputs.ts` finds both.
+    — **Consumers affected:** root-package importers; `./workflow-inputs` consumers (FE follow-up F1); CWE follow-up C1.
+- [ ] **1.3** Add shared vectors `vectors/1.2.0.json` (TypeScript copy `workflow-input-definition-vectors.json`): CWE's three governance cases with CWE's asserted output, a clean definition, START lint, cross-input requirement warnings, each skip rule, matching and mismatched wiring, missing node schemas and malformed specs; run every case byte-for-byte in pytest, Vitest and the browser `vm` test, and call the export from the installed tarball in `pack-test.sh`.
+    — **Why:** Byte-identity across two runtimes and the browser bundle is the acceptance bar, and expectations taken from CWE's asserted output keep the vectors honest instead of mirroring whichever implementation ran first.
+    — **Done when:** `rg -n 'test_definition_input_warning_vectors' python/tests/test_workflow_inputs.py`, `rg -n 'workflow input definition vectors' typescript/tests/workflow-inputs.test.ts`, `rg -n 'workflowDefinitionInputWarnings' typescript/tests/workflow-inputs-browser.test.ts typescript/scripts/pack-test.sh` all find their targets; a test asserts each required case name is present; the "every warning code is exercised" assertions pass with `wired_input_mismatch` included.
+    — **Consumers affected:** CI suites; authors who rely on the documented skip rules.
+
+### Phase 2: Documentation and handoff (ticket exit gate)
+
+- [ ] **2.1** Document the function, its result order and the skipped edges, and note contract 1.2.0, in the root, Python and TypeScript READMEs and in both bundled skills (both copies of each).
+    — **Why:** Adopters in CWE and the editor need the call shape and the skip rules, and the CI mirror job fails when the two skill copies differ.
+    — **Done when:** `rg -l 'workflow_definition_input_warnings|workflowDefinitionInputWarnings' README.md python/README.md typescript/README.md .agents/skills python/canvastekk_workflow_sdk/data/skills` lists seven files; `diff -r .agents/skills python/canvastekk_workflow_sdk/data/skills` prints nothing.
+    — **Consumers affected:** SDK readers; agents that load the bundled skills.
+
+## Technical Notes
+
+- The function is `workflow_input_warnings(input_schema, start=True)` followed by one `wired_input_mismatch` per edge, in `edges` order. A wired warning carries the START input name in `input` and the message `Start input '<from_output>' differs from '<to_node>.<to_input>' in <differing keys>.`, exactly as CWE writes it.
+- `node_input_schemas` maps each spec node id to `{ slug, input_schema }` from the node manifest. Extra manifest keys are ignored. An id that is absent or maps to `None`/`null`, a node whose `input_schema` or its `properties` is missing, and a name that is not declared on either side all skip that edge; the START warnings are still returned.
+- Skipped edges, unchanged from CWE (`workflow_definition_service.py:319-327` at `f09ad45cf`): the edge's source slug is not `__start__`; the target slug is `__end__`; `from_output` is `output` or `default`; `to_input` is `input` or `default`; `from_output` starts with `literal:`; either side contains a dot; `edge_type` is `failure`.
+- One deliberate difference from CWE: an edge that is not an object, or whose `from_node`, `to_node`, `from_output` and `to_input` are not all strings, is skipped. CWE reaches this code only after `validate_spec_integrity`; an SDK linter must not raise on what a caller hands it. A spec that is not an object returns no warnings.
+- `wired_input_mismatch` is appended last in both warning code lists: it is a definition-level code, never emitted by `workflow_input_warnings`, so `WorkflowNodeManifest.input_warnings`, the `validate`/`probe` reports and the survey CLI are unchanged.
+- The new contract member documents the rule; the three skip constants stay in code on both sides, as `_VERDICT_LIMIT_ROLES` does, and are pinned by the shared vectors.
+- Steps 1.2 and 1.3 share one commit: both suites assert that the vectors exercise every warning code, so a commit that adds the code without its vector would be red.
+- Typecheck means the two TypeScript typechecks (`tsc --noEmit`, `tsc --noEmit -p tsconfig.tests.json`); the repository configures no Python type checker. E2E is not applicable: no Playwright configuration and no frontend code.
+
+## Dependencies
+
+- SDK only. CWE adoption (C1), the FE seam (F1) and the release (S3, #388) are separate tickets.
+- Not blocked. Works from `dev` as it stands.
+
+## Risks & Mitigation
+
+- **CWE and the SDK disagree after C1 replaces CWE's copy.** Mitigation: the three governance vectors carry CWE's asserted output, and C1 keeps CWE's test as its own guard.
+- **A skip rule is copied wrongly.** Mitigation: one vector per rule, each with a twin edge that must still report, so a rule that skips too much or too little fails.
+- **The contract bump breaks a consumer pinned to 1.1.0.** Mitigation: 1.1.0 and 1.0.0 stay in the package; the new member is additive and the TypeScript `ContractSchema` ignores unknown members.
+
+## Trace
