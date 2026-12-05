@@ -20,6 +20,7 @@ export {
   WorkflowNodeManifestSchema,
   WorkflowNodeRoleSchema,
   WorkflowNodeDeprecationInfoSchema,
+  WorkflowNodeProfileSchema,
   getWorkflowNodeManifestId,
   getFileInputFields,
   getFileOutputFields,
@@ -29,6 +30,7 @@ export {
   type WorkflowNodeStyles,
   type WorkflowNodeRetryConfig,
   type WorkflowNodeManifest,
+  type WorkflowNodeProfile,
   type WorkflowNodeRole,
   type WorkflowNodeDeprecationInfo,
 } from "./workflow-node-manifest.js";

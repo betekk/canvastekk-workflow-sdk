@@ -323,7 +323,9 @@ def build_workflow_node_registry_payload(
         ``deprecation`` is now an accepted engine field (DA-2305): it is
         emitted whenever the manifest sets it. ``export_workflow_node_manifest()``
         re-adds the rest for the full manifest shape consumed by the node's
-        ``/manifest`` endpoint.
+        ``/manifest`` endpoint. A declared ``profile`` (#371) is not an engine
+        request field yet, so it rides inside ``constraints`` like the declared
+        ``contract``.
 
     Versioning note:
         The ``version`` field in the payload is the node's semantic version
@@ -368,6 +370,10 @@ def build_workflow_node_registry_payload(
             resolved_constraints[key] = value
     if definition.contract is not None and "contract" not in resolved_constraints:
         resolved_constraints["contract"] = definition.contract.model_dump(mode="json")
+    if definition.profile is not None and "profile" not in resolved_constraints:
+        # #371: not an engine request field yet (its model is extra="forbid"; engine #1850 reads it
+        # here), so a declared profile rides inside constraints, like the declared contract (#110).
+        resolved_constraints["profile"] = definition.profile
     resolved_constraints.setdefault("sdk_version", definition.sdk_version)
 
     payload: dict[str, Any] = {

@@ -535,6 +535,17 @@ manifest = WorkflowNodeManifest(
 
 The former `minimum_sdk_version` / `maximum_sdk_version` manifest fields were **removed** (v0.48, #123 / epic D16 *contract over versions*): versions are provenance metadata for the engine's drift report, never admission gates — node admission is judged by behavior (the live contract probe). Old manifests still declaring the legacy keys parse cleanly; the keys are silently dropped.
 
+### Node Profile
+
+An optional manifest field says what kind of building block a node is: `check`, `analysis`, `merge`, `advisory`, `transform` or `transfer` (#371). It is validated when the manifest is built, both SDKs enforce the same rules, and a manifest without it serializes as before. Vocabulary, rules and the registration wire: [Node profile](./docs/EXTERNAL-AUTHOR-GUIDE.md#node-profile-profile).
+
+```python
+manifest = WorkflowNodeManifest(
+    ...,
+    profile="merge",  # omitted from every serialized form when left out
+)
+```
+
 ### Auth Shorthand
 
 `create_workflow_node_app` accepts an `auth` keyword for one-line DA-1890 adoption:

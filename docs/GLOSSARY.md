@@ -11,6 +11,7 @@ the object it belongs to.**
 | Workflow definition | The graph a user saves (nodes + edges); has a lifecycle status |
 | Workflow definition node | One step placed inside a workflow definition |
 | Workflow node manifest | What a deployable node publishes about itself (slug, version, schemas, contract) |
+| Node profile (`profile`) | What kind of building block a workflow node is: `check`, `analysis`, `merge`, `advisory`, `transform` or `transfer`, an optional manifest field (#371). Separate from `role`, from `category`, from result-schema labels, and from the engine's *definition profile* (what a workflow definition is for, e.g. `model_check.check`). See [Node profile](./EXTERNAL-AUTHOR-GUIDE.md#node-profile-profile) |
 | Workflow node | The serving runtime (base class, app, registry, conformance) |
 | Workflow run | One execution of a workflow definition |
 | Workflow run id | The run's one identifier (`workflow_runs.id` in CWE; also the Temporal workflow id since CWE#1440). Nodes receive it as the wire `run_id` and, once CWE#1443 ships, inside the versioned `run_context` object |

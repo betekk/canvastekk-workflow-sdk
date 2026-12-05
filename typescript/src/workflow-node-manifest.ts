@@ -1,8 +1,8 @@
-import { CheckSpecSchema } from "./check-verdict.js";
+import { CheckSpecSchema, VERDICT_MARK, type CheckSpec } from "./check-verdict.js";
 import { z } from "zod";
 import { VERSION } from "./version.js";
 import { WorkflowNodeManifestValidationError } from "./exceptions.js";
-import { resultFileDeclarationErrors } from "./result-file.js";
+import { RESULT_FILE_OUTPUT_FIELD, resultFileDeclarationErrors } from "./result-file.js";
 
 const SLUG_PATTERN = /^[a-z]([a-z0-9-]*[a-z0-9])?$/;
 const AMBIGUOUS_NAME_SENTINEL = "__ambiguous_name__";
@@ -60,6 +60,23 @@ export type WorkflowNodeRetryConfig = z.infer<typeof WorkflowNodeRetryConfigSche
 export const WorkflowNodeRoleSchema = z.enum(["start", "end", "error_gate", "operation"]).default("operation");
 
 export type WorkflowNodeRole = z.infer<typeof WorkflowNodeRoleSchema>;
+
+/**
+ * What kind of building block a node is (#371; mirror of Python `WorkflowNodeProfile`).
+ *
+ * Distinct from `role` (the graph role), from `category` (a display grouping) and
+ * from result-schema labels.
+ */
+export const WorkflowNodeProfileSchema = z.enum([
+  "check",
+  "analysis",
+  "merge",
+  "advisory",
+  "transform",
+  "transfer",
+]);
+
+export type WorkflowNodeProfile = z.infer<typeof WorkflowNodeProfileSchema>;
 
 /**
  * Advisory deprecation metadata for a node manifest (DA-1582).
@@ -177,6 +194,61 @@ export function validateOutputSchemaRequiredFields(
         "never in outputs; remove them from 'required' (optional properties are fine). " +
         "See docs/EXTERNAL-AUTHOR-GUIDE.md (#257)",
     );
+  }
+}
+
+/**
+ * Enforce a declared node profile's must and must-not rules (#371; the Python
+ * manifest validator's rules and messages).
+ *
+ * Only what a manifest can show is checked. `check` needs a non-empty `checks`
+ * map and a `result_file` output; `analysis` must not carry `x-verdict` marks or
+ * declare a `result_file` output; `merge` and `advisory` must not judge
+ * (`x-verdict` marks or a `checks` map); `advisory` needs a `result_file` output;
+ * `transform` and `transfer` add no rule. The other half of `check` (subclass
+ * `CheckNodeBase`) is Python-only: TypeScript has no check base class.
+ *
+ * @param profile - The declared profile.
+ * @param inputSchema - The node's input JSON Schema.
+ * @param outputSchema - The node's output JSON Schema.
+ * @param checks - The manifest `checks` map, or null.
+ * @throws {Error} One message naming the profile and every broken rule.
+ */
+export function validateNodeProfile(
+  profile: WorkflowNodeProfile,
+  inputSchema: Record<string, unknown>,
+  outputSchema: Record<string, unknown>,
+  checks: Record<string, CheckSpec> | null,
+): void {
+  const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+  const properties = (schema: Record<string, unknown>): Record<string, unknown> =>
+    isObject(schema.properties) ? schema.properties : {};
+  const inputProperties = properties(inputSchema);
+  const writesResultFile = RESULT_FILE_OUTPUT_FIELD in properties(outputSchema);
+  const marked = Object.values(inputProperties).some((prop) => isObject(prop) && prop[VERDICT_MARK] != null);
+  const hasChecks = checks !== null && Object.keys(checks).length > 0;
+
+  const problems: string[] = [];
+  if ((profile === "check" || profile === "advisory") && !writesResultFile) {
+    problems.push("needs a 'result_file' output");
+  }
+  if (profile === "check" && !hasChecks) {
+    problems.push("needs a non-empty 'checks' map");
+  }
+  if (profile === "analysis" && marked) {
+    problems.push("must not carry x-verdict marks");
+  }
+  if (profile === "analysis" && writesResultFile) {
+    problems.push("must not declare a 'result_file' output");
+  }
+  if (profile === "merge" || profile === "advisory") {
+    const judging = [marked && "x-verdict marks", hasChecks && "a 'checks' map"].filter(Boolean);
+    if (judging.length > 0) {
+      problems.push(`must not judge (found ${judging.join(" and ")})`);
+    }
+  }
+  if (problems.length > 0) {
+    throw new Error(`Node profile '${profile}' is invalid: ${problems.join("; ")}`);
   }
 }
 
@@ -320,6 +392,15 @@ const WorkflowNodeManifestObjectSchema = z
     contract: NodeContractSchema.nullable().default(null),
     /** Check nodes only (#283): one entry per check key; marked inputs name these keys. */
     checks: z.record(z.string(), CheckSpecSchema).nullable().default(null),
+    /**
+     * Node profile (#371), or absent. Unset (or `null`, Python's `None`) leaves no key at
+     * all, so every serialization of a parsed manifest is byte-identical to before the
+     * field existed. The trailing `optional()` keeps the key optional in the inferred
+     * type; a transformed field alone makes it required (`tests/workflow-node-profile-fixture.ts`).
+     */
+    profile: WorkflowNodeProfileSchema.nullish()
+      .transform((value) => value ?? undefined)
+      .optional(),
   })
   .transform((data, ctx) => {
     const { id: _id, ...rest } = data;
@@ -328,6 +409,14 @@ const WorkflowNodeManifestObjectSchema = z
       validateFileFieldFormats(rest.input_schema as Record<string, unknown>, "input_schema");
       validateFileFieldFormats(rest.output_schema as Record<string, unknown>, "output_schema");
       validateOutputSchemaRequiredFields(rest.output_schema as Record<string, unknown>);
+      if (rest.profile !== undefined) {
+        validateNodeProfile(
+          rest.profile,
+          rest.input_schema as Record<string, unknown>,
+          rest.output_schema as Record<string, unknown>,
+          rest.checks,
+        );
+      }
     } catch (e) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

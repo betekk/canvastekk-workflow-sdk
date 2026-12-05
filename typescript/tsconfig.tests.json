@@ -2,7 +2,8 @@
   "extends": "./tsconfig.json",
   "include": [
     "src",
-    "tests/legacy-uploader-fixture.ts"
+    "tests/legacy-uploader-fixture.ts",
+    "tests/workflow-node-profile-fixture.ts"
   ],
   "exclude": [
     "node_modules",

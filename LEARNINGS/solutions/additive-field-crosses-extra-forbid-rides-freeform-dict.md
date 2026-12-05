@@ -17,3 +17,10 @@ Pattern (#110, `contract` field):
 Test pins both directions: key present when declared, absent when not, and
 never at the payload top level. Related: `manifest-field-three-producer-rule`
 (the three producers are where the omission/re-add rules live).
+
+Applied again 2026-12-05 (#371, the `profile` field): the engine still had no
+request field and the SDK still released first. The declared profile rides
+`constraints["profile"]` beside `constraints["contract"]` in both SDKs, the CLI
+whitelists stay a true mirror of the engine, and `workflow-engine#1850` reads
+it there. A top-level payload key stays reserved for a field the engine's
+request model already accepts (`checks`, engine #1474).

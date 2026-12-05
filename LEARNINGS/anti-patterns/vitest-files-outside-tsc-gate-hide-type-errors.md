@@ -17,3 +17,10 @@ Rule: after writing or editing a test file, run a one-off
 --target esnext --skipLibCheck --types node tests/<file>.test.ts` before the
 gate is called green. ESLint's recommended config still lints tests and
 forbids explicit `any`, which caught 19 other slips in the same file.
+
+Seen again 2026-12-05 (#371): a new test file passed 19 of 19 while holding
+two TS2558 (`it.each([...])<Row>(...)`; the generic belongs on `each<Row>`),
+and the same blind spot hid a required-key regression in a `src/` schema that
+only a typed literal shows (`zod-transform-on-optional-field-makes-key-required`).
+A fixture listed in `tsconfig.tests.json` is the durable pin for the public
+type; the one-off `tsc` found the test slips during code review, not the gate.
