@@ -33,6 +33,12 @@ export interface CreateNodeAppOptions {
  * @param opts - Optional configuration for dependencies and extra routes
  * @returns Configured Express application
  */
+/**
+ * Version of the deployed application hosting the node, read from the deployer's
+ * environment; served by `/health` only when set (#380).
+ */
+const APP_VERSION_ENV_VAR = "CANVASTEKK_APP_VERSION";
+
 /** True when any dependency middleware was produced by TekkNodeAuth (DA-1955). */
 function hasAuthDependency(
   dependencies?: Array<(req: Request, res: Response, next: NextFunction) => void>,
@@ -42,6 +48,18 @@ function hasAuthDependency(
       (dep) => (dep as unknown as Record<string, unknown>)[CANVASTEKK_AUTH_MARKER] === true,
     ) ?? false
   );
+}
+
+/**
+ * The deployed application's version when the deployer supplied one, else undefined.
+ *
+ * Read on each `/health` request, as the manifest route reads `CANVASTEKK_NODE_ENV`
+ * for `mode`. A blank or whitespace-only value counts as not supplied, so the
+ * response keeps its unconfigured shape (#380).
+ */
+function suppliedAppVersion(): string | undefined {
+  const value = (process.env[APP_VERSION_ENV_VAR] ?? "").trim();
+  return value.length > 0 ? value : undefined;
 }
 
 /**
@@ -206,10 +224,13 @@ export function createWorkflowNodeApp(
       }
 
       const def = node.nodeDefinition;
+      const appVersion = suppliedAppVersion();
       const resp = WorkflowNodeHealthResponseSchema.parse({
         status,
         node_id: getWorkflowNodeManifestId(def),
         version: def.version,
+        // Unset means absent: no key, never a null.
+        ...(appVersion === undefined ? {} : { app_version: appVersion }),
         checks,
       });
       res.json(resp);

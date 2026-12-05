@@ -121,14 +121,16 @@ Consumers inspected (2026-12-05, read-only):
     — **Consumers affected:** none
 
 ### Phase 4: TypeScript mirror
-- [ ] **4.1** Add `app_version: z.string().optional()` to `WorkflowNodeHealthResponseSchema` (`.optional()` outermost, no transform); in the `/health` handler read `process.env.CANVASTEKK_APP_VERSION` at request time, trimmed, empty as unset, and emit the key only when resolved, after `version`; `CreateNodeAppOptions` is unchanged
+- [x] **4.1** Add `app_version: z.string().optional()` to `WorkflowNodeHealthResponseSchema` (`.optional()` outermost, no transform); in the `/health` handler read `process.env.CANVASTEKK_APP_VERSION` at request time, trimmed, empty as unset, and emit the key only when resolved, after `version`; `CreateNodeAppOptions` is unchanged
     — **Why:** the two SDKs are one contract in two languages; an unset value must leave every existing response byte-identical
     — **Done when:** `tsc --noEmit` passes; an unset variable serves `/health` with today's four keys; a set variable serves five keys in the Python order; one app answers differently before and after the variable changes
     — **Consumers affected:** every TypeScript node host (no call-site change); `createMultiWorkflowNodeApp`
-- [ ] **4.2** Add `typescript/tests/app-health-version.test.ts` (the Phase 3 cases) and `typescript/tests/workflow-node-health-fixture.ts`, a typed health literal without `app_version`, listed in `tsconfig.tests.json`
+    — **Done:** Added `app_version: z.string().optional()` to `WorkflowNodeHealthResponseSchema`; the `/health` handler reads `process.env.CANVASTEKK_APP_VERSION` on each request, trimmed, blank as unset, and emits the key only when resolved; `CreateNodeAppOptions` is unchanged; `tsc --noEmit` exits 0; files: typescript/src/node-execution-response.ts, typescript/src/workflow-node-app.ts; fixes: none
+- [x] **4.2** Add `typescript/tests/app-health-version.test.ts` (the Phase 3 cases) and `typescript/tests/workflow-node-health-fixture.ts`, a typed health literal without `app_version`, listed in `tsconfig.tests.json`
     — **Why:** vitest does not type-check, so the inferred type's optional key needs a compile-time pin (the #371 lesson)
     — **Done when:** vitest passes the new file; `tsc -p tsconfig.tests.json` passes the fixture
     — **Consumers affected:** CI `typecheck-test-build`
+    — **Done:** Added typescript/tests/app-health-version.test.ts (13 cases: unconfigured keys and bytes, supplied order and bytes, three blank values, trimming, per-request read, three status cases, `/live` `/ready` `/manifest` byte-equal, the schema parse, a mounted node with the unchanged root) and typescript/tests/workflow-node-health-fixture.ts listed in tsconfig.tests.json; the fixture fails TS2741 when `app_version` is made required and passes when restored; the source-text parity pin was added to python/tests/test_health_app_version.py; vitest 1261 passed and 1 skipped of 1262, `tsc -p tsconfig.tests.json` 0, eslint 0, tsup build 0; files: typescript/tests/app-health-version.test.ts, typescript/tests/workflow-node-health-fixture.ts, typescript/tsconfig.tests.json, python/tests/test_health_app_version.py; fixes: one unused import caught by eslint
 - [ ] **4.3** Commit Phase 4 as `feat(health): TypeScript mirror of the optional app_version`
     — **Why:** one reversible concern: the TypeScript side of the field
     — **Done when:** `git show --stat HEAD` lists the two TypeScript source files, the two new test files, `tsconfig.tests.json` and this PLAN only

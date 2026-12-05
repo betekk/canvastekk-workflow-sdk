@@ -7,6 +7,8 @@ response that predates the field, and nothing else about health changes.
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -24,6 +26,7 @@ from canvastekk_workflow_sdk import (
 from canvastekk_workflow_sdk.multi_node_router import create_multi_workflow_node_app
 
 ENV_VAR = "CANVASTEKK_APP_VERSION"
+TYPESCRIPT_SRC = Path(__file__).resolve().parents[2] / "typescript" / "src"
 UNCONFIGURED_KEYS = ["status", "node_id", "version", "checks"]
 UNCONFIGURED_BODY = b'{"status":"healthy","node_id":"app-version-v1.0.0","version":"1.0.0","checks":{}}'
 CONFIGURED_BODY = b'{"status":"healthy","node_id":"app-version-v1.0.0","version":"1.0.0","app_version":"1.19.0","checks":{}}'
@@ -188,3 +191,13 @@ def test_the_bootstrap_factories_serve_the_supplied_app_version(unsupplied: pyte
 
     assert authed.get("/health", headers=headers).json()["app_version"] == "1.19.0"
     assert TestClient(root).get("/node/health", headers=headers).json()["app_version"] == "1.19.0"
+
+
+@pytest.mark.skipif(not TYPESCRIPT_SRC.is_dir(), reason="typescript/src absent (e.g. wheel-only checkout)")
+def test_the_typescript_sdk_declares_the_same_optional_key_and_variable() -> None:
+    """One contract in two languages: the key is optional there and reads the same variable name."""
+    schema = (TYPESCRIPT_SRC / "node-execution-response.ts").read_text(encoding="utf-8")
+    app = (TYPESCRIPT_SRC / "workflow-node-app.ts").read_text(encoding="utf-8")
+
+    assert re.search(r"^\s*app_version: z\.string\(\)\.optional\(\),$", schema, re.MULTILINE)
+    assert f'"{ENV_VAR}"' in app
