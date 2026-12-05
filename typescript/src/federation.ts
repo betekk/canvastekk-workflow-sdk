@@ -18,7 +18,8 @@
  * - merge plan: a copy is renamed exactly when it has a new GlobalId, and an excluded file has no
  *   decision;
  * - reconciliation: every GlobalId of the built model belongs to one source copy, so a
- *   `model_global_id` listed twice is refused.
+ *   `model_global_id` listed twice is refused;
+ * - clash: each element's source priority agrees with the unit's file pair.
  *
  * The merge plan judges nothing and neither does this module: a refused file is one that breaks its own
  * contract, never one whose content is unwelcome.
@@ -28,6 +29,8 @@ import { readFileSync } from "node:fs";
 import AjvModule from "ajv";
 import type { ValidateFunction } from "ajv";
 import headerSchema from "./federation-header-1.0.0.json" with { type: "json" };
+import clashSchema from "./federation-ifc.clash-1.0.0.json" with { type: "json" };
+import elementIndexSchema from "./federation-ifc.element_index-1.0.0.json" with { type: "json" };
 import geometryDiffSchema from "./federation-ifc.geometry_diff-1.0.0.json" with { type: "json" };
 import identityMatchesSchema from "./federation-ifc.identity_matches-1.0.0.json" with { type: "json" };
 import mergePlanSchema from "./federation-ifc.merge_plan-1.0.0.json" with { type: "json" };
@@ -61,6 +64,12 @@ export const IFC_PROPERTY_DIFF_SCHEMA = "ifc.property_diff";
 /** Label of the geometry comparisons between copies of a GlobalId. */
 export const IFC_GEOMETRY_DIFF_SCHEMA = "ifc.geometry_diff";
 
+/** Label of the tiled hard clash facts with source attribution for both elements. */
+export const IFC_CLASH_SCHEMA = "ifc.clash";
+
+/** Label of the per-file GlobalId inventory and physical-element facts. */
+export const IFC_ELEMENT_INDEX_SCHEMA = "ifc.element_index";
+
 /** Label of the reconciliation of a consolidated model built from a merge plan. */
 export const IFC_RECONCILIATION_SCHEMA = "ifc.reconciliation";
 
@@ -71,6 +80,8 @@ export const FEDERATION_SCHEMAS: Readonly<Record<string, readonly string[]>> = O
   [IFC_MERGE_PLAN_SCHEMA]: Object.freeze([FEDERATION_SCHEMA_VERSION]),
   [IFC_PROPERTY_DIFF_SCHEMA]: Object.freeze([FEDERATION_SCHEMA_VERSION]),
   [IFC_GEOMETRY_DIFF_SCHEMA]: Object.freeze([FEDERATION_SCHEMA_VERSION]),
+  [IFC_CLASH_SCHEMA]: Object.freeze([FEDERATION_SCHEMA_VERSION]),
+  [IFC_ELEMENT_INDEX_SCHEMA]: Object.freeze([FEDERATION_SCHEMA_VERSION]),
   [IFC_RECONCILIATION_SCHEMA]: Object.freeze([FEDERATION_SCHEMA_VERSION]),
 });
 
@@ -97,6 +108,12 @@ export const IFC_PROPERTY_DIFF_SCHEMA_1_0_0: Readonly<Record<string, unknown>> =
 
 /** The `ifc.geometry_diff` 1.0.0 artifact schema. */
 export const IFC_GEOMETRY_DIFF_SCHEMA_1_0_0: Readonly<Record<string, unknown>> = geometryDiffSchema;
+
+/** The `ifc.clash` 1.0.0 artifact schema. */
+export const IFC_CLASH_SCHEMA_1_0_0: Readonly<Record<string, unknown>> = clashSchema;
+
+/** The `ifc.element_index` 1.0.0 artifact schema. */
+export const IFC_ELEMENT_INDEX_SCHEMA_1_0_0: Readonly<Record<string, unknown>> = elementIndexSchema;
 
 /** The `ifc.reconciliation` 1.0.0 artifact schema. */
 export const IFC_RECONCILIATION_SCHEMA_1_0_0: Readonly<Record<string, unknown>> = reconciliationSchema;
@@ -175,6 +192,10 @@ interface ReconciliationUnit {
   copies: ReconciliationCopy[];
 }
 
+interface ClashUnit extends FederationUnit {
+  clashes: { elements: { priority: number }[] }[];
+}
+
 /**
  * A federation header or artifact is not valid; `path` names the first problem (`"(root)"` when the
  * document itself is the problem).
@@ -199,6 +220,8 @@ const EMBEDDED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = Ob
   [`${IFC_MERGE_PLAN_SCHEMA}/${FEDERATION_SCHEMA_VERSION}`]: IFC_MERGE_PLAN_SCHEMA_1_0_0,
   [`${IFC_PROPERTY_DIFF_SCHEMA}/${FEDERATION_SCHEMA_VERSION}`]: IFC_PROPERTY_DIFF_SCHEMA_1_0_0,
   [`${IFC_GEOMETRY_DIFF_SCHEMA}/${FEDERATION_SCHEMA_VERSION}`]: IFC_GEOMETRY_DIFF_SCHEMA_1_0_0,
+  [`${IFC_CLASH_SCHEMA}/${FEDERATION_SCHEMA_VERSION}`]: IFC_CLASH_SCHEMA_1_0_0,
+  [`${IFC_ELEMENT_INDEX_SCHEMA}/${FEDERATION_SCHEMA_VERSION}`]: IFC_ELEMENT_INDEX_SCHEMA_1_0_0,
   [`${IFC_RECONCILIATION_SCHEMA}/${FEDERATION_SCHEMA_VERSION}`]: IFC_RECONCILIATION_SCHEMA_1_0_0,
 });
 
@@ -293,6 +316,7 @@ const UNIT_ID = new RegExp(
 function checkUnits(document: FederationDocument): void {
   const what = "federation document";
   const fileCount = document.header.files.length;
+  const isClash = document.header.schema === IFC_CLASH_SCHEMA;
   let previous: string | null = null;
   document.units.forEach((unit, index) => {
     const unitId = unit.unit_id;
@@ -313,6 +337,26 @@ function checkUnits(document: FederationDocument): void {
       throw refuse(what, `units/${index}/unit_id`, `unit_id values rise from record to record; got ${unitId} after ${previous}`);
     }
     previous = unitId;
+    if (isClash) {
+      const earlier = against === undefined ? stepIndex : Number(against);
+      checkClashSources(unit as ClashUnit, index, [earlier, stepIndex]);
+    }
+  });
+}
+
+/** Require the two source priorities to match the tile's validated file pair. */
+function checkClashSources(unit: ClashUnit, unitIndex: number, expected: readonly [number, number]): void {
+  unit.clashes.forEach((clash, clashIndex) => {
+    clash.elements.forEach((element, elementIndex) => {
+      const priority = expected[elementIndex];
+      if (element.priority !== priority) {
+        throw refuse(
+          "federation document",
+          `units/${unitIndex}/clashes/${clashIndex}/elements/${elementIndex}/priority`,
+          `element must come from file ${priority} in unit ${unit.unit_id}, got file ${element.priority}`,
+        );
+      }
+    });
   });
 }
 
@@ -382,7 +426,8 @@ export function validateFederationHeader(header: unknown, version: string = FEDE
  * refused at `header/schema`. The extra rules are those of `validateFederationHeader`, the unit rules
  * (units rise by `unit_id`; each unit's `step` and file indexes agree with its `unit_id` and the header),
  * for the merge plan that a copy is renamed exactly when it has a new GlobalId and that an excluded
- * file has no decision, and for the reconciliation that a GlobalId of the built model is listed once.
+ * file has no decision, for the reconciliation that a GlobalId of the built model is listed once,
+ * and for a clash that both sources match the unit's file pair.
  *
  * @param document The parsed artifact.
  * @param schema The artifact's label, a key of `FEDERATION_SCHEMAS`.

@@ -10,6 +10,8 @@ Canonical, published JSON Schema (draft-07) for the files IFC federation nodes h
 | `ifc.merge_plan/1.0.0.json` | The merge plan: which element copies enter the merged model, which are left out as identical, which get a new GlobalId and which files are kept out of the merge and why |
 | `ifc.property_diff/1.0.0.json` | Property changes for copies of a GlobalId, including both values for each changed property |
 | `ifc.geometry_diff/1.0.0.json` | Tiled geometry comparisons for copies of a GlobalId: identical, relocated or reshaped, and the largest difference in millimetres |
+| `ifc.clash/1.0.0.json` | Tiled hard clashes with both source elements, overlap shape, penetration, overlap volume, and parallelism |
+| `ifc.element_index/1.0.0.json` | Per-file GlobalId inventory, physical element descriptions, trade decisions, and clash exclusions |
 | `ifc.reconciliation/1.0.0.json` | The reconciliation of a consolidated model built from a merge plan: for each source copy, the GlobalId it has in its file, the decision taken on it and its GlobalId in the built model |
 | `vectors/header.json` | Header fixtures: one valid document per schema and the cases both language runners must judge alike, down to the path named |
 | `vectors/canonical.json` | Canonical JSON vectors: documents with their keys and units out of order, and the exact text both writers must produce |
@@ -40,6 +42,50 @@ For both diff schemas, each unit's `guid_groups` contains a `global_id`, a `kept
 - `ifc.geometry_diff` uses tiled `within` and `across` units. Each compared copy has a `classification`: `identical`, `relocated` (same shape, different location) or `reshaped` (different shape). `largest_delta_mm` is the largest difference in the run frame, written to 0.1 mm by the canonical writer. The producer calculates the classification before rounding.
 
 Use a stable order for groups, copies and property changes. The canonical writer sorts the units and preserves the order of these inner arrays.
+
+### Element index
+
+`ifc.element_index` uses one `file:<i>` unit per indexed file. The
+unit's `step` is the index into `header.files`. Each unit carries:
+
+| Member | Holds |
+|---|---|
+| `guid_inventory` | Every GlobalId occurrence, including repeated IDs and non-physical entities. Each entry carries `global_id`, `step_id`, and `ifc_class`. |
+| `elements` | The physical elements, with the same source identity, IFC `tag`, `storey_global_id`, `geometry`, and shape and property fingerprints. The shape fingerprint is independent of placement. |
+| `exclusion_relationships` | Pairs of STEP ids in this file with the IFC relationship class that excludes the pair from clash detection. A pair can include an entity outside `elements`, such as an opening. |
+
+Each element's `trade_source` tells whether its `trade` came from
+`file_trades`, `class_map`, or was `undecided`. Custom trade names are valid;
+an undecided trade is `null`. The IFC tag and storey reference are `null`
+when unavailable.
+
+`geometry` is `null` when there is no usable mesh. Otherwise it carries
+`aabb_min_m`, `aabb_max_m`, `centroid_m`, `obb_center_m`, and `obb_half_m`
+as three-component vectors in run-frame metres. `obb_axes` is a
+3×3 row-major matrix with the axes in its columns, in the same order as
+the half extents. The axes and `principal_axis` are unitless and keep
+their precision. `closed` distinguishes closed and open meshes.
+`volume_m3` is `null` for an open mesh.
+
+### Clash facts
+
+`ifc.clash` uses tiled `within` and `across` units. A unit's `clashes`
+array contains the pairs left after the producer applies its filters.
+Version 1 has `clash_type: "hard"`. `trade_scope` is a producer filter.
+Each clash has `intersection` (`protrusion`, `pierce`, or `contained`),
+`penetration_mm`, `overlap_volume_m3`, and a `parallel` flag. Full
+containment can have `penetration_mm: null` when no surface crossing
+supplies a penetration measurement.
+
+Each clash carries exactly two `elements`, with the original `global_id`
+and `step_id` in each file. The SDK checks that their `priority` values
+match the unit: both name the step's file in a within unit, and the
+earlier file comes first in an across unit. A `model_check.check` 2.3.0
+finding uses each `global_id` as `element_id` and the corresponding
+`header.files[priority].file_id` as `element_id_source_file`.
+
+Both artifacts use stable order inside a unit. The canonical writer
+sorts the units and preserves the order of the inner arrays.
 
 ### The reconciliation
 

@@ -693,7 +693,7 @@ validate_federation_document(document, IFC_IDENTITY_MATCHES_SCHEMA)
 #   step is 1 but unit_id step:0/within belongs to step 0
 ```
 
-`write_canonical_json(path, document)` writes the canonical bytes, and `read_federation_document(path, schema)` parses a file and validates it. The writer rounds a number under a key ending in `mm`, `m`, `m2` or `m3`, and only when writing, so compare before you write. The schemas are `ifc.preflight`, `ifc.identity_matches`, `ifc.merge_plan`, `ifc.property_diff`, `ifc.geometry_diff` and `ifc.reconciliation`; the envelope and the vectors are in [`schemas/federation/`](../schemas/federation/README.md).
+`write_canonical_json(path, document)` writes the canonical bytes, and `read_federation_document(path, schema)` parses a file and validates it. The writer rounds a number under a key ending in `mm`, `m`, `m2` or `m3`, and only when writing, so compare before you write. The schemas are `ifc.preflight`, `ifc.identity_matches`, `ifc.merge_plan`, `ifc.property_diff`, `ifc.geometry_diff`, `ifc.clash`, `ifc.element_index` and `ifc.reconciliation`; the envelope and the vectors are in [`schemas/federation/`](../schemas/federation/README.md).
 
 ## Template Variable Substitution
 

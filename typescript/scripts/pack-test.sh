@@ -111,8 +111,10 @@ console.log('./surface-triangles ESM, CommonJS and declarations OK (no node: imp
 ")
 
 # The federation schemas ship as bundled JSON (#372): from the installed tarball, validate an artifact
-# and write canonical JSON, reading no file at run time.
+# and write canonical JSON without loading schema files from the checkout.
+FEDERATION_VECTORS="$PWD/../schemas/federation/vectors/header.json"
 (cd "$WORK" && node --input-type=module -e "
+import { readFileSync } from 'node:fs';
 const root = await import('$PKG/dist/index.js');
 const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 const frame = {
@@ -132,6 +134,10 @@ for (const [schema, unit_id] of [
     header: { ...document.header, schema },
     units: [{ unit_id, step: 0, scope: 'within', guid_groups: [] }],
   }, schema);
+}
+const { bases } = JSON.parse(readFileSync(process.argv[1], 'utf8'));
+for (const schema of [root.IFC_CLASH_SCHEMA, root.IFC_ELEMENT_INDEX_SCHEMA]) {
+  root.validateFederationDocument(JSON.parse(root.canonicalJson(bases[schema])), schema);
 }
 // The reconciliation's reader rule (#376) must be in the installed tarball too, not only its schema.
 const kept = { global_id: '2BD2G4daFN_YHeZA5WsQJZ', priority: 0, step_id: 41, action: 'keep', reason: 'only_copy', model_global_id: '2BD2G4daFN_YHeZA5WsQJZ' };
@@ -159,7 +165,7 @@ try {
   if (!(error instanceof root.FederationSchemaError) || error.path !== 'header/files/0/sha256') throw error;
 }
 console.log('federation schemas validate and canonical JSON writes from the installed tarball');
-")
+" "$FEDERATION_VECTORS")
 
 # Resolve the public subpath from the installed package with a browser bundler.
 ESBUILD="$PWD/node_modules/.bin/esbuild"

@@ -1,0 +1,246 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:canvastekk:federation:ifc.element_index:1.0.0",
+  "title": "ifc.element_index 1.0.0",
+  "description": "Per-file GlobalId inventory, physical element descriptions, trade decisions and exclusion relationships. Written by the federation element-index node for reuse by geometry-reading nodes. It carries the shared federation header and is written in canonical JSON.",
+  "type": "object",
+  "required": ["header", "units"],
+  "additionalProperties": false,
+  "properties": {
+    "header": {"$ref": "#/definitions/header"},
+    "units": {
+      "description": "The output, one record per unit of work, in rising unit_id order (the canonical writer sorts them). Units may run in any order and in any number of workers; two partial files for disjoint unit sets combine into the file one call would have written.",
+      "type": "array",
+      "items": {"$ref": "#/definitions/unit"}
+    }
+  },
+  "allOf": [
+    {
+      "description": "Names the artifact: the document is an ifc.element_index file of version 1.0.0.",
+      "properties": {
+        "header": {
+          "type": "object",
+          "properties": {
+            "schema": {
+              "const": "ifc.element_index"
+            },
+            "schema_version": {
+              "const": "1.0.0"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "header": {
+      "description": "Which schema the artifact follows, which files went into it and the one coordinate frame it is expressed in. A consumer accepts a hand-off only when its files and frame match its own run's.",
+      "type": "object",
+      "required": ["schema", "schema_version", "files", "frame"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {"description": "Label of the artifact schema this document follows, for example ifc.merge_plan.", "type": "string", "pattern": "^ifc\\.[a-z_]+$"},
+        "schema_version": {"description": "Version of the artifact schema. A minor version only adds members.", "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+        "files": {
+          "description": "The uploaded files in priority order: entry i is file i. File 0 has the highest priority and an earlier file always wins over a later one.",
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/definitions/file"}
+        },
+        "frame": {"$ref": "#/definitions/frame"}
+      }
+    },
+    "file": {
+      "description": "One uploaded file and its position in the priority order.",
+      "type": "object",
+      "required": ["priority", "file_id", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "priority": {"$ref": "#/definitions/priority"},
+        "file_id": {
+          "description": "Stored file ID of the upload: a positive integer or a non-empty string.",
+          "oneOf": [{"type": "integer", "minimum": 1}, {"type": "string", "minLength": 1}]
+        },
+        "sha256": {"$ref": "#/definitions/sha256"}
+      }
+    },
+    "priority": {"description": "Position of a file in the priority order: its index in header.files, from 0. The priority of a copy is the priority of its source file.", "type": "integer", "minimum": 0},
+    "sha256": {"description": "SHA-256 of the source file as uploaded, 64 lowercase hex characters. Provenance names the source file, never a derived store.", "type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "frame": {
+      "description": "The run frame: the one coordinate frame every comparison uses. It is file 0's engineering frame, in metres, shifted by one origin; every coordinate in the artifact is expressed in it.",
+      "type": "object",
+      "required": ["length_unit", "origin_m", "crs", "files"],
+      "additionalProperties": false,
+      "properties": {
+        "length_unit": {"description": "Unit of every coordinate in the artifact.", "const": "m"},
+        "origin_m": {
+          "description": "The run origin [x, y, z] in metres, in file 0's engineering frame: file 0's model bounding-box centre rounded to 1 m. A run-frame coordinate plus origin_m is a file 0 engineering coordinate.",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {"type": "number"}
+        },
+        "crs": {"$ref": "#/definitions/crs"},
+        "files": {
+          "description": "One entry per file of header.files, in the same priority order.",
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/definitions/file_alignment"}
+        }
+      }
+    },
+    "crs": {
+      "description": "Coordinate reference system as the file declares it (for example an EPSG code), or null when the file is not georeferenced.",
+      "oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]
+    },
+    "file_alignment": {
+      "description": "How one file maps into the run frame.",
+      "type": "object",
+      "required": ["unit_scale", "crs", "alignment", "alignment_reason"],
+      "additionalProperties": false,
+      "properties": {
+        "unit_scale": {"description": "Metres per unit of the file's own length unit. A ratio, so the canonical writer does not round it.", "type": "number", "exclusiveMinimum": 0},
+        "crs": {"$ref": "#/definitions/crs"},
+        "alignment": {"$ref": "#/definitions/alignment"},
+        "alignment_reason": {
+          "description": "Why the file has this alignment. run_frame: file 0, whose engineering frame is the run frame (the identity). georeferenced: file 0 and file i are both georeferenced with the same CRS and map scale, so the alignment is M(0) inverse times M(i). shared_frame: neither file is georeferenced, so file i is assumed to share file 0's engineering frame (the identity). transform_input: a user-supplied transform replaced the computed alignment. crs_mismatch: no alignment; the file is excluded because the files differ in georeferencing, CRS or map scale.",
+          "type": "string",
+          "enum": ["run_frame", "georeferenced", "shared_frame", "transform_input", "crs_mismatch"]
+        }
+      }
+    },
+    "alignment": {
+      "description": "A rigid transform: a point p of the file's engineering frame becomes rotation times p plus translation_m in the run frame. Null when the file is excluded.",
+      "type": ["object", "null"],
+      "required": ["rotation", "translation_m"],
+      "additionalProperties": false,
+      "properties": {
+        "rotation": {"$ref": "#/definitions/rotation"},
+        "translation_m": {"description": "Translation [x, y, z] in metres.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}
+      }
+    },
+    "rotation": {
+      "description": "A 3x3 row-major rotation matrix. Unitless, so the canonical writer does not round it.",
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}
+    },
+    "unit_id": {"description": "Id of the unit of work whose facts the record holds. file:<i>: file i on its own. step:<k>/within: element pairs inside file k. step:<k>/across:<i>: pairs between file i and file k, with i below k. The last two may end in /tile:<t> for one spatial cell. Indexes are decimal without leading zeros.", "type": "string", "pattern": "^(file:(0|[1-9][0-9]*)|step:(0|[1-9][0-9]*)/(within|across:(0|[1-9][0-9]*))(/tile:(0|[1-9][0-9]*))?)$"},
+    "step": {"description": "Step label: the file whose step the unit belongs to (file k on its own, and against each earlier file). Equals the step index in unit_id.", "type": "integer", "minimum": 0},
+    "scope": {
+      "description": "file: one file's own facts. within: element pairs inside one file. across: pairs between two files.",
+      "type": "string",
+      "enum": ["file", "within", "across"]
+    },
+    "global_id": {"description": "IFC GlobalId: 22 base64 characters.", "type": "string", "pattern": "^[0-3][0-9A-Za-z_$]{21}$"},
+    "step_id": {"description": "STEP id of the element in its source file: the number after # of its entity.", "type": "integer", "minimum": 1},
+    "ifc_class": {"description": "IFC class name of the element, for example IfcWall.", "type": "string", "pattern": "^Ifc[A-Za-z0-9]+$"},
+    "unit": {
+      "description": "The inventory and element facts of one source file. The file is identified by the unit's step, its index in header.files.",
+      "type": "object",
+      "required": ["unit_id", "step", "scope", "guid_inventory", "elements", "exclusion_relationships"],
+      "additionalProperties": false,
+      "properties": {
+        "unit_id": {"type": "string", "pattern": "^file:(0|[1-9][0-9]*)$"},
+        "step": {"$ref": "#/definitions/step"},
+        "scope": {"const": "file"},
+        "guid_inventory": {
+          "description": "Every GlobalId occurrence in the file, including non-physical entities and repeats; STEP ids distinguish occurrences. Sort by STEP id.",
+          "type": "array",
+          "items": {"$ref": "#/definitions/inventory_entry"}
+        },
+        "elements": {
+          "description": "The file's physical elements with their descriptions and trade decisions. Sort by STEP id.",
+          "type": "array",
+          "items": {"$ref": "#/definitions/element"}
+        },
+        "exclusion_relationships": {
+          "description": "Within-file pairs to exclude from clash checks because of IFC relationships, in a stable order.",
+          "type": "array",
+          "items": {"$ref": "#/definitions/exclusion_relationship"}
+        }
+      }
+    },
+    "inventory_entry": {
+      "description": "One occurrence of an IFC GlobalId in this file.",
+      "type": "object",
+      "required": ["global_id", "step_id", "ifc_class"],
+      "additionalProperties": false,
+      "properties": {
+        "global_id": {"$ref": "#/definitions/global_id"},
+        "step_id": {"$ref": "#/definitions/step_id"},
+        "ifc_class": {"$ref": "#/definitions/ifc_class"}
+      }
+    },
+    "element": {
+      "description": "The description of one physical element in the run frame, and the trade decision used for clash filtering.",
+      "type": "object",
+      "required": ["global_id", "step_id", "ifc_class", "tag", "storey_global_id", "geometry", "shape_fingerprint", "property_fingerprint", "trade", "trade_source"],
+      "additionalProperties": false,
+      "properties": {
+        "global_id": {"$ref": "#/definitions/global_id"},
+        "step_id": {"$ref": "#/definitions/step_id"},
+        "ifc_class": {"$ref": "#/definitions/ifc_class"},
+        "tag": {"description": "The IFC element's Tag, or null when absent.", "type": ["string", "null"]},
+        "storey_global_id": {
+          "description": "GlobalId of the element's containing storey in this file, or null when unassigned.",
+          "oneOf": [{"$ref": "#/definitions/global_id"}, {"type": "null"}]
+        },
+        "geometry": {
+          "description": "The element record derived from its triangulated mesh, or null when no usable mesh is available.",
+          "type": ["object", "null"],
+          "required": ["aabb_min_m", "aabb_max_m", "centroid_m", "obb_center_m", "obb_axes", "obb_half_m", "principal_axis", "volume_m3", "closed"],
+          "additionalProperties": false,
+          "properties": {
+            "aabb_min_m": {"description": "Minimum axis-aligned extent [x, y, z], in run-frame metres.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+            "aabb_max_m": {"description": "Maximum axis-aligned extent [x, y, z], in run-frame metres.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+            "centroid_m": {"description": "Area-weighted centroid of the triangles, in run-frame metres.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+            "obb_center_m": {"description": "Oriented bounding-box centre, in run-frame metres.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+            "obb_axes": {
+              "description": "A 3x3 row-major matrix whose columns are the oriented-box unit axes. The axes are dimensionless.",
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}
+            },
+            "obb_half_m": {"description": "Oriented-box half extents in metres, in column order of obb_axes.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0}},
+            "principal_axis": {"description": "Unit direction of the oriented-box axis with the largest half extent.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+            "volume_m3": {"description": "Volume in cubic metres when the mesh is closed; null otherwise.", "type": ["number", "null"], "minimum": 0},
+            "closed": {"description": "True when every edge of the triangulated mesh is shared by exactly two triangles.", "type": "boolean"}
+          },
+          "if": {"type": "object", "properties": {"closed": {"const": true}}, "required": ["closed"]},
+          "then": {"type": "object", "properties": {"volume_m3": {"type": "number"}}},
+          "else": {"properties": {"volume_m3": {"type": "null"}}}
+        },
+        "shape_fingerprint": {"description": "Location-free fingerprint of the element's shape, or null when unavailable.", "type": ["string", "null"], "minLength": 1},
+        "property_fingerprint": {"description": "Fingerprint of the element's properties.", "type": "string", "minLength": 1},
+        "trade": {"description": "The assigned trade name, or null when undecided. File declarations and project class maps may supply custom names.", "type": ["string", "null"], "minLength": 1},
+        "trade_source": {"description": "How the trade was decided: from file_trades, from the class_map, or undecided.", "enum": ["file_trades", "class_map", "undecided"]}
+      },
+      "if": {"type": "object", "properties": {"trade_source": {"const": "undecided"}}, "required": ["trade_source"]},
+      "then": {"type": "object", "properties": {"trade": {"type": "null"}}},
+      "else": {"type": "object", "properties": {"trade": {"type": "string"}}}
+    },
+    "exclusion_relationship": {
+      "description": "The two entities blocked from clash pairing by an IFC relationship. A pair may include entities outside the physical element list, such as an opening.",
+      "type": "object",
+      "required": ["step_ids", "ifc_class"],
+      "additionalProperties": false,
+      "properties": {
+        "step_ids": {
+          "description": "The pair's STEP ids in this file, in ascending order.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {"$ref": "#/definitions/step_id"}
+        },
+        "ifc_class": {
+          "description": "The IFC relationship that implies this exclusion.",
+          "enum": ["IfcRelVoidsElement", "IfcRelFillsElement", "IfcRelAggregates", "IfcRelNests", "IfcRelConnectsPathElements", "IfcRelConnectsElements", "IfcRelCoversBldgElements"]
+        }
+      }
+    }
+  }
+}

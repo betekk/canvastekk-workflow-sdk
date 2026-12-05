@@ -23,6 +23,8 @@ from canvastekk_workflow_sdk.federation import (
     FEDERATION_HEADER_VERSIONS,
     FEDERATION_SCHEMA_VERSION,
     FEDERATION_SCHEMAS,
+    IFC_CLASH_SCHEMA,
+    IFC_ELEMENT_INDEX_SCHEMA,
     IFC_GEOMETRY_DIFF_SCHEMA,
     IFC_IDENTITY_MATCHES_SCHEMA,
     IFC_MERGE_PLAN_SCHEMA,
@@ -46,13 +48,17 @@ LABELS = (
     IFC_MERGE_PLAN_SCHEMA,
     IFC_PROPERTY_DIFF_SCHEMA,
     IFC_GEOMETRY_DIFF_SCHEMA,
+    IFC_CLASH_SCHEMA,
+    IFC_ELEMENT_INDEX_SCHEMA,
     IFC_RECONCILIATION_SCHEMA,
 )
 VECTORS = json.loads((CANONICAL / "vectors" / "header.json").read_text(encoding="utf-8"))
 RUNS = [(case, label) for case in VECTORS["cases"] for label in case.get("bases", LABELS)]
 UNIT_SUFFIXES = {"mm", "m", "m2", "m3"}
 # Generic property values keep their original precision regardless of the property's unit.
-UNROUNDED_NUMBERS = {"unit_scale", "rotation", "aabb_iou", "overlap_ratio", "rotation_rad", "property_value"}
+UNROUNDED_NUMBERS = {
+    "unit_scale", "rotation", "aabb_iou", "overlap_ratio", "rotation_rad", "property_value", "obb_axes", "principal_axis",
+}
 SCHEMA_KEYWORDS = frozenset({"items", "not", "if", "then", "else", "allOf", "anyOf", "oneOf", "additionalProperties", "properties", "definitions"})
 NARROWING = frozenset({"if", "then", "else", "not", "allOf", "anyOf", "oneOf"})
 
@@ -162,6 +168,8 @@ def test_constants_name_every_shipped_schema() -> None:
         IFC_MERGE_PLAN_SCHEMA: ("1.0.0",),
         IFC_PROPERTY_DIFF_SCHEMA: ("1.0.0",),
         IFC_GEOMETRY_DIFF_SCHEMA: ("1.0.0",),
+        IFC_CLASH_SCHEMA: ("1.0.0",),
+        IFC_ELEMENT_INDEX_SCHEMA: ("1.0.0",),
         IFC_RECONCILIATION_SCHEMA: ("1.0.0",),
     }
     assert LABELS == (
@@ -170,6 +178,8 @@ def test_constants_name_every_shipped_schema() -> None:
         "ifc.merge_plan",
         "ifc.property_diff",
         "ifc.geometry_diff",
+        "ifc.clash",
+        "ifc.element_index",
         "ifc.reconciliation",
     )
     assert EXCLUDED_ALIGNMENT_REASON == "crs_mismatch"
@@ -283,10 +293,14 @@ def test_the_runner_covers_every_rule_and_every_schema() -> None:
         "reconciliation_dropped_copy_in_the_model",
         "reconciliation_renamed_copy_left_out_of_the_model",
         "reconciliation_unit_with_a_tile_suffix",
+        "clash_across_with_wrong_earlier_source",
+        "clash_within_with_different_source",
+        "element_index_open_mesh_with_volume",
+        "element_index_reserved_units_in_geometry",
     ):
         assert "path" in cases[name], name
     assert "bases" not in cases["priority_out_of_order"], "header cases run against every schema"
-    assert len(RUNS) == 309
+    assert len(RUNS) == 424
 
 
 # --- the rules a schema cannot state, and the reader ---------------------------------------------
@@ -396,6 +410,8 @@ def test_error_is_a_value_error_with_a_path_and_the_surface_is_exported() -> Non
         "FEDERATION_HEADER_VERSIONS",
         "FEDERATION_SCHEMAS",
         "FEDERATION_SCHEMA_VERSION",
+        "IFC_CLASH_SCHEMA",
+        "IFC_ELEMENT_INDEX_SCHEMA",
         "IFC_GEOMETRY_DIFF_SCHEMA",
         "IFC_IDENTITY_MATCHES_SCHEMA",
         "IFC_MERGE_PLAN_SCHEMA",

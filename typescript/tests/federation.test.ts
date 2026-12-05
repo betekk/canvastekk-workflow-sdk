@@ -13,6 +13,10 @@ import {
   FEDERATION_HEADER_VERSIONS,
   FEDERATION_SCHEMAS,
   FEDERATION_SCHEMA_VERSION,
+  IFC_CLASH_SCHEMA,
+  IFC_CLASH_SCHEMA_1_0_0,
+  IFC_ELEMENT_INDEX_SCHEMA,
+  IFC_ELEMENT_INDEX_SCHEMA_1_0_0,
   IFC_GEOMETRY_DIFF_SCHEMA,
   IFC_GEOMETRY_DIFF_SCHEMA_1_0_0,
   IFC_IDENTITY_MATCHES_SCHEMA,
@@ -43,6 +47,8 @@ const LABELS = [
   IFC_MERGE_PLAN_SCHEMA,
   IFC_PROPERTY_DIFF_SCHEMA,
   IFC_GEOMETRY_DIFF_SCHEMA,
+  IFC_CLASH_SCHEMA,
+  IFC_ELEMENT_INDEX_SCHEMA,
   IFC_RECONCILIATION_SCHEMA,
 ];
 const EMBEDDED: Record<string, Readonly<Record<string, unknown>>> = {
@@ -52,6 +58,8 @@ const EMBEDDED: Record<string, Readonly<Record<string, unknown>>> = {
   [IFC_MERGE_PLAN_SCHEMA]: IFC_MERGE_PLAN_SCHEMA_1_0_0,
   [IFC_PROPERTY_DIFF_SCHEMA]: IFC_PROPERTY_DIFF_SCHEMA_1_0_0,
   [IFC_GEOMETRY_DIFF_SCHEMA]: IFC_GEOMETRY_DIFF_SCHEMA_1_0_0,
+  [IFC_CLASH_SCHEMA]: IFC_CLASH_SCHEMA_1_0_0,
+  [IFC_ELEMENT_INDEX_SCHEMA]: IFC_ELEMENT_INDEX_SCHEMA_1_0_0,
   [IFC_RECONCILIATION_SCHEMA]: IFC_RECONCILIATION_SCHEMA_1_0_0,
 };
 
@@ -177,6 +185,8 @@ describe("federation schemas (#372)", () => {
       [IFC_MERGE_PLAN_SCHEMA]: ["1.0.0"],
       [IFC_PROPERTY_DIFF_SCHEMA]: ["1.0.0"],
       [IFC_GEOMETRY_DIFF_SCHEMA]: ["1.0.0"],
+      [IFC_CLASH_SCHEMA]: ["1.0.0"],
+      [IFC_ELEMENT_INDEX_SCHEMA]: ["1.0.0"],
       [IFC_RECONCILIATION_SCHEMA]: ["1.0.0"],
     });
     expect(Object.isFrozen(FEDERATION_SCHEMAS)).toBe(true);
@@ -227,7 +237,9 @@ describe("federation schemas (#372)", () => {
   it.each(LABELS)("rounds numbers in %s by unit suffix unless declared unrounded", (label) => {
     const suffixes = new Set(["mm", "m", "m2", "m3"]);
     // Generic property values keep their original precision regardless of the property's unit.
-    const unrounded = new Set(["unit_scale", "rotation", "aabb_iou", "overlap_ratio", "rotation_rad", "property_value"]);
+    const unrounded = new Set([
+      "unit_scale", "rotation", "aabb_iou", "overlap_ratio", "rotation_rad", "property_value", "obb_axes", "principal_axis",
+    ]);
     const members = new Set(numberMembers(EMBEDDED[label].definitions));
     expect(members.size).toBeGreaterThan(0);
     const outside = [...members].filter((member) => {
@@ -298,11 +310,15 @@ describe("the header fixtures in TypeScript (AC3)", () => {
       "reconciliation_dropped_copy_in_the_model",
       "reconciliation_renamed_copy_left_out_of_the_model",
       "reconciliation_unit_with_a_tile_suffix",
+      "clash_across_with_wrong_earlier_source",
+      "clash_within_with_different_source",
+      "element_index_open_mesh_with_volume",
+      "element_index_reserved_units_in_geometry",
     ]) {
       expect(cases.get(name), name).toHaveProperty("path");
     }
     expect(cases.get("priority_out_of_order")).not.toHaveProperty("bases");
-    expect(RUNS).toHaveLength(309);
+    expect(RUNS).toHaveLength(424);
   });
 });
 
@@ -413,6 +429,10 @@ describe("the rules a schema cannot state, and the reader", () => {
     expect(sdk.readFederationDocument).toBe(readFederationDocument);
     expect(sdk.FederationSchemaError).toBe(FederationSchemaError);
     expect(sdk.FEDERATION_SCHEMAS).toBe(FEDERATION_SCHEMAS);
+    expect(sdk.IFC_CLASH_SCHEMA).toBe(IFC_CLASH_SCHEMA);
+    expect(sdk.IFC_CLASH_SCHEMA_1_0_0).toBe(IFC_CLASH_SCHEMA_1_0_0);
+    expect(sdk.IFC_ELEMENT_INDEX_SCHEMA).toBe(IFC_ELEMENT_INDEX_SCHEMA);
+    expect(sdk.IFC_ELEMENT_INDEX_SCHEMA_1_0_0).toBe(IFC_ELEMENT_INDEX_SCHEMA_1_0_0);
     expect(sdk.IFC_PREFLIGHT_SCHEMA).toBe(IFC_PREFLIGHT_SCHEMA);
     expect(sdk.IFC_MERGE_PLAN_SCHEMA).toBe(IFC_MERGE_PLAN_SCHEMA);
     expect(sdk.IFC_PROPERTY_DIFF_SCHEMA).toBe(IFC_PROPERTY_DIFF_SCHEMA);

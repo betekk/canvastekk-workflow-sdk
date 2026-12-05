@@ -4,6 +4,12 @@ Decisions with a why, newest first (`civiltekk-memory-skill`). A new entry goes
 above the previous newest; an entry a newer one replaces gets a
 `Superseded-by:` line and stays.
 
+## A nullable object with conditional branches carries `null` into every branch, and both validators test it
+Created: 2026-12-06
+**Decision:** when a federation schema allows an object or `null` and adds `if`/`then`/`else` branches, each branch inherits the parent's nullable type, and the shared fixtures include a `null` case run by both validators (#375, `ifc.element_index` 1.0.0, element geometry).
+**Why:** an object-only `else` rejected valid elements without geometry (`null`) until it inherited the nullable type; the shipped fixtures now pin it in Python and TypeScript.
+**Alternatives:** drop the nullable type (rejected: elements without body geometry exist); test only objects (rejected: that is how the defect hid).
+
 ## The reconciliation record mirrors the merge plan, plus one reader rule
 Created: 2026-12-06
 **Decision:** `ifc.reconciliation` uses the merge plan's units (`file:<k>`, `step:<k>/across:<i>`) and its four actions and eight reasons, plus `reason: reissued` for a GlobalId the build renames because an earlier file holds it (design A8). The readers add one rule a schema cannot state: a GlobalId of the built model belongs to exactly one source copy. They do not compare `model_global_id` with `global_id` (#376).

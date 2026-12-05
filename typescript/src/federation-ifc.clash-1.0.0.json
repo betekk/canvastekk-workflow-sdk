@@ -1,0 +1,202 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:canvastekk:federation:ifc.clash:1.0.0",
+  "title": "ifc.clash 1.0.0",
+  "description": "Tiled hard clashes with both source elements, the intersection shape, penetration, overlap volume and parallelism. Written by the federation clash node and read by the federation-check node. It carries the shared federation header and is written in canonical JSON.",
+  "type": "object",
+  "required": ["header", "units"],
+  "additionalProperties": false,
+  "properties": {
+    "header": {"$ref": "#/definitions/header"},
+    "units": {
+      "description": "The output, one record per unit of work, in rising unit_id order (the canonical writer sorts them). Units may run in any order and in any number of workers; two partial files for disjoint unit sets combine into the file one call would have written.",
+      "type": "array",
+      "items": {"$ref": "#/definitions/unit"}
+    }
+  },
+  "allOf": [
+    {
+      "description": "Names the artifact: the document is an ifc.clash file of version 1.0.0.",
+      "properties": {
+        "header": {
+          "type": "object",
+          "properties": {
+            "schema": {
+              "const": "ifc.clash"
+            },
+            "schema_version": {
+              "const": "1.0.0"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "header": {
+      "description": "Which schema the artifact follows, which files went into it and the one coordinate frame it is expressed in. A consumer accepts a hand-off only when its files and frame match its own run's.",
+      "type": "object",
+      "required": ["schema", "schema_version", "files", "frame"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {"description": "Label of the artifact schema this document follows, for example ifc.merge_plan.", "type": "string", "pattern": "^ifc\\.[a-z_]+$"},
+        "schema_version": {"description": "Version of the artifact schema. A minor version only adds members.", "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+        "files": {
+          "description": "The uploaded files in priority order: entry i is file i. File 0 has the highest priority and an earlier file always wins over a later one.",
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/definitions/file"}
+        },
+        "frame": {"$ref": "#/definitions/frame"}
+      }
+    },
+    "file": {
+      "description": "One uploaded file and its position in the priority order.",
+      "type": "object",
+      "required": ["priority", "file_id", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "priority": {"$ref": "#/definitions/priority"},
+        "file_id": {
+          "description": "Stored file ID of the upload: a positive integer or a non-empty string.",
+          "oneOf": [{"type": "integer", "minimum": 1}, {"type": "string", "minLength": 1}]
+        },
+        "sha256": {"$ref": "#/definitions/sha256"}
+      }
+    },
+    "priority": {"description": "Position of a file in the priority order: its index in header.files, from 0. The priority of a copy is the priority of its source file.", "type": "integer", "minimum": 0},
+    "sha256": {"description": "SHA-256 of the source file as uploaded, 64 lowercase hex characters. Provenance names the source file, never a derived store.", "type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "frame": {
+      "description": "The run frame: the one coordinate frame every comparison uses. It is file 0's engineering frame, in metres, shifted by one origin; every coordinate in the artifact is expressed in it.",
+      "type": "object",
+      "required": ["length_unit", "origin_m", "crs", "files"],
+      "additionalProperties": false,
+      "properties": {
+        "length_unit": {"description": "Unit of every coordinate in the artifact.", "const": "m"},
+        "origin_m": {
+          "description": "The run origin [x, y, z] in metres, in file 0's engineering frame: file 0's model bounding-box centre rounded to 1 m. A run-frame coordinate plus origin_m is a file 0 engineering coordinate.",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {"type": "number"}
+        },
+        "crs": {"$ref": "#/definitions/crs"},
+        "files": {
+          "description": "One entry per file of header.files, in the same priority order.",
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/definitions/file_alignment"}
+        }
+      }
+    },
+    "crs": {
+      "description": "Coordinate reference system as the file declares it (for example an EPSG code), or null when the file is not georeferenced.",
+      "oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]
+    },
+    "file_alignment": {
+      "description": "How one file maps into the run frame.",
+      "type": "object",
+      "required": ["unit_scale", "crs", "alignment", "alignment_reason"],
+      "additionalProperties": false,
+      "properties": {
+        "unit_scale": {"description": "Metres per unit of the file's own length unit. A ratio, so the canonical writer does not round it.", "type": "number", "exclusiveMinimum": 0},
+        "crs": {"$ref": "#/definitions/crs"},
+        "alignment": {"$ref": "#/definitions/alignment"},
+        "alignment_reason": {
+          "description": "Why the file has this alignment. run_frame: file 0, whose engineering frame is the run frame (the identity). georeferenced: file 0 and file i are both georeferenced with the same CRS and map scale, so the alignment is M(0) inverse times M(i). shared_frame: neither file is georeferenced, so file i is assumed to share file 0's engineering frame (the identity). transform_input: a user-supplied transform replaced the computed alignment. crs_mismatch: no alignment; the file is excluded because the files differ in georeferencing, CRS or map scale.",
+          "type": "string",
+          "enum": ["run_frame", "georeferenced", "shared_frame", "transform_input", "crs_mismatch"]
+        }
+      }
+    },
+    "alignment": {
+      "description": "A rigid transform: a point p of the file's engineering frame becomes rotation times p plus translation_m in the run frame. Null when the file is excluded.",
+      "type": ["object", "null"],
+      "required": ["rotation", "translation_m"],
+      "additionalProperties": false,
+      "properties": {
+        "rotation": {"$ref": "#/definitions/rotation"},
+        "translation_m": {"description": "Translation [x, y, z] in metres.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}
+      }
+    },
+    "rotation": {
+      "description": "A 3x3 row-major rotation matrix. Unitless, so the canonical writer does not round it.",
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}
+    },
+    "unit_id": {"description": "Id of the unit of work whose facts the record holds. file:<i>: file i on its own. step:<k>/within: element pairs inside file k. step:<k>/across:<i>: pairs between file i and file k, with i below k. The last two may end in /tile:<t> for one spatial cell. Indexes are decimal without leading zeros.", "type": "string", "pattern": "^(file:(0|[1-9][0-9]*)|step:(0|[1-9][0-9]*)/(within|across:(0|[1-9][0-9]*))(/tile:(0|[1-9][0-9]*))?)$"},
+    "step": {"description": "Step label: the file whose step the unit belongs to (file k on its own, and against each earlier file). Equals the step index in unit_id.", "type": "integer", "minimum": 0},
+    "scope": {
+      "description": "file: one file's own facts. within: element pairs inside one file. across: pairs between two files.",
+      "type": "string",
+      "enum": ["file", "within", "across"]
+    },
+    "global_id": {"description": "IFC GlobalId: 22 base64 characters.", "type": "string", "pattern": "^[0-3][0-9A-Za-z_$]{21}$"},
+    "step_id": {"description": "STEP id of the element in its source file: the number after # of its entity.", "type": "integer", "minimum": 1},
+    "ifc_class": {"description": "IFC class name of the element, for example IfcWall.", "type": "string", "pattern": "^Ifc[A-Za-z0-9]+$"},
+    "unit": {
+      "description": "Clash facts from one spatial tile of a within or across unit.",
+      "type": "object",
+      "required": ["unit_id", "step", "scope", "clashes"],
+      "additionalProperties": false,
+      "properties": {
+        "unit_id": {"$ref": "#/definitions/unit_id"},
+        "step": {"$ref": "#/definitions/step"},
+        "scope": {"type": "string", "enum": ["within", "across"]},
+        "clashes": {
+          "description": "Clashing pairs in the tile, after filtering and in a stable order; empty when no pair clashes.",
+          "type": "array",
+          "items": {"$ref": "#/definitions/clash"}
+        }
+      },
+      "allOf": [
+        {
+          "if": {"type": "object", "properties": {"scope": {"const": "within"}}, "required": ["scope"]},
+          "then": {"type": "object", "properties": {"unit_id": {"type": "string", "pattern": "^step:(0|[1-9][0-9]*)/within/tile:(0|[1-9][0-9]*)$"}}}
+        },
+        {
+          "if": {"type": "object", "properties": {"scope": {"const": "across"}}, "required": ["scope"]},
+          "then": {"type": "object", "properties": {"unit_id": {"type": "string", "pattern": "^step:(0|[1-9][0-9]*)/across:(0|[1-9][0-9]*)/tile:(0|[1-9][0-9]*)$"}}}
+        }
+      ]
+    },
+    "clash": {
+      "description": "One clashing pair and its overlap facts in the run frame.",
+      "type": "object",
+      "required": ["elements", "clash_type", "intersection", "penetration_mm", "overlap_volume_m3", "parallel"],
+      "additionalProperties": false,
+      "properties": {
+        "elements": {
+          "description": "The two source elements. In an across unit, the element from the earlier file comes first and the element from the step's file comes second.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {"$ref": "#/definitions/source_element"}
+        },
+        "clash_type": {"description": "Version 1 reports hard clashes, where solids occupy the same space.", "const": "hard"},
+        "intersection": {
+          "description": "The shape of the overlap: protrusion, pierce, or full containment.",
+          "enum": ["protrusion", "pierce", "contained"]
+        },
+        "penetration_mm": {"description": "Surface crossing penetration depth in millimetres. May be null for full containment, which can be found without a crossing.", "type": ["number", "null"], "minimum": 0},
+        "overlap_volume_m3": {"description": "Estimated volume occupied by both elements, in cubic metres.", "type": "number", "minimum": 0},
+        "parallel": {"description": "True when the elements' principal axes are parallel within five degrees, regardless of sign.", "type": "boolean"}
+      },
+      "if": {"type": "object", "properties": {"intersection": {"enum": ["protrusion", "pierce"]}}, "required": ["intersection"]},
+      "then": {"type": "object", "properties": {"penetration_mm": {"type": "number"}}}
+    },
+    "source_element": {
+      "description": "One element in its original uploaded IFC file, before any merge or GlobalId rename.",
+      "type": "object",
+      "required": ["priority", "global_id", "step_id"],
+      "additionalProperties": false,
+      "properties": {
+        "priority": {"$ref": "#/definitions/priority"},
+        "global_id": {"$ref": "#/definitions/global_id"},
+        "step_id": {"$ref": "#/definitions/step_id"}
+      }
+    }
+  }
+}
