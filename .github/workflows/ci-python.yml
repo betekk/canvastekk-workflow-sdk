@@ -6,12 +6,16 @@ on:
     paths:
       - 'python/**'
       - '.agents/skills/**'
+      # tests/test_release_publish_guard.py runs a step of this workflow
+      - '.github/workflows/release.yml'
       - '.github/workflows/ci-python.yml'
   pull_request:
     branches: [dev]
     paths:
       - 'python/**'
       - '.agents/skills/**'
+      # tests/test_release_publish_guard.py runs a step of this workflow
+      - '.github/workflows/release.yml'
       - '.github/workflows/ci-python.yml'
 
 defaults:

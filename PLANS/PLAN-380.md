@@ -15,8 +15,8 @@
 |---|---|---|---|
 | `.github/workflows/release.yml` — publish job gains one exact-SHA assertion (push events: the minted tag must point at the pushed commit) | Phase 1 audit; the tagger's `new_tag` / `new_version` / `is_release` outputs | every `dev` push (Release workflow); `release-verify/README.md` §CI release lane; `README.md` §Cutting a release; `ci-workflows.yml` actionlint | low: one guarded `if`; a wrong line fails the next authorized release only (PR runs never execute it) |
 | `.github/workflows/reusable-release.yml` — header comment only (why the tagger stays in-repo); no step, input or output changes | — | `release.yml` (its only caller, same-repository `uses:`); `scripts/check_action_pins.py`; `LEARNINGS/decisions/release-intent-fails-closed-on-label-lookup.md` | none: comments only |
-| `.github/workflows/ci-workflows.yml` — one step running the release contract check | `scripts/check_release_contract.py` | PR checks on `.github/workflows/**`; job name `lint-and-pins` unchanged | low |
-| `scripts/check_release_contract.py` (new, stdlib only) — pins AC1 as a static contract over the two release workflow files | — | `ci-workflows.yml`; the release PR review | low: a wrong pin reds the PR that breaks it, never a release |
+| `python/tests/test_release_publish_guard.py` (new) — runs the publish job's guard step in a scratch repository | Phase 1 guard | CI `lint-and-test` (Python 3.12 and 3.13), on `python/**` and on `release.yml` | low: one test file |
+| `.github/workflows/ci-python.yml` — one more triggering path (`release.yml`) | — | Python CI triggers; job names unchanged | low: a path entry |
 | `python/canvastekk_workflow_sdk/node_execution_response.py` — `WorkflowNodeHealthResponse.app_version` (optional, omitted when unset) | — | `/health` route (`workflow_node_app.py`); package-root export; `python/tests/test_request_response.py`, `test_rename_map.py` (name unchanged); every node host that serves `/health` through the SDK | medium: shared wire model; byte-identity while unset is the criterion |
 | `python/canvastekk_workflow_sdk/workflow_node_app.py` — the `/health` handler reads `CANVASTEKK_APP_VERSION` at request time; the factory signature is unchanged | the model field | every Python node host (no call-site change); `bootstrap.py`; `multi_node_router.py`; `release-verify/nodes/python_handler.py`; `examples/echo_node` | low: one route body; the env-at-request-time path is the existing `/manifest` `mode` precedent |
 | `python/tests/test_health_app_version.py` (new) | Phases 3 and 4 | CI `lint-and-test` (Python 3.12 and 3.13) | low |
@@ -66,38 +66,22 @@ Consumers inspected (2026-12-05, read-only):
     — **Consumers affected:** none
     — **Done:** Commit `837c9ab` on `feat/380` with the two workflow files, docs/decisions.md and this PLAN; the subject was shortened to 70 characters before anything referenced the commit; files: PLANS/PLAN-380.md; fixes: none
 
-### Phase 2: Release contract check (AC1 pinned where PR CI can see it)
-- [x] **2.1** Add `scripts/check_release_contract.py` (stdlib only, same shape as `scripts/check_action_pins.py`) asserting: `release.yml` triggers on `push` to `dev` plus `workflow_dispatch` only; the `release` job calls `./.github/workflows/reusable-release.yml` and no other job tags; the `publish` job `needs: [release]` and is gated on `is_release == 'true' && new_tag != ''`; it checks out `new_tag` and compares HEAD, the tag and `GITHUB_SHA`; the wheel, sidecar, tarball and report names equal today's; the compatibility gate step precedes every upload and publish step; `reusable-release.yml` is `workflow_call` only, wires `new_tag` / `new_version` / `is_release`, derives intent from the merged `dev` PR at the exact merge SHA and fails closed
-    — **Why:** a release cannot be exercised by a PR, so the only automated evidence for "unlabelled merges publish nothing, labelled merges publish the exact tag" is a contract over the workflow text
-    — **Done when:** `python3 scripts/check_release_contract.py` exits 0 on the Phase 1 tree and prints the number of contract points checked
-    — **Consumers affected:** `ci-workflows.yml`; release reviewers
-    — **Done:** Added scripts/check_release_contract.py (stdlib only, 38 contract points over both files); on this tree it exits 0 and prints `38 contract points checked, 0 broken`; against the `origin/dev` workflows it fails on exactly the two points Phase 1 added, and a missing file exits 1; files: scripts/check_release_contract.py; fixes: three checker bugs found by running it before trusting it (the trigger list omitted `workflow_dispatch`, fragments were not quote-normalized like the text, the order check counted one point per line)
-- [x] **2.2** Run the check from `ci-workflows.yml` as a new step after the action-pin check
-    — **Why:** the workflow-CI lane is the one that runs when `.github/workflows/**` changes; without the step nothing executes the check
-    — **Done when:** the job's step list ends with the new step calling the script; job name `lint-and-pins` is unchanged; actionlint exits 0 with shellcheck on `PATH`
-    — **Consumers affected:** PR checks on workflow changes
-    — **Done:** Added the step `Verify the release-labelled publishing contract` after the pin check in ci-workflows.yml, and the script's own path to the pull-request filter so a change to the contract runs the lane; job name `lint-and-pins` unchanged; actionlint 1.7.12 with shellcheck 0.9.0 exits 0 and every workflow file parses; files: .github/workflows/ci-workflows.yml; fixes: none
-- [x] **2.3** Mutation-check the script against throwaway copies of the two workflow files: drop the `is_release` clause, drop `new_tag != ''`, retarget `uses:` to an external repository, add a `release:` trigger, rename the tarball, move an upload above the compatibility gate, drop the exact-merge-SHA match in the intent lookup
-    — **Why:** a contract test that passes on its first run has only shown that nothing contradicts it (repo convention: mutation-check a first-time-green suite)
-    — **Done when:** every mutation exits 1 naming the broken contract point and the unmodified tree exits 0
-    — **Consumers affected:** none (evidence only)
-    — **Done:** 27 mutations over throwaway copies of both files: 26 killed (each exits 1 naming the broken point), 1 whitespace-only mutant equivalent by construction, 0 survivors; three early survivors were checker gaps and were fixed (asset and package names were pinned as "appears in the job" and are now pinned on the upload and install commands); the unmodified tree exits 0; files: none (harness and report under /tmp/opencode/380/p2); fixes: checker only
-- [x] **2.4** Commit Phase 2 as `test(release): pin release-labelled publishing as a workflow contract`
-    — **Why:** one reversible concern: the AC1 contract and its CI wiring
-    — **Done when:** `git show --stat HEAD` lists the script, `ci-workflows.yml` and this PLAN only
+### Phase 2: Focused regression for the exact-SHA guard
+- [x] **2.1** Add `python/tests/test_release_publish_guard.py`: read the publish job's guard step (`Assert HEAD is the tagged commit`) out of `release.yml` and run that script in a scratch repository tagged `v9.9.9`, pinning three cases: a push whose tag sits on the pushed commit passes, a push whose tag sits on another commit fails naming both SHAs, and a dispatch re-run from a later head passes
+    — **Why:** a pull request never runs a release, so the one release behaviour this ticket changes needs a regression that executes the real step script, not a reading of the workflow text
+    — **Done when:** the three cases pass, and a copy of the workflow with the guard removed, ignoring the event, comparing the wrong SHAs or reworded fails at least one case
+    — **Consumers affected:** the publish job's guard step
+    — **Done:** Added python/tests/test_release_publish_guard.py (3 cases); a throwaway teeth check on mutated copies of the workflow: the guard removed, comparing the wrong SHAs or reworded each fails the push-mismatch case, a guard that ignores the event fails the dispatch case; files: python/tests/test_release_publish_guard.py; fixes: none
+- [x] **2.2** Add `.github/workflows/release.yml` to the path lists of `ci-python.yml` so the regression runs when the guarded workflow changes
+    — **Why:** Python CI triggers on `python/**` only; without the path a pull request that edits only the release workflow would never execute the regression that guards it
+    — **Done when:** both path lists of `ci-python.yml` name the release workflow; job names are unchanged; actionlint with shellcheck exits 0
+    — **Consumers affected:** Python CI triggers (one more triggering path)
+    — **Done:** Added the path to the `push` and `pull_request` lists of ci-python.yml with a comment naming the test; job names unchanged; actionlint 1.7.12 with shellcheck 0.9.0 exits 0 and every action pin check passes; files: .github/workflows/ci-python.yml; fixes: none
+- [x] **2.3** Commit Phase 2 as `test(release): run the publish guard step in a scratch repository`
+    — **Why:** one reversible concern: the regression and its trigger
+    — **Done when:** `git show --stat HEAD` lists the test file, `ci-python.yml` and this PLAN only
     — **Consumers affected:** none
-    — **Done:** Commit `a92dec0` on `feat/380` with the script, `ci-workflows.yml` and this PLAN; files: PLANS/PLAN-380.md; fixes: none
-
-- [x] **2.5** Add `python/tests/test_check_release_contract.py` in the pattern of `test_check_action_pins.py`: the repository's two workflow files pass, a missing file is an error, and each of 25 mutations of a copy exits 1 naming its broken contract point
-    — **Why:** the mutation check in 2.3 lives in a scratch directory and dies with the session; the suite is where the pins stay able to fail
-    — **Done when:** the file passes under pytest; every mutation case is one parametrized id
-    — **Consumers affected:** CI `lint-and-test`
-    — **Done:** Added python/tests/test_check_release_contract.py: the repository's two workflow files pass, a missing file exits 1, and each of 25 mutations of a copy exits 1 naming its broken point (27 tests); files: python/tests/test_check_release_contract.py; fixes: none
-- [x] **2.6** Commit step 2.5 as `test(release): unit-test the release contract check`
-    — **Why:** one reversible concern: the contract check's own tests
-    — **Done when:** `git show --stat HEAD` lists the new test file and this PLAN only
-    — **Consumers affected:** none
-    — **Done:** Commit `7d6311f` on `feat/380` with the new test file and this PLAN; files: PLANS/PLAN-380.md; fixes: none
+    — **Done:** Commit on `feat/380` with the test file, `ci-python.yml` and this PLAN; files: PLANS/PLAN-380.md; fixes: none
 
 ### Phase 3: Python `app_version`
 - [x] **3.1** Add `app_version: str | None = None` to `WorkflowNodeHealthResponse`, declared after `version` (a plain nullable field: unset means absent on the wire, and the `/health` route makes the omission, step 3.2); update the docstring and add a supplied example beside the existing one
@@ -115,10 +99,11 @@ Consumers inspected (2026-12-05, read-only):
     — **Done when:** the new file passes and the full Python suite passes with `PYTHONPATH` on the worktree
     — **Consumers affected:** CI `lint-and-test`
     — **Done:** Added python/tests/test_health_app_version.py (14 cases at this commit: unconfigured keys and bytes, supplied order and bytes, three blank values, trimming, per-request read, three status cases, `/live` `/ready` `/manifest` byte-equal, served OpenAPI properties, mounted node with unchanged root, bootstrap factories); full Python suite 2259 passed with `PYTHONPATH` on the worktree (ruff clean); files: python/tests/test_health_app_version.py; fixes: one assertion of mine (the served document sorts keys inside `examples`)
-- [ ] **3.4** Commit Phase 3 as `feat(health): optional app_version in the Python node health response`
+- [x] **3.4** Commit Phase 3 as `feat(health): optional app_version in the Python node health response`
     — **Why:** one reversible concern: the Python side of the field
     — **Done when:** `git show --stat HEAD` lists the two Python source files, the new test file and this PLAN only
     — **Consumers affected:** none
+    — **Done:** Commit `3c555d4` on `feat/380` with the two Python source files, the new test file and this PLAN; files: PLANS/PLAN-380.md; fixes: none
 
 ### Phase 4: TypeScript mirror
 - [x] **4.1** Add `app_version: z.string().optional()` to `WorkflowNodeHealthResponseSchema` (`.optional()` outermost, no transform); in the `/health` handler read `process.env.CANVASTEKK_APP_VERSION` at request time, trimmed, empty as unset, and emit the key only when resolved, after `version`; `CreateNodeAppOptions` is unchanged
@@ -131,10 +116,11 @@ Consumers inspected (2026-12-05, read-only):
     — **Done when:** vitest passes the new file; `tsc -p tsconfig.tests.json` passes the fixture
     — **Consumers affected:** CI `typecheck-test-build`
     — **Done:** Added typescript/tests/app-health-version.test.ts (13 cases: unconfigured keys and bytes, supplied order and bytes, three blank values, trimming, per-request read, three status cases, `/live` `/ready` `/manifest` byte-equal, the schema parse, a mounted node with the unchanged root) and typescript/tests/workflow-node-health-fixture.ts listed in tsconfig.tests.json; the fixture fails TS2741 when `app_version` is made required and passes when restored; the source-text parity pin was added to python/tests/test_health_app_version.py; vitest 1261 passed and 1 skipped of 1262, `tsc -p tsconfig.tests.json` 0, eslint 0, tsup build 0; files: typescript/tests/app-health-version.test.ts, typescript/tests/workflow-node-health-fixture.ts, typescript/tsconfig.tests.json, python/tests/test_health_app_version.py; fixes: one unused import caught by eslint
-- [ ] **4.3** Commit Phase 4 as `feat(health): TypeScript mirror of the optional app_version`
+- [x] **4.3** Commit Phase 4 as `feat(health): TypeScript mirror of the optional app_version`
     — **Why:** one reversible concern: the TypeScript side of the field
     — **Done when:** `git show --stat HEAD` lists the two TypeScript source files, the two new test files, `tsconfig.tests.json` and this PLAN only
     — **Consumers affected:** none
+    — **Done:** Commit `efc6694` on `feat/380` with the two TypeScript source files, the two new test files, `tsconfig.tests.json`, the Python parity pin (step 4.2) and this PLAN; files: PLANS/PLAN-380.md; fixes: none
 
 ### Phase 5: Consumer contract in the release compatibility gate
 - [x] **5.1** Add `body_keys_exact` to `release-verify/contract_fixtures.py`: the JSON body's key set must equal the listed set (order-free); record the observed sorted key list so a later key-set change is a `CONTRACT_CHANGE` between releases
@@ -147,10 +133,11 @@ Consumers inspected (2026-12-05, read-only):
     — **Done when:** the suite loads (28 cases become 29, 2 configs become 3); `python/tests/test_release_verify.py` passes; `release-verify/README.md` states the new expectation, config and counts
     — **Consumers affected:** CI `release-verify.yml`; the release lane (one more boot per leg)
     — **Done:** Fixture suite is schema 2 with 29 cases and 3 configs: `body_keys_exact` on `health-probe` (the four unconfigured keys), config `appversion` (the `guarded` environment plus `CANVASTEKK_APP_VERSION=9.9.9`, `auth: api-key`) with case `health-app-version`; the comparator test built from real bodies shows the older baseline failing that pin and the candidate passing it as `IMPROVEMENT` on both languages with verdict `pass`; release-verify/README.md documents the expectation, the config and the counts; files: release-verify/fixtures/http-contract-cases.json, python/tests/test_release_verify.py, release-verify/README.md; fixes: none
-- [ ] **5.3** Commit Phase 5 as `test(release-verify): exact health key-set pins and the supplied app version`
+- [x] **5.3** Commit Phase 5 as `test(release-verify): exact health key-set pins and the supplied app version`
     — **Why:** one reversible concern: the compatibility gate's fixtures
     — **Done when:** `git show --stat HEAD` lists `contract_fixtures.py`, the fixture JSON, `test_release_verify.py`, `release-verify/README.md` and this PLAN only
     — **Consumers affected:** none
+    — **Done:** Commit `5fd8550` on `feat/380` with `contract_fixtures.py`, `runner.py` (the config's auth, which the third config needed), the fixture JSON, `test_release_verify.py`, `release-verify/README.md` and this PLAN; files: PLANS/PLAN-380.md; fixes: none
 
 ### Phase 6: Documentation
 - [x] **6.1** Document the field where its readers look: `CANVASTEKK_APP_VERSION` in the deployer table of `examples/deployment/README.md`; the variable and the supplied body beside the health response in `python/README.md` and `typescript/README.md`; a short "Deployed app version in health" note in `docs/EXTERNAL-AUTHOR-GUIDE.md`; one pointer sentence in the root `README.md` beside "Cutting a release" naming the in-repo tagger decision
@@ -158,35 +145,41 @@ Consumers inspected (2026-12-05, read-only):
     — **Done when:** every name and snippet in the new text exists in both SDKs (the snippets run); the grep over the five files finds each entry
     — **Consumers affected:** node authors; deployers
     — **Done:** Added the deployer row to examples/deployment/README.md; a "Deployed App Version in Health" section with a runnable snippet in python/README.md and typescript/README.md (plus the environment-table row there); "Report the deployed version" in docs/EXTERNAL-AUTHOR-GUIDE.md; one sentence under "Kubernetes Health Probes" and two paragraphs under "Cutting a release" ("Exact tag and SHA", "One tagger, in this repository") in README.md; both snippets were run against the quickstart node over real HTTP (uvicorn on 8001, node on 8000 through `createWorkflowNodeApp`) and the served body equals the documented line; files: README.md, python/README.md, typescript/README.md, examples/deployment/README.md, docs/EXTERNAL-AUTHOR-GUIDE.md; fixes: the TypeScript snippet was rewritten onto `createWorkflowNodeApp` after the first draft did not start (the README's own quickstart calls the async `createApp()` and exports a Promise; pre-existing, not changed here)
-- [ ] **6.2** Commit Phase 6 as `docs(health): document CANVASTEKK_APP_VERSION`
+- [x] **6.2** Commit Phase 6 as `docs(health): document CANVASTEKK_APP_VERSION`
     — **Why:** docs ride their own commit so they can be dropped or cherry-picked alone
     — **Done when:** `git show --stat HEAD` lists the five documentation files and this PLAN only
     — **Consumers affected:** none
+    — **Done:** Commit `da2394a` on `feat/380` with the five documentation files and this PLAN; files: PLANS/PLAN-380.md; fixes: none
 
 ### Phase 7: Verification and handoff
-- [ ] **7.1** Snapshot-diff the unconfigured routes through the `origin/dev` package and the branch (Python in-process against a base extract; TypeScript against the `tsup` build of a base extract): raw bodies of `/health`, `/ready`, `/live`, `/metrics`, `/manifest` and the served OpenAPI document
+- [x] **7.1** Snapshot-diff the unconfigured routes through the `origin/dev` package and the branch (Python in-process against a base extract; TypeScript against the `tsup` build of a base extract): raw bodies of `/health`, `/ready`, `/live`, `/metrics`, `/manifest` and the served OpenAPI document
     — **Why:** "preserve health behaviour when no version was supplied" says "today's bytes"; tests written after the change only show the new tree passing
     — **Done when:** after the harness proves path-independence (a base copy against a second base copy is identical), base and branch differ only in the OpenAPI document, which gains `app_version`
     — **Consumers affected:** none (evidence only)
-- [ ] **7.2** Run `release-verify/runner.py --self-check-incompatibility` with a candidate built from the branch against the latest published release
+    — **Done:** Python: 13 files per run (/tmp/opencode/380/harness/py_snapshot.py, run with `python -P` from a neutral directory with the tree at `sys.path[0]` and its path printed); harness self-check identical across two base extracts; base and branch: all 10 route-body files byte-identical (`/health`, `/live`, `/ready`, `/manifest`, `/metrics` of a plain node; `/health`, `/ready`, `/live` of a degraded node); the three differing files differ only by `app_version`: the served OpenAPI (one component, `WorkflowNodeHealthResponse`: the four shared properties identical, `required` unchanged, the new property, its description and a second example; `paths` equal), the model's JSON schema, and a direct `model_dump` of an unsupplied model, which now carries `"app_version": null` (not the wire). TypeScript: 8 files per run against the `tsup` build of each extract (`ts_snapshot.mjs`, real HTTP on an ephemeral port); harness self-check identical; base and branch identical; files: none (harness under /tmp/opencode/380/harness, outputs under /tmp/opencode/380/out); fixes: the first Python comparison imported the worktree package for both trees (cwd on `sys.path`), so the harness was rewritten to run with `-P` from a neutral directory
+- [x] **7.2** Run `release-verify/runner.py --self-check-incompatibility` with a candidate built from the branch against the latest published release
     — **Why:** this is the publication gate's own verdict on consumer compatibility, run before a release depends on it
     — **Done when:** the verdict is `pass`; `health-app-version` reports `IMPROVEMENT` on both languages (baseline lacks the field, candidate serves it); no `REGRESSION`, `CONTRACT_CHANGE` or `EXPECTATION_UNMET`; the self-check fails the injected incompatibility
     — **Consumers affected:** the PR's `release-verify` job; the release lane
-- [ ] **7.3** Verify a Python node host locally: export `canvastekk-workflow-nodes` `apps/python` at its `origin/dev` into scratch, install the candidate wheel built from the branch in place of its pinned release, boot the gateway and read `/health` and a mounted node's `/health` with and without `CANVASTEKK_APP_VERSION`, then invoke one mounted node
+    — **Done:** `release-verify/runner.py --self-check-incompatibility` on this tree (candidate built from source, 0.54.0) against v1.19.1 (wheel sha256 verified): 4 legs x 3 configs, 116/116 case runs executed, 114 passed pins; verdict PASS with fail=0, warn=0, info=4, the four being two `IMPROVEMENT` for `health-app-version` (python and typescript: baseline fails, candidate passes) and two pre-existing `KNOWN_EXCEPTION_PINNED`; `health-probe` passes on all four legs; the self-check fails the injected incompatibility; files: none (report under /tmp/opencode/380/rv/report); fixes: none
+- [x] **7.3** Verify a Python node host locally: export `canvastekk-workflow-nodes` `apps/python` at its `origin/dev` into scratch, install the candidate wheel built from the branch in place of its pinned release, boot the gateway and read `/health` and a mounted node's `/health` with and without `CANVASTEKK_APP_VERSION`, then invoke one mounted node
     — **Why:** acceptance criterion 3 asks for install and health with an existing Python node host; what cannot run locally is reported as a concrete blocker
     — **Done when:** the gateway boots on the candidate wheel; the mounted node's health carries `app_version` only when the variable is set; one `/execute` answers `pass`; or the report names the exact failing step
     — **Consumers affected:** none (evidence only)
-- [ ] **7.4** Verify a TypeScript consumer locally: export `canvastekk-ifc-service-app` `apps/node` at its `origin/dev` into scratch, install the candidate tarball in place of its pinned release, run its typecheck and its `/health` tests, then boot its app and read `/health` with and without the variable
+    — **Done:** canvastekk-workflow-nodes `apps/python` at `3143b7fe` exported to scratch and installed from its own `poetry.lock` on Python 3.14.8 with only the SDK dependency pointed at the candidate wheel the gate compared (the host venv resolves `canvastekk_workflow_sdk` 0.54.0 from its site-packages); the gateway boots with 49 of 49 handlers mounted and no load failure; unsupplied `/nodes/echo/health` is `{"status":"healthy","node_id":"echo-v1.1.3","version":"1.1.3","checks":{}}`; with `CANVASTEKK_APP_VERSION=1.8.0` that route and `/nodes/calculator/health` carry `"app_version":"1.8.0"` after `version`; `POST /nodes/echo/execute` answers `pass` through the host's static-key auth; the gateway's own root `/health` (`status`, `nodes_mounted`) is the host's route and does not change; files: none (export under /tmp/opencode/380/cwn); fixes: none
+- [x] **7.4** Verify a TypeScript consumer locally: export `canvastekk-ifc-service-app` `apps/node` at its `origin/dev` into scratch, install the candidate tarball in place of its pinned release, run its typecheck and its `/health` tests, then boot its app and read `/health` with and without the variable
     — **Why:** acceptance criterion 3 asks the same for a TypeScript consumer
     — **Done when:** typecheck and the three health test files pass against the candidate; the served `/health` carries `app_version` only when the variable is set; or the report names the exact failing step
     — **Consumers affected:** none (evidence only)
-- [ ] **7.5** Check the engine proxy contract read-only: validate both health shapes through the engine's `NodeHealthResponse` at its `origin/dev` and confirm the additive key passes through and the unconfigured shape validates as before
+    — **Done:** canvastekk-ifc-service-app `apps/node` at `7ff447cb` (no change under `apps/node` up to the later `origin/dev` `ddb2133`) exported to scratch, `npm ci` from its lock, then the candidate tarball swapped in (`@betekk/canvastekk-workflow-sdk` 0.54.0, exports map unchanged); the consumer's `npm run typecheck` exits 0; its three `/health` test files pass (18 tests) and its full suite passes (22 files, 139 tests); its real `src/server.ts` serves `/health` as `{"status":"healthy","node_id":"ifc-to-fragments-v1.2.7","version":"1.2.7","checks":{"wasm_available":true}}` unsupplied, and with `"app_version":"1.7.0"` after `version` when supplied; files: none (export under /tmp/opencode/380/ifc); fixes: none
+- [x] **7.5** Check the engine proxy contract read-only: validate both health shapes through the engine's `NodeHealthResponse` at its `origin/dev` and confirm the additive key passes through and the unconfigured shape validates as before
     — **Why:** the engine is the consumer between the node and the frontend; its model is the contract a paraphrase could drift from
     — **Done when:** `extra_fields` contains `app_version` for the supplied shape and is empty for the unconfigured shape
     — **Consumers affected:** none (evidence only)
+    — **Done:** The engine's real `NodeHealthResponse` (`schemas/api/nodes.py` at `origin/dev` `f09ad45cf`, imported from an export with the engine's interpreter): `extra="allow"`; the unconfigured shape validates with extras `checks`, `node_id`, `version`, as before, and the supplied shape validates with `app_version` added, so the key reaches the frontend with no engine change. Observed, independent of this change and not fixed here: the engine's `HealthStatus` is `Literal["healthy", "unhealthy"]` (`models/types.py:18`) and rejects the SDK's `degraded`, while `check_node_health` (`router.py:647`) catches httpx errors only; reported to the main session; files: none (export under /tmp/opencode/380/engine); fixes: my first assertion expected no extras (the engine types only `status`)
 - [ ] **7.6** Run the ticket exit gate with the CI commands and record the memo under `## Trace`; the Phase 7 ticks and the memo ride the next PLAN-touching commit, never an amend
     — **Why:** the exit gate is full and unconditional; a memo cannot cite the commit that carries it
-    — **Done when:** ruff, pytest, both tsc runs, eslint, vitest, the tsup build, `scripts/pack-test.sh`, the skill-mirror `diff -r`, actionlint with shellcheck, `check_action_pins.py` and `check_release_contract.py` exit 0; `## Trace` carries the `GATE <short-sha> tier=full` line
+    — **Done when:** ruff, pytest, both tsc runs, eslint, vitest, the tsup build, `scripts/pack-test.sh`, the skill-mirror `diff -r`, actionlint with shellcheck, `check_action_pins.py` exit 0; `## Trace` carries the `GATE <short-sha> tier=full` line
     — **Consumers affected:** the PR's gate citation
 
 ## Technical Notes
@@ -210,7 +203,7 @@ Consumers inspected (2026-12-05, read-only):
 ## Risks & Mitigation
 - **A supplied value changes an unconfigured response** → the key is omitted by the `/health` route in Python and by object construction in TypeScript, pinned by exact-key-set tests in both SDKs, the fixture suite and the 7.1 snapshot diff, which also covers the served OpenAPI document.
 - **A consumer rejects the new key** → the engine proxy is `extra="allow"` (inspected at `origin/dev`); the release compatibility gate compares the candidate against the published release over HTTP before anything is uploaded.
-- **A contract pin is too brittle for routine workflow edits** → it pins behaviour (gate expression, names, order), not formatting; a deliberate change updates the pin in the same PR, and the mutation check (2.3) proves each pin can fail.
+- **The regression finds the step by its name** → renaming the step makes the test error instead of silently testing another block, and the teeth check proves each guard mutation fails a case.
 - **The exact-SHA assertion breaks a recovery re-run** → it applies to `push` events only; dispatch re-runs keep today's behaviour, shown by the 1.3 dry-run.
 - **A TypeScript typed literal gains a required key** → `app_version` is `.optional()` with no transform; `workflow-node-health-fixture.ts` compiles a literal without it under `tsc -p tsconfig.tests.json`.
 - **A consumer gate strict on SDK warnings turns red** → this change adds no warning; the handler reads one variable silently.
@@ -225,3 +218,6 @@ Consumers inspected (2026-12-05, read-only):
 - Step 4 note: GitHub issue — the start transition is a no-op; the ticket stays open through this run (push, PR and close stay with the main session).
 - LOG, Phase 3 (2026-12-05): step 3.1 was replanned before implementation finished. The draft used the manifest's wrap `model_serializer` to omit an unset `app_version`; a base-vs-branch comparison of the served OpenAPI document (run from a neutral directory with `python -P` after a first attempt imported the worktree package for both trees) showed the branch serving `WorkflowNodeHealthResponse` as `{"type": "object", "additionalProperties": true}` while the base listed all four properties. A probe on FastAPI 0.162.4 / pydantic 2.14.1 compared three mechanisms: the route flag keeps every property and omits the key; the wrap serializer returning a dict erases the properties; the wrap serializer annotated `-> Self` raises `LookupError` in schema generation. The route flag is used, and the served schema is pinned by a test.
 - LOG, Phase 2 (2026-12-05): the 2.3 mutation check found three gaps in the first draft of the contract check (asset and package names pinned as "appears in the job"); they are now pinned on the upload and install commands. The surviving mutation harness was then promoted into `python/tests/test_check_release_contract.py` (new step 2.5), following `test_check_action_pins.py`.
+- `GATE 8ff03d9 tier=full lint=t(py ruff 3.12+3.13, ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2275 x2, ts 1262) e2e=n.a` (re-gate after review round 1; release-verify on the same tree: PASS, 116/116 executed, self-check OK. Superseded: the tree changed again below).
+- Step 9 follow-up (parent diff review of `8ff03d9`, 2026-12-05): the release contract check first built for Phase 2 (`scripts/check_release_contract.py`, 38 text points parsed out of both workflow files, its 25-mutation pytest suite and a Workflow CI step) was judged too broad and brittle for the one release behaviour this ticket changes, and able to give false assurance when indentation or snippets elsewhere in the files move. It is dropped with its wiring in `eb14a1d` (`ci-workflows.yml` is back to its `origin/dev` content); workflow lint and pins are unchanged. In its place is the focused regression in Phase 2 above, rewritten to the final design; the earlier text is in the branch history at `a92dec0` and `7d6311f`.
+- Integration finding (parent diff review; confirmed at source; for the main session, not this PR): the shared deploy wiring sets `APP_VERSION` on the runner only (betekk-gha `v1.34.0`, `reusable-deploy-lambda.yml:371,375`), `build-push/action.yml` has no input that carries it into the image, and the workflow-nodes `apps/python/Dockerfile` at `3143b7fe` declares only `PYTHONDONTWRITEBYTECODE` and `PYTHONUNBUFFERED` (nothing under that repository's `.github` mentions `APP_VERSION` or build arguments). Nothing forwards the version into the container, so `CANVASTEKK_APP_VERSION` stays unset on deployed nodes until the runtime wiring lands (workflow-nodes#812, shared release infrastructure). The SDK side is ready and was verified locally in 7.3.
