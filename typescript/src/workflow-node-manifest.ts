@@ -395,9 +395,12 @@ const WorkflowNodeManifestObjectSchema = z
     /**
      * Node profile (#371), or absent. Unset (or `null`, Python's `None`) leaves no key at
      * all, so every serialization of a parsed manifest is byte-identical to before the
-     * field existed.
+     * field existed. The trailing `optional()` keeps the key optional in the inferred
+     * type; a transformed field alone makes it required (`tests/workflow-node-profile-fixture.ts`).
      */
-    profile: WorkflowNodeProfileSchema.nullish().transform((value) => value ?? undefined),
+    profile: WorkflowNodeProfileSchema.nullish()
+      .transform((value) => value ?? undefined)
+      .optional(),
   })
   .transform((data, ctx) => {
     const { id: _id, ...rest } = data;

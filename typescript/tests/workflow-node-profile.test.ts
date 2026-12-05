@@ -93,7 +93,7 @@ describe("node profile (#371)", () => {
     expect(resp.body).not.toHaveProperty("profile");
   });
 
-  it.each([
+  it.each<{ profile: string; overrides: Overrides; broken: string }>([
     { profile: "check", overrides: { checks: null, input_schema: PLAIN_INPUTS }, broken: "needs a non-empty 'checks' map" },
     { profile: "check", overrides: { output_schema: PLAIN_OUTPUTS }, broken: "needs a 'result_file' output" },
     {
@@ -112,21 +112,21 @@ describe("node profile (#371)", () => {
       broken: "needs a 'result_file' output; must not judge (found x-verdict marks and a 'checks' map)",
     },
     { profile: "advisory", overrides: {}, broken: "must not judge (found x-verdict marks and a 'checks' map)" },
-  ])<{ profile: string; overrides: Overrides; broken: string }>(
+  ])(
     "refuses a manifest at build: $profile $broken (AC2)",
     ({ profile, overrides, broken }) => {
       expect(problemsOf({ ...FULL, profile, ...overrides })).toContain(`Node profile '${profile}' is invalid: ${broken}`);
     },
   );
 
-  it.each([
+  it.each<{ profile: WorkflowNodeProfile; overrides: Overrides }>([
     { profile: "check", overrides: {} },
     { profile: "analysis", overrides: { checks: null, input_schema: PLAIN_INPUTS, output_schema: PLAIN_OUTPUTS } },
     { profile: "merge", overrides: { checks: null, input_schema: PLAIN_INPUTS } },
     { profile: "advisory", overrides: { checks: null, input_schema: PLAIN_INPUTS } },
     { profile: "transform", overrides: { checks: null, input_schema: PLAIN_INPUTS } },
     { profile: "transfer", overrides: {} },
-  ])<{ profile: WorkflowNodeProfile; overrides: Overrides }>("builds each profile with a conforming manifest: $profile (AC2)", ({ profile, overrides }) => {
+  ])("builds each profile with a conforming manifest: $profile (AC2)", ({ profile, overrides }) => {
     expect(manifest(FULL, { profile, ...overrides }).profile).toBe(profile);
   });
 

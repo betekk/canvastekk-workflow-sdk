@@ -110,7 +110,7 @@ def test_manifest_without_profile_serializes_as_before() -> None:
         manifest = _manifest(base)
         assert manifest.profile is None
         data = manifest.to_dict()
-        assert list(data) == [key for key in MANIFEST_KEYS if key in data]
+        assert list(data) == (MANIFEST_KEYS if base is FULL else [key for key in MANIFEST_KEYS if key in data])
         for form in (data, manifest.model_dump(), json.loads(manifest.model_dump_json())):
             assert "profile" not in form
         assert "profile" not in json.dumps(build_workflow_node_registry_payload(manifest))

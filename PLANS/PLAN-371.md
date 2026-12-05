@@ -5,9 +5,9 @@
 **Base**: dev (`572b1ab`, SDK v1.18.0)
 
 ## Acceptance Criteria
-- [ ] A manifest without `profile` serializes byte-identically to today.
-- [ ] Each profile's must and must-not rules raise at manifest build.
-- [ ] Python and TypeScript SDKs both support the field.
+- [x] A manifest without `profile` serializes byte-identically to today.
+- [x] Each profile's must and must-not rules raise at manifest build.
+- [x] Python and TypeScript SDKs both support the field.
 
 ## Dependency & Consumer Map
 
@@ -103,18 +103,21 @@ Consumers inspected (2026-12-05, read-only):
     — **Done:** Commit on `feat/371` with the five documentation files and this PLAN; files: PLANS/PLAN-371.md; fixes: none
 
 ### Phase 4: Verification and handoff
-- [ ] **4.1** Snapshot-diff a profile-less corpus (the two manifests of the Python test plus every manifest literal under `examples/` and `release-verify/`) through the `origin/dev` package and the branch: `to_dict`, `model_dump_json`, the registration payload and the served `/manifest`
+- [x] **4.1** Snapshot-diff a profile-less corpus (the two manifests of the Python test plus every manifest literal under `examples/` and `release-verify/`) through the `origin/dev` package and the branch: `to_dict`, `model_dump_json`, the registration payload and the served `/manifest`
     — **Why:** criterion 1 says "today"; a test written after the change only shows the new tree passing, so the bytes must come from both trees
     — **Done when:** the two snapshot directories are identical (`diff -r` empty) after the same run on the untouched tree proved the harness (an empty diff against itself)
     — **Consumers affected:** none
-- [ ] **4.2** Run the manifest schema stability check the way `ci-python.yml` does (dump `origin/dev` and the branch, then diff)
+    — **Done:** Python: 17 manifests x 8 forms plus 4 handler-served manifests plus the model JSON schema = 140 files per run (`/tmp/opencode/371/snap/py_snapshot.py`, run with `python -P` and `PYTHONPATH` on the `origin/dev` extract, on a second copy of that extract, and on the branch); harness self-check identical; base and branch differ in one file only, `model_json_schema.json`, which gains the `profile` property. TypeScript: 16 manifests x 5 forms = 80 files per run (`ts_snapshot.mjs` against the `tsup` build of the `origin/dev` extract, of its second copy, and of the branch); harness self-check identical; base and branch identical. Forms: `to_dict`, `model_dump_json`, registry payload, export, OpenAPI, CLI validate and probe reports, served `/manifest` (Python: both SDKs; TypeScript: parsed manifest, payload, export, probe, served `/manifest`); files: none (scratch scripts under /tmp/opencode/371/snap, outputs under /tmp/opencode/371); fixes: two script bugs (a test module import the base SDK cannot resolve; a manifest with marks attached to a plain node class)
+- [x] **4.2** Run the manifest schema stability check the way `ci-python.yml` does (dump `origin/dev` and the branch, then diff)
     — **Why:** the PR triggers the `schema-stability` job because `workflow_node_manifest.py` changes; the result decides the `major` label question before the PR exists
     — **Done when:** the diff reports one `ADDITIVE` change (`optional field 'profile' added` on `WorkflowNodeManifest`) and no `BREAKING` change
     — **Consumers affected:** the PR's `schema-stability` job
-- [ ] **4.3** Run the ticket exit gate with the CI commands and record the memo under `## Trace`; the Phase 4 ticks and the memo ride the next PLAN-touching commit (Step 9), never an amend
+    — **Done:** `schema-base.json` dumped through the `origin/dev` extract and `schema-pr.json` through the branch with the unchanged `scripts/check_schema_stability.py`; the diff reports `ADDITIVE WorkflowNodeManifest: optional field 'profile' added` and no breaking change, so the PR needs no `major` label; files: none (scratch outputs under /tmp/opencode/371); fixes: none
+- [x] **4.3** Run the ticket exit gate with the CI commands and record the memo under `## Trace`; the Phase 4 ticks and the memo ride the next PLAN-touching commit (Step 9), never an amend
     — **Why:** the exit gate is full and unconditional; a memo cannot cite the commit that carries it
     — **Done when:** ruff, pytest, both tsc runs, eslint, vitest, the tsup build, `scripts/pack-test.sh` and the skill-mirror `diff -r` exit 0; `## Trace` carries the `GATE <short-sha> tier=full` line
     — **Consumers affected:** the PR's gate citation
+    — **Done:** Exit gate on the tree of `a5b8481` with the CI commands: py ruff 0, pytest 1998 passed; ts `tsc --noEmit` 0, `tsc -p tsconfig.tests.json` 0, eslint 0, vitest 1029 passed and 1 skipped of 1030 (CI order: vitest before the build), `npm run build` 0, `scripts/pack-test.sh` 0, skill-mirror `diff -r` identical; e2e not applicable (no frontend code); the memo is the last Trace line; files: PLANS/PLAN-371.md; fixes: none
 
 ## Technical Notes
 - Rules a manifest cannot see are not validated here and are not claimed: running alone from user-level inputs, self-describing outputs with a declared SDK schema, the frame substep, outputting a model or a merge plan with provenance, converting one format, moving data (design §10.1). The node repository proves them (ifc-service-app#842, isolation harness and conformance fixtures).
@@ -151,3 +154,9 @@ Consumers inspected (2026-12-05, read-only):
 - LOG full gate, Phase 2: the TypeScript manifest schema is a Consumer Map node with cross-module consumers (`workflow-node-app.ts` `/manifest`, the registry payload, the CLI probe).
 - Phase 2 gate, TypeScript tree with a built `dist/`: vitest 1030 passed (1030) — the browser-entry test that CI skips on a fresh checkout (`workflow-inputs-browser.test.ts:265`, `skipIf` without `dist`) ran and passed.
 - `GATE f0b9dc0 tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 1998+ts 1030) e2e=n.a` (Phase 2; rides this commit so it cites a real one).
+- `GATE a5b8481 tier=light lint=t typecheck=t build=- unit=n.a e2e=n.a` (Phase 3, documentation only; ruff, both tsc runs and eslint on an unchanged source tree).
+- LOG full gate, Phase 4: the ticket exit gate runs full unconditionally; its anchors are the manifest model and schema (Consumer Map nodes with cross-module consumers).
+- Acceptance criteria: (1) proven by the 4.1 snapshot diff in both SDKs and pinned by `test_manifest_without_profile_serializes_as_before` and the TypeScript `AC1` test; (2) by the ten rule cases per SDK and the class rule in Python (`test_check_profile_requires_check_node_base`), with the rules a manifest cannot see left to the node repository (issue comment, Step 5); (3) by `test_a_declared_profile_is_supported_on_every_wire`, `test_the_typescript_vocabulary_is_the_same` and the TypeScript `AC3` test.
+- Pre-existing, not changed here: the TypeScript CLI's `ENGINE_REQUEST_ALLOWED` (`typescript/src/cli.ts:43`) lacks `checks`, so the TS probe reports a declared `checks` map as outside the engine whitelist while the Python CLI accepts it; identical in the `origin/dev` and branch snapshot outputs (`00-test-full.probe.json`).
+- `GATE a5b8481 tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 1998+ts 1030) e2e=n.a` (ticket exit gate; rides the next PLAN-touching commit so it cites a real commit).
+- Code review (Step 9, inline, checklist `code-review-subagent.md`), round 1 over `origin/dev...feat/371` at `a5b8481`: 0 Critical, 1 Major, 3 Minor. Major, fixed: `profile` was a required key in the inferred TypeScript `WorkflowNodeManifest` type (`nullish().transform()` without a trailing `.optional()`), so a typed manifest literal without it would fail `tsc` in every consumer repo after the SDK bump; vitest does not type-check and `src/` builds no full literal, so only a one-off `tsc` on a scratch literal showed it. Fix: trailing `.optional()`, same runtime output, pinned by `typescript/tests/workflow-node-profile-fixture.ts` under `tsconfig.tests.json`. Minor, fixed: the `it.each` generic placement (two TS2558, outside every tsc gate), `!= null` in the TypeScript payload builder for an unparsed `profile: null`, and the Python criterion-1 test's exact key list for the full manifest. Direct-caller coverage complete by grep (no `.codegraph/`): Python `build_workflow_node_registry_payload` (`register_workflow_node`, `export_workflow_node_manifest`, `__main__._build_engine_request`), `WorkflowNodeManifest.to_dict` (the `/manifest` route), `WorkflowNodeManifest(**raw)` (`__main__._manifest_from_source`), `__init_subclass__` (every node class), `check_node_conformance_errors` (package export); TypeScript `WorkflowNodeManifestSchema.parse`/`safeParse` (`workflow-node-base`, `workflow-node-registry`, `cli`), `buildWorkflowNodeRegistryPayload` (`registerWorkflowNode`, `exportWorkflowNodeManifest`, `cli.buildEngineRequest`), the `{ ...def }` spread in `workflow-node-app`. Not changed, reported to the main session: the TS2610 accessor-override pattern every test file shares, the TypeScript CLI whitelist without `checks`, and a CI that does not run `typecheck:tests`. PLAN atomicity not checked here. Requirements Gaps: none.
