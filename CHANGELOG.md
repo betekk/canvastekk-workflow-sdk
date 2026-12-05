@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file.
 
 - **workflow-inputs**: Add definition input warnings (#386) (#391)
 - **workflow-inputs**: Classify the minimum START input bump (#387) (#392)
+- **workflow-inputs**: Publish workflow input contract `1.2.0` with the `wired_input_mismatch` warning code.
 - **federation**: Add the ifc.reconciliation schema and readers (#376) (#393)
 
 
