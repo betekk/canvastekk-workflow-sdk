@@ -27,7 +27,7 @@ The output is keyed by unit of work. Each unit record carries `unit_id`, `step` 
 | `step:<k>/across:<i>` | `across` | the pairs between file `i` and file `k`, `i` below `k` |
 | either of the last two with `/tile:<t>` | as above | one spatial cell of the unit |
 
-Which facts a scope carries is part of each schema. The SDK's validators add what a schema cannot state: files are in priority order with no file listed twice, there is one alignment per file and an alignment exactly when the file is not excluded, units rise by `unit_id` with none repeated, and each unit's `step`, `scope` and file indexes agree with its `unit_id` and the header.
+Which facts a scope carries, and which `unit_id` goes with which `scope`, is part of each schema. The SDK's validators add what a schema cannot state: files are in priority order with no file listed twice, there is one alignment per file and an alignment exactly when the file is not excluded, units rise by `unit_id` with none repeated, and each unit's `step` and file indexes agree with its `unit_id` and the header.
 
 ## The canonical form
 

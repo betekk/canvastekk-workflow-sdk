@@ -1,6 +1,6 @@
 {
   "schema": "federation-header/v1",
-  "description": "Header fixtures for every federation schema (betekk/canvastekk-workflow-sdk#372). `bases` holds one valid document per schema. Each case changes a deep copy of a base and runs the schema's validator: a case without `valid` or `path` must be accepted; a case with `path` must be refused and name that path. A case runs against every base unless `bases` names the ones it belongs to. `set` writes a value at a slash path (an index equal to an array's length appends), `remove` deletes members, `reverse` reverses an array and `copy_to_end` appends a deep copy of one member of its array. In a `units` path, @first and @last are the first and last unit and @across the first unit with scope across, resolved in each base before the case is applied; a path in `path` resolves the same way. Both language runners must agree on every outcome and path.",
+  "description": "Header fixtures for every federation schema (betekk/canvastekk-workflow-sdk#372). `bases` holds one valid document per schema. Each case changes a deep copy of a base and runs the schema's validator: a case without `valid` or `path` must be accepted; a case with `path` must be refused and name that path. A case runs against every base unless `bases` names the ones it belongs to. `set` writes a value at a slash path (an index equal to an array's length appends), `remove` deletes members, `reverse` reverses an array and `copy_to_end` appends a deep copy of one member of its array. In a `units` path, @first and @last are the first and last unit and @across the first unit with scope across, resolved in each base before the case is applied; a path in `path` resolves the same way. Both language runners must agree on every outcome and path, including the cases that end a string in a newline: a pattern ending in `$` must not match one, as ECMA-262 and Ajv read it.",
   "bases": {
     "ifc.preflight": {
       "header": {
@@ -636,6 +636,13 @@
       "path": "header/files/0/sha256"
     },
     {
+      "name": "sha256_with_a_trailing_newline",
+      "set": {
+        "header/files/0/sha256": "de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e\n"
+      },
+      "path": "header/files/0/sha256"
+    },
+    {
       "name": "file_id_zero",
       "set": {
         "header/files/0/file_id": 0
@@ -816,6 +823,13 @@
       "path": "units/@across/unit_id"
     },
     {
+      "name": "unit_id_with_a_trailing_newline",
+      "set": {
+        "units/@across/unit_id": "step:1/across:0\n"
+      },
+      "path": "units/@across/unit_id"
+    },
+    {
       "name": "unit_names_a_file_beyond_the_header",
       "remove": [
         "header/files/1",
@@ -887,6 +901,16 @@
         }
       },
       "path": "units/@first/guid_overlap"
+    },
+    {
+      "name": "global_id_with_a_trailing_newline",
+      "bases": [
+        "ifc.identity_matches"
+      ],
+      "set": {
+        "units/@first/guid_groups/0/global_id": "2BD2G4daFN_YHeZA5WsQJZ\n"
+      },
+      "path": "units/@first/guid_groups/0/global_id"
     },
     {
       "name": "across_unit_without_its_offset",

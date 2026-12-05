@@ -118,8 +118,8 @@ also keeps this branch clear of the `feat/371` export-list edits.
   cross-field rules (priority order, unique file ids, one alignment per file, an alignment exactly
   when the file is not excluded); `validate_federation_document` adds the artifact schema (the label
   and version are pinned in-schema, so a mislabelled file is refused at `header/schema`), the unit
-  rules (rising `unit_id`, `step`, `scope` and file indexes consistent with `unit_id` and the
-  header) and, for `ifc.merge_plan`, that `action` is `rename` exactly when `new_global_id` is
+  rules (rising `unit_id`, and `step` and file indexes consistent with `unit_id` and the header;
+  the schema already ties `scope` to `unit_id`) and, for `ifc.merge_plan`, that `action` is `rename` exactly when `new_global_id` is
   present and that an excluded file has no decision. `read_federation_document` parses a file and
   validates it (Python refuses `NaN` and `Infinity`, which `json.loads` would accept). Errors carry
   the path; vectors pin the path in both languages.
@@ -189,14 +189,16 @@ also keeps this branch clear of the `feat/371` export-list edits.
 
 ### Phase 4: Python federation module and header-fixtures runner (AC3 Python half)
 
-- [ ] **4.1** Add `python/canvastekk_workflow_sdk/federation.py`: the constants and `FEDERATION_SCHEMAS`, `FederationSchemaError`, `load_federation_header`, `load_federation_schema`, `validate_federation_header`, `validate_federation_document`, `read_federation_document`, with the D7 rules.
+- [x] **4.1** Add `python/canvastekk_workflow_sdk/federation.py`: the constants and `FEDERATION_SCHEMAS`, `FederationSchemaError`, `load_federation_header`, `load_federation_schema`, `validate_federation_header`, `validate_federation_document`, `read_federation_document`, with the D7 rules.
     — **Why:** the reader half of the contract (design §11.2: "each SDK's reader and writer"); the runner needs a validator to exercise.
     — **Done when:** the module imports only the standard library and `jsonschema`; an unknown label or version is refused; the D7 rules name their path.
     — **Consumers affected:** CISA hand-off validation, tests, parity table.
-- [ ] **4.2** Add `python/tests/test_federation.py`: shipped copies equal the canonical folder, the embedded header pin (1.2), the unit-suffix naming rule (D4), every `header.json` case on all three schemas with outcome and path, each base refused under another label at `header/schema`, a document written by `canonical_json` reads back valid and byte-identical, the reader refuses `NaN`.
+    — **Done:** added `federation.py` (the constants and the read-only `FEDERATION_SCHEMAS` table, `FederationSchemaError`, the two loaders, the two validators and the reader); it imports only the standard library and `jsonschema`; its `pattern` check reads `$` as ECMA-262 does, because Python's `re` accepts a trailing newline that Ajv refuses; the unit id grammar is read from the schema, not copied; files: python/canvastekk_workflow_sdk/federation.py; fixes: three, all found before the commit. The capture groups of the unit id grammar were off by one (a dry run of the vectors raised on every document). The header rules named paths relative to the header where the schema names them inside the document. A scope rule that could never fire after schema validation was deleted: a mutation check showed no test could see it, because each scope's `if/then` already pins the `unit_id` prefix
+- [x] **4.2** Add `python/tests/test_federation.py`: shipped copies equal the canonical folder, the embedded header pin (1.2), the unit-suffix naming rule (D4), every `header.json` case on all three schemas with outcome and path, each base refused under another label at `header/schema`, a document written by `canonical_json` reads back valid and byte-identical, the reader refuses `NaN`.
     — **Why:** proves AC3 in Python and that the writer and the readers agree.
     — **Done when:** the tests pass; flipping any `header.json` expectation fails the matching case.
     — **Consumers affected:** CI `lint-and-test`.
+    — **Done:** added three fixtures that end a string in a newline (a `sha256`, a `unit_id`, a GlobalId; 58 cases, 146 runs) and `test_federation.py` (169 tests: the shipped copies equal the canonical files byte for byte, the embed pin, the closure rule, the unit-suffix naming rule, an unknown label or version, every base valid and refused under another label, every fixture with its outcome and path, the reader and what it refuses, a written document read back byte-identical, the leaf rule); a mutation check on a throwaway copy of the package kills 18 of 19 mutations and the survivor is equivalent (UTF-16 and code-point order are the same for the ASCII unit ids); files: schemas/federation/vectors/header.json, python/canvastekk_workflow_sdk/data/schemas/federation/vectors/header.json, python/tests/test_federation.py; fixes: a per-case test rebuilt a set of unhashable dicts, failing 146 runs that had nothing to do with the validator
 
 ### Phase 5: TypeScript federation module and runner (AC3 TypeScript half, parity)
 
@@ -314,3 +316,6 @@ cannot be inspected here.
 - GATE 199269e tier=light lint=t(py ruff) typecheck=n.a build=- unit=t(py 2042) e2e=n.a
 - LOG full gate (Phase 3): anchor — `typescript/src/index.ts` (the package entry point) and the build.
 - LOG cross-runtime (3.3): Python writer, TypeScript source and built `dist/index.js` agree byte for byte on 4,006 documents, 1,750,387 bytes, sha256 f360d4aaa2c2b269ec61e87efc072f18353e513f6edba2e086b86df7621434a8.
+- GATE e7c85da tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2042+ts 1072) e2e=n.a
+- LOG cross-validator hazard (Phase 4): Python's `re` lets `$` match before a final newline and ECMA-262 does not, so `jsonschema` accepted a `sha256`, a `unit_id` or a GlobalId that ends in a newline while Ajv refuses it. The SDK validator reads `pattern` as ECMA-262 does; three fixtures pin it.
+- LOG mutation checks (Phases 2 and 4): on throwaway copies of the package, 11 of 11 writer mutations and 18 of 19 validator mutations are killed; the survivor is equivalent.
