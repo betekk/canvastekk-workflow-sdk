@@ -150,7 +150,7 @@ def load_suite(path: Path) -> dict[str, Any]:
     configs = suite.get("configs")
     if not isinstance(configs, dict) or not configs:
         raise ValueError("fixture suite: configs must be a non-empty mapping")
-    for name, config in configs.items():
+    for name in configs:
         auth = config_auth(configs, name)
         if auth not in ("api-key", "none"):
             raise ValueError(f"config {name!r}: auth must be 'api-key' or 'none', found {auth!r}")
