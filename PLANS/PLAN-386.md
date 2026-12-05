@@ -10,7 +10,7 @@
 - [x] The vectors include every CWE test that asserts on `definition_input_warnings`: the three `test_save_commits_and_returns_input_warnings` cases and the PCC seed of `TestCheckNodeInputs::test_start_edges_match_the_node_input_contract` (`tests/test_system_governance.py`, `tests/test_pcc_absolute_deviation_3_0_0.py`, CWE `origin/dev` `f09ad45cf`), with identical output apart from the added `start=True` warnings.
 - [x] The function is exported from the TypeScript browser subpath and passes the browser `vm` test.
 - [x] `wired_input_mismatch` is in the contract and the warning code list; the previous contract version stays available.
-- [ ] README and bundled skills document the function.
+- [x] README and bundled skills document the function.
 
 ## Dependency & Consumer Map
 
@@ -49,10 +49,11 @@ Cross-module nodes: the two package entry points (`__init__.py`, `index.ts`) and
 
 ### Phase 2: Documentation and handoff (ticket exit gate)
 
-- [ ] **2.1** Document the function, its result order and the skipped edges, and note contract 1.2.0, in the root, Python and TypeScript READMEs and in both bundled skills (both copies of each).
+- [x] **2.1** Document the function, its result order and the skipped edges, and note contract 1.2.0, in the root, Python and TypeScript READMEs and in both bundled skills (both copies of each).
     — **Why:** Adopters in CWE and the editor need the call shape and the skip rules, and the CI mirror job fails when the two skill copies differ.
     — **Done when:** `rg -l 'workflow_definition_input_warnings|workflowDefinitionInputWarnings' README.md python/README.md typescript/README.md .agents/skills python/canvastekk_workflow_sdk/data/skills` lists seven files; `diff -r .agents/skills python/canvastekk_workflow_sdk/data/skills` prints nothing.
     — **Consumers affected:** SDK readers; agents that load the bundled skills.
+    — **Done:** Documented the definition warning API, warning order, and skipped edges in all three READMEs and both bundled skills; `rg` found all seven files and the skill trees matched; fixes: none.
 
 ## Technical Notes
 
@@ -89,3 +90,6 @@ Cross-module nodes: the two package entry points (`__init__.py`, `index.ts`) and
 - LOG: Vitest timed out once in the pre-existing 16 MB `output-size` test (a module this branch does not touch) while it ran beside the Python suite on a host at load about 70. The CI command run on its own passed 1417 of 1417 on the same tree. The two halves run one after the other from here.
 - LOG: Schema stability, as CI runs it: base `origin/dev` against this branch gives no schema changes and byte-identical dumps.
 - `GATE a84c450 tier=full lint=t typecheck=t build=t unit=t e2e=n.a`
+- LOG: Full ticket exit gate includes the Phase 2 docs (`65bdde5`) and the Step 9 fixes (`317631a`). Inline review verified package exports, existing input warning consumers and test callers. It corrected the contract's example message and TypeScript compatibility with registry entries typed as interfaces. Re-review: no remaining Critical or Major findings, no requirements gaps, capture candidates: 0.
+- LOG: Ruff `All checks passed!`; ESLint and both `tsc --noEmit` checks exited 0; Poetry built the sdist and wheel; tsup built JavaScript and declarations; pytest `2439 passed, 54 warnings`; Vitest `1418 passed (1418)` in 45 files; installed tarball `./workflow-inputs subpath import OK (browser build, no node: imports)`. E2E does not apply.
+- `GATE 317631a tier=full lint=t typecheck=t build=t unit=t e2e=n.a`
