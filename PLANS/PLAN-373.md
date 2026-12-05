@@ -31,7 +31,7 @@ No cross-module node: nothing outside `__main__.py` imports the `init` path.
     — **Why:** the three criteria are the definition of done; the mixed known-plus-unknown case is the one that would otherwise copy half the list before failing
     — **Done when:** `.venv/bin/python -m pytest tests/test_cli_init.py` passes with the two new test functions (four cases) and the two existing tests unchanged
     — **Consumers affected:** CI `lint-and-test`
-    — **Done:** Two parametrized test functions (single-name / comma-list; unknown-alone / known-plus-unknown) beside the existing two, which are unchanged and still pin AC2; 6 passed in the file; files: python/tests/test_cli_init.py; fixes: none
+    — **Done:** Two parametrized test functions (single-name / comma-list; unknown-alone / known-plus-unknown) beside the existing two, whose assertions are unchanged and still pin AC2; 6 passed in the file; files: python/tests/test_cli_init.py; fixes: review round 1 routed the two existing tests through the shared `_run_init` helper and renamed the bundled-name helper (`f814647`)
 - [x] **1.3** Document the option on the CLI's own surfaces: the module docstring usage line, the `main()` docstring, and the `--help` command line and Options block
     — **Why:** `--help` is the only reference wheel users have without the README; an undocumented flag is undiscoverable
     — **Done when:** `python -m canvastekk_workflow_sdk --help` prints `init [--agents-md] [--force] [--only <skill>[,<skill>]]` and an `--only SKILL` options line; `test_help_flag` in `test_main.py` still passes
@@ -115,3 +115,7 @@ No cross-module node: nothing outside `__main__.py` imports the `init` path.
 - `GATE b546461 tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a` (step 2.1, docs only).
 - LOG Full gate: ticket exit gate, runs full unconditionally.
 - `GATE 59cf216 tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 1977+ts 1011) e2e=n.a` (ticket exit gate; step 2.2 changed README prose only, so the same tree covers its docs gate).
+- Step 9 inline review, round 1, over `origin/dev...feat/373` (4 files): no Critical or Major. Direct-caller coverage complete: `_init_skills` is called only by `main()`, `_bundled_skills` only by `_init_skills`, `_only_skills` only by `main()`; the tests that import `main` exercise the `verify`, `validate`, `probe` and `register` branches, none the `init` branch. Two Minor findings fixed by judgment in `f814647`: the new `_run_init` helper had left two verbatim copies of the same subprocess call in the pre-existing tests, and the test helper `_bundled_skills` shared its name with a different function in the module under test. The pre-existing tests' assertions are unchanged.
+- LOG Full gate re-run after the review fix (Phase 9 re-gate rule).
+- `GATE f814647 tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 1977+ts 1011) e2e=n.a` (re-gate after review round 1).
+- Step 9 review, round 2, on the fixed tree: no finding of Major or higher remains. The module under test did not change in the fix. PLAN atomicity is not checked by the code review. LEARNINGS from the learning gate: two new entries and one existing entry extended with evidence, landed in the trailing `chore(learnings)` commit together with these PLAN lines.
