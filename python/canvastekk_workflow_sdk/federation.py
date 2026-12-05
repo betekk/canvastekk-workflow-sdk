@@ -65,11 +65,19 @@ IFC_IDENTITY_MATCHES_SCHEMA = "ifc.identity_matches"
 IFC_MERGE_PLAN_SCHEMA = "ifc.merge_plan"
 """Label of the merge plan, the decision record the consolidated model is built from."""
 
+IFC_PROPERTY_DIFF_SCHEMA = "ifc.property_diff"
+"""Label of the property differences between copies of a GlobalId."""
+
+IFC_GEOMETRY_DIFF_SCHEMA = "ifc.geometry_diff"
+"""Label of the geometry comparisons between copies of a GlobalId."""
+
 FEDERATION_SCHEMAS: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {
         IFC_PREFLIGHT_SCHEMA: (FEDERATION_SCHEMA_VERSION,),
         IFC_IDENTITY_MATCHES_SCHEMA: (FEDERATION_SCHEMA_VERSION,),
         IFC_MERGE_PLAN_SCHEMA: (FEDERATION_SCHEMA_VERSION,),
+        IFC_PROPERTY_DIFF_SCHEMA: (FEDERATION_SCHEMA_VERSION,),
+        IFC_GEOMETRY_DIFF_SCHEMA: (FEDERATION_SCHEMA_VERSION,),
     }
 )
 """Every federation artifact schema, with the versions this SDK ships for it."""
@@ -344,9 +352,11 @@ __all__ = [
     "FEDERATION_HEADER_VERSIONS",
     "FEDERATION_SCHEMAS",
     "FEDERATION_SCHEMA_VERSION",
+    "IFC_GEOMETRY_DIFF_SCHEMA",
     "IFC_IDENTITY_MATCHES_SCHEMA",
     "IFC_MERGE_PLAN_SCHEMA",
     "IFC_PREFLIGHT_SCHEMA",
+    "IFC_PROPERTY_DIFF_SCHEMA",
     "RENAME_ACTION",
     "FederationSchemaError",
     "load_federation_header",

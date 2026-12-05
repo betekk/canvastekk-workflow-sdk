@@ -105,6 +105,15 @@ const document = {
   units: [{ unit_id: 'file:0', step: 0, scope: 'file', decisions: [], merge_blockers: [] }],
 };
 root.validateFederationDocument(document, root.IFC_MERGE_PLAN_SCHEMA);
+for (const [schema, unit_id] of [
+  [root.IFC_PROPERTY_DIFF_SCHEMA, 'step:0/within'],
+  [root.IFC_GEOMETRY_DIFF_SCHEMA, 'step:0/within/tile:0'],
+]) {
+  root.validateFederationDocument({
+    header: { ...document.header, schema },
+    units: [{ unit_id, step: 0, scope: 'within', guid_groups: [] }],
+  }, schema);
+}
 if (root.canonicalJson({ b: 1, a: 2.5, c_mm: 1.25 }) !== '{\"a\":2.5,\"b\":1,\"c_mm\":1.3}') { throw new Error('canonicalJson is off in the installed tarball'); }
 document.header.files[0].sha256 = 'short';
 try {

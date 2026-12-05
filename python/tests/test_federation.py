@@ -23,9 +23,11 @@ from canvastekk_workflow_sdk.federation import (
     FEDERATION_HEADER_VERSIONS,
     FEDERATION_SCHEMA_VERSION,
     FEDERATION_SCHEMAS,
+    IFC_GEOMETRY_DIFF_SCHEMA,
     IFC_IDENTITY_MATCHES_SCHEMA,
     IFC_MERGE_PLAN_SCHEMA,
     IFC_PREFLIGHT_SCHEMA,
+    IFC_PROPERTY_DIFF_SCHEMA,
     RENAME_ACTION,
     FederationSchemaError,
     load_federation_header,
@@ -37,11 +39,18 @@ from canvastekk_workflow_sdk.federation import (
 
 REPO = Path(__file__).resolve().parents[2]
 CANONICAL = REPO / "schemas" / "federation"
-LABELS = (IFC_PREFLIGHT_SCHEMA, IFC_IDENTITY_MATCHES_SCHEMA, IFC_MERGE_PLAN_SCHEMA)
+LABELS = (
+    IFC_PREFLIGHT_SCHEMA,
+    IFC_IDENTITY_MATCHES_SCHEMA,
+    IFC_MERGE_PLAN_SCHEMA,
+    IFC_PROPERTY_DIFF_SCHEMA,
+    IFC_GEOMETRY_DIFF_SCHEMA,
+)
 VECTORS = json.loads((CANONICAL / "vectors" / "header.json").read_text(encoding="utf-8"))
 RUNS = [(case, label) for case in VECTORS["cases"] for label in case.get("bases", LABELS)]
 UNIT_SUFFIXES = {"mm", "m", "m2", "m3"}
-UNITLESS_NUMBERS = {"unit_scale", "rotation", "aabb_iou", "overlap_ratio", "rotation_rad"}
+# Generic property values keep their original precision regardless of the property's unit.
+UNROUNDED_NUMBERS = {"unit_scale", "rotation", "aabb_iou", "overlap_ratio", "rotation_rad", "property_value"}
 SCHEMA_KEYWORDS = frozenset({"items", "not", "if", "then", "else", "allOf", "anyOf", "oneOf", "additionalProperties", "properties", "definitions"})
 NARROWING = frozenset({"if", "then", "else", "not", "allOf", "anyOf", "oneOf"})
 
@@ -149,11 +158,15 @@ def test_constants_name_every_shipped_schema() -> None:
         IFC_PREFLIGHT_SCHEMA: ("1.0.0",),
         IFC_IDENTITY_MATCHES_SCHEMA: ("1.0.0",),
         IFC_MERGE_PLAN_SCHEMA: ("1.0.0",),
+        IFC_PROPERTY_DIFF_SCHEMA: ("1.0.0",),
+        IFC_GEOMETRY_DIFF_SCHEMA: ("1.0.0",),
     }
-    assert (IFC_PREFLIGHT_SCHEMA, IFC_IDENTITY_MATCHES_SCHEMA, IFC_MERGE_PLAN_SCHEMA) == (
+    assert LABELS == (
         "ifc.preflight",
         "ifc.identity_matches",
         "ifc.merge_plan",
+        "ifc.property_diff",
+        "ifc.geometry_diff",
     )
     assert EXCLUDED_ALIGNMENT_REASON == "crs_mismatch"
     assert RENAME_ACTION == "rename"
@@ -208,12 +221,12 @@ def test_every_object_that_shapes_a_document_closes_additional_properties(label:
 
 
 @pytest.mark.parametrize("label", LABELS)
-def test_every_number_is_rounded_by_its_unit_suffix_or_is_declared_unitless(label: str) -> None:
+def test_every_number_has_a_unit_suffix_or_is_declared_unrounded(label: str) -> None:
     """The writer rounds by the member's unit suffix; a number member with another name would be written unrounded."""
     members = set(_number_members(load_federation_schema(label)["definitions"]))
     for member in members:
         suffix = member.rpartition("_")[2] if "_" in member else ""
-        assert suffix in UNIT_SUFFIXES or member in UNITLESS_NUMBERS, (label, member)
+        assert suffix in UNIT_SUFFIXES or member in UNROUNDED_NUMBERS, (label, member)
     assert members, label
 
 
@@ -265,7 +278,7 @@ def test_the_runner_covers_every_rule_and_every_schema() -> None:
     ):
         assert "path" in cases[name], name
     assert "bases" not in cases["priority_out_of_order"], "header cases run against every schema"
-    assert len(RUNS) == 146
+    assert len(RUNS) == 253
 
 
 # --- the rules a schema cannot state, and the reader ---------------------------------------------
@@ -346,9 +359,11 @@ def test_error_is_a_value_error_with_a_path_and_the_surface_is_exported() -> Non
         "FEDERATION_HEADER_VERSIONS",
         "FEDERATION_SCHEMAS",
         "FEDERATION_SCHEMA_VERSION",
+        "IFC_GEOMETRY_DIFF_SCHEMA",
         "IFC_IDENTITY_MATCHES_SCHEMA",
         "IFC_MERGE_PLAN_SCHEMA",
         "IFC_PREFLIGHT_SCHEMA",
+        "IFC_PROPERTY_DIFF_SCHEMA",
         "RENAME_ACTION",
         "FederationSchemaError",
         "load_federation_header",

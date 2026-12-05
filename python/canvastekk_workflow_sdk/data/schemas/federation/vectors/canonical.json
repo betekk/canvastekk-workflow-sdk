@@ -341,6 +341,156 @@
         "a": []
       },
       "expected": "{\"a\":[],\"b\":{},\"c\":null,\"d\":true,\"e\":false}"
+    },
+    {
+      "name": "geometry_diff_rounds_largest_delta_mm",
+      "why": "A tiled geometry diff keeps all comparison classifications while the writer rounds millimetres to one decimal place and sorts units.",
+      "document": {
+        "header": {
+          "schema": "ifc.geometry_diff",
+          "schema_version": "1.0.0",
+          "files": [
+            {
+              "priority": 0,
+              "file_id": 4101,
+              "sha256": "de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e"
+            },
+            {
+              "priority": 1,
+              "file_id": 4102,
+              "sha256": "b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a"
+            }
+          ],
+          "frame": {
+            "length_unit": "m",
+            "origin_m": [
+              12.0,
+              -48.5,
+              0.0
+            ],
+            "crs": "EPSG:3416",
+            "files": [
+              {
+                "unit_scale": 0.001,
+                "crs": "EPSG:3416",
+                "alignment": {
+                  "rotation": [
+                    [
+                      1.0,
+                      0.0,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      1.0,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      0.0,
+                      1.0
+                    ]
+                  ],
+                  "translation_m": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                },
+                "alignment_reason": "run_frame"
+              },
+              {
+                "unit_scale": 1.0,
+                "crs": "EPSG:3416",
+                "alignment": {
+                  "rotation": [
+                    [
+                      0.0,
+                      -1.0,
+                      0.0
+                    ],
+                    [
+                      1.0,
+                      0.0,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      0.0,
+                      1.0
+                    ]
+                  ],
+                  "translation_m": [
+                    3.2,
+                    -1.75,
+                    0.0
+                  ]
+                },
+                "alignment_reason": "georeferenced"
+              }
+            ]
+          }
+        },
+        "units": [
+          {
+            "unit_id": "step:1/within/tile:0",
+            "step": 1,
+            "scope": "within",
+            "guid_groups": []
+          },
+          {
+            "unit_id": "step:1/across:0/tile:0",
+            "step": 1,
+            "scope": "across",
+            "guid_groups": [
+              {
+                "global_id": "0cv$1KFIE5ibG_ogsL3$0n",
+                "kept": {
+                  "priority": 0,
+                  "step_id": 51
+                },
+                "copies": [
+                  {
+                    "priority": 1,
+                    "step_id": 77,
+                    "classification": "relocated",
+                    "largest_delta_mm": 20.15
+                  },
+                  {
+                    "priority": 1,
+                    "step_id": 78,
+                    "classification": "reshaped",
+                    "largest_delta_mm": 3.34
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "unit_id": "step:0/within/tile:0",
+            "step": 0,
+            "scope": "within",
+            "guid_groups": [
+              {
+                "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+                "kept": {
+                  "priority": 0,
+                  "step_id": 41
+                },
+                "copies": [
+                  {
+                    "priority": 0,
+                    "step_id": 42,
+                    "classification": "identical",
+                    "largest_delta_mm": 0.0
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": "{\"header\":{\"files\":[{\"file_id\":4101,\"priority\":0,\"sha256\":\"de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e\"},{\"file_id\":4102,\"priority\":1,\"sha256\":\"b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a\"}],\"frame\":{\"crs\":\"EPSG:3416\",\"files\":[{\"alignment\":{\"rotation\":[[1,0,0],[0,1,0],[0,0,1]],\"translation_m\":[0,0,0]},\"alignment_reason\":\"run_frame\",\"crs\":\"EPSG:3416\",\"unit_scale\":0.001},{\"alignment\":{\"rotation\":[[0,-1,0],[1,0,0],[0,0,1]],\"translation_m\":[3.2,-1.75,0]},\"alignment_reason\":\"georeferenced\",\"crs\":\"EPSG:3416\",\"unit_scale\":1}],\"length_unit\":\"m\",\"origin_m\":[12,-48.5,0]},\"schema\":\"ifc.geometry_diff\",\"schema_version\":\"1.0.0\"},\"units\":[{\"guid_groups\":[{\"copies\":[{\"classification\":\"identical\",\"largest_delta_mm\":0,\"priority\":0,\"step_id\":42}],\"global_id\":\"2BD2G4daFN_YHeZA5WsQJZ\",\"kept\":{\"priority\":0,\"step_id\":41}}],\"scope\":\"within\",\"step\":0,\"unit_id\":\"step:0/within/tile:0\"},{\"guid_groups\":[{\"copies\":[{\"classification\":\"relocated\",\"largest_delta_mm\":20.2,\"priority\":1,\"step_id\":77},{\"classification\":\"reshaped\",\"largest_delta_mm\":3.3,\"priority\":1,\"step_id\":78}],\"global_id\":\"0cv$1KFIE5ibG_ogsL3$0n\",\"kept\":{\"priority\":0,\"step_id\":51}}],\"scope\":\"across\",\"step\":1,\"unit_id\":\"step:1/across:0/tile:0\"},{\"guid_groups\":[],\"scope\":\"within\",\"step\":1,\"unit_id\":\"step:1/within/tile:0\"}]}"
     }
   ]
 }
