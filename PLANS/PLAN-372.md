@@ -135,22 +135,26 @@ also keeps this branch clear of the `feat/371` export-list edits.
 
 ### Phase 1: Canonical schemas, header fixtures and vectors (data only)
 
-- [ ] **1.1** Author `schemas/federation/header/1.0.0.json`: the header definition and the shared definitions it uses (`sha256`, `crs`, `file`, `rotation`, `alignment`, `frame`) plus the unit envelope members (`unit_id`, `step`, `scope`, `global_id`).
+- [x] **1.1** Author `schemas/federation/header/1.0.0.json`: the header definition and the shared definitions it uses (`sha256`, `crs`, `file`, `rotation`, `alignment`, `frame`) plus the unit envelope members (`unit_id`, `step`, `scope`, `global_id`).
     — **Why:** every artifact schema and both validators start from this one file (D1).
     — **Done when:** `Draft7Validator.check_schema` and Ajv strict mode accept it with no warning; `properties.header` is `{"$ref": "#/definitions/header"}`.
     — **Consumers affected:** the three artifact schemas, `federation.py`, `federation.ts`.
-- [ ] **1.2** Author `schemas/federation/ifc.preflight/1.0.0.json`, `ifc.identity_matches/1.0.0.json` and `ifc.merge_plan/1.0.0.json`, each embedding the header file's `definitions` unchanged and pinning its own label and version through `allOf`.
+    — **Done:** authored the header file as a schema for a header-only document: `header` (schema, schema_version, files, frame) and fourteen shared definitions (file, priority, sha256, frame, crs, file_alignment, alignment, rotation, unit_id, step, scope, global_id, step_id, ifc_class); both validators accept it and Ajv strict mode prints no warning; files: schemas/federation/header/1.0.0.json; fixes: `alignment` first used a `oneOf` wrapper for null, which stops the error path at `alignment`; it is now `type: ["object", "null"]`, so a problem inside is named at its member
+- [x] **1.2** Author `schemas/federation/ifc.preflight/1.0.0.json`, `ifc.identity_matches/1.0.0.json` and `ifc.merge_plan/1.0.0.json`, each embedding the header file's `definitions` unchanged and pinning its own label and version through `allOf`.
     — **Why:** AC3 needs three real schemas that share one header; a self-contained file validates without a registry (D1, D2).
     — **Done when:** each file is valid draft-07 in both validators; for each definition of the header file, `schema.definitions[name]` equals it; every object closes `additionalProperties`; no Ajv strict warning.
     — **Consumers affected:** `federation.py`, `federation.ts`, the header vectors.
-- [ ] **1.3** Author `schemas/federation/vectors/header.json` (one base document per schema, cases applied to every base), `vectors/canonical.json` (documents with unsorted keys and units, every unit suffix, ties, number and string edge cases, UTF-16 key order) and `vectors/thresholds.json` (O18 comparisons around the 1 mm and a larger tolerance).
+    — **Done:** generated the three artifact schemas from the header file with a scratch builder (not committed) so all 15 shared definitions are embedded unchanged; each pins its label and version through `allOf` and says which facts each scope carries with `if/then`; checked: both validators accept each file, every shared definition is equal, every shape object closes `additionalProperties`, no strict warning; files: schemas/federation/ifc.preflight/1.0.0.json, schemas/federation/ifc.identity_matches/1.0.0.json, schemas/federation/ifc.merge_plan/1.0.0.json; fixes: a dry run of the vectors in both validators caught two defects in the scope rules, first a `false` schema (jsonschema then names the unit, not the forbidden member) and then a missing `step` and `scope` among the allowed members (every valid unit was refused); the rules now close `additionalProperties` over the members a scope allows
+- [x] **1.3** Author `schemas/federation/vectors/header.json` (one base document per schema, cases applied to every base) and `vectors/thresholds.json` (O18 comparisons around the 1 mm and a larger tolerance). `vectors/canonical.json` is authored in 2.2, where the Python writer produces its expected text.
     — **Why:** one fixture set drives both languages' runners and every acceptance criterion.
     — **Done when:** the files parse; every vector name is unique; the three bases validate as shipped; no threshold case is within half a step of its threshold on the failing side.
     — **Consumers affected:** both test suites.
-- [ ] **1.4** Copy the canonical folder to `python/canvastekk_workflow_sdk/data/schemas/federation/` and write `schemas/federation/README.md` (files, envelope, canonical form, the O18 rule, copies).
+    — **Done:** authored `header.json` (three valid base documents, 55 cases, 139 runs) and `thresholds.json` (14 cases); a dry run through plain jsonschema and Ajv gives 106 refusals at the expected path, 33 runs left to the validator rules and no mismatch, and every threshold case keeps its verdict before and after rounding while rounding changes the written value in 8 of them; files: schemas/federation/vectors/header.json, schemas/federation/vectors/thresholds.json; fixes: four expected paths corrected to the repository convention (an unexpected or missing key is the last step of the path)
+- [x] **1.4** Copy the canonical folder to `python/canvastekk_workflow_sdk/data/schemas/federation/` and write `schemas/federation/README.md` (files, envelope, canonical form, the O18 rule, copies).
     — **Why:** the wheel ships what the loaders read; the folder documents the contract where it lives.
     — **Done when:** `diff -r` of the two trees is empty; the README names every file and the rounding and sort rules.
     — **Consumers affected:** `federation.py` loaders, the wheel.
+    — **Done:** copied the six JSON files to the package data (compared equal, file by file) and wrote the README (file table, the envelope, the canonical form, the rounding and threshold rule, the copies); files: python/canvastekk_workflow_sdk/data/schemas/federation/header/1.0.0.json, python/canvastekk_workflow_sdk/data/schemas/federation/ifc.preflight/1.0.0.json, python/canvastekk_workflow_sdk/data/schemas/federation/ifc.identity_matches/1.0.0.json, python/canvastekk_workflow_sdk/data/schemas/federation/ifc.merge_plan/1.0.0.json, python/canvastekk_workflow_sdk/data/schemas/federation/vectors/header.json, python/canvastekk_workflow_sdk/data/schemas/federation/vectors/thresholds.json, schemas/federation/README.md; fixes: none
 
 ### Phase 2: Python canonical writer (AC1 Python half, AC2)
 
@@ -158,7 +162,7 @@ also keeps this branch clear of the `feat/371` export-list edits.
     — **Why:** the Python half of the byte contract; AC1 and AC2 have nothing to test without it.
     — **Done when:** `import canvastekk_workflow_sdk.canonical_json` succeeds; the module imports no other SDK module and no third-party package; it imports nothing from `workflow_inputs` (the sibling-safe alternative to refactoring #357's leaf; the duplicated number-text routine is pinned by 2.2).
     — **Consumers affected:** federation node bindings, tests, parity table.
-- [ ] **2.2** Add `python/tests/test_canonical_json.py`: every `canonical.json` case byte for byte, the input is not mutated, `write_canonical_json` writes exactly the canonical bytes, every refusal (`NaN`, infinity, a non-string key, a non-JSON value, a `units` item without `unit_id`), and the `thresholds.json` runner (AC2).
+- [ ] **2.2** Author `schemas/federation/vectors/canonical.json` (documents with unsorted keys and units, every unit suffix, ties, number and string edge cases, UTF-16 key order) with `expected` set to the Python writer's text, and add `python/tests/test_canonical_json.py`: every case byte for byte, the input is not mutated, `write_canonical_json` writes exactly the canonical bytes, every refusal (`NaN`, infinity, a non-string key, a non-JSON value, a `units` item without `unit_id`), and the `thresholds.json` runner (AC2).
     — **Why:** proves AC1 and AC2 in Python and pins the number text against the #357 copy so the two cannot drift.
     — **Done when:** the new tests and the full suite pass; changing the rounding step, the tie rule, the key order or `ensure_ascii` fails a test; changing the step to 1 mm fails the thresholds runner (the runner is not vacuous).
     — **Consumers affected:** CI `lint-and-test`.
@@ -298,3 +302,5 @@ cannot be inspected here.
 ## Trace
 
 - (gate memos are appended here; `GATE <short-sha> tier=full` must name a real ancestor commit)
+- LOG full gate (Phase 1): anchor — the schema files under `schemas/federation/` and their packaged copy (a critical-area anchor).
+- LOG sequencing (Phase 1): `vectors/canonical.json` is authored in 2.2 instead of 1.3, because its `expected` text is the Python writer's output; nothing is skipped.
