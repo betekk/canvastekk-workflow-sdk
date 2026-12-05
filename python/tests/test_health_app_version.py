@@ -129,10 +129,13 @@ def test_a_supplied_app_version_does_not_change_the_health_status(
 ) -> None:
     """The status rule over ``health_check()`` reads the same with and without the version."""
     AppVersionNode.health_results = checks
-    client = _client()
-    without = client.get("/health").json()
-    unsupplied.setenv(ENV_VAR, "1.19.0")
-    with_version = client.get("/health").json()
+    try:
+        client = _client()
+        without = client.get("/health").json()
+        unsupplied.setenv(ENV_VAR, "1.19.0")
+        with_version = client.get("/health").json()
+    finally:
+        AppVersionNode.health_results = {}  # class-level state: leave nothing for the next case
 
     assert without["status"] == with_version["status"] == expected
     assert with_version["checks"] == without["checks"] == checks

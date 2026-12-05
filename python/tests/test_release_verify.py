@@ -335,14 +335,17 @@ class TestComparator:
         """A full run built from real bodies: green everywhere except for the given (case: baseline, candidate) bodies."""
         outcomes: dict[tuple[str, str, str], Any] = {}
         for case in _suite()["cases"]:
-            baseline_body, candidate_body = bodies.get(case["id"], ({"status": "healthy"}, {"status": "healthy"}))
             for language in ("python", "typescript"):
-                for asset, body in (("baseline", baseline_body), ("candidate", candidate_body)):
-                    outcomes[(language, asset, case["id"])] = _legs(case["id"], config=case["config"])[(language, asset, case["id"])]
-            if case["id"] in bodies:
-                for language in ("python", "typescript"):
-                    outcomes[(language, "baseline", case["id"])] = cf.evaluate_case(case, language, "baseline", _http(200, baseline_body))
-                    outcomes[(language, "candidate", case["id"])] = cf.evaluate_case(case, language, "candidate", _http(200, candidate_body))
+                for asset in ("baseline", "candidate"):
+                    key = (language, asset, case["id"])
+                    if case["id"] in bodies:
+                        body = bodies[case["id"]][0 if asset == "baseline" else 1]
+                        outcomes[key] = cf.evaluate_case(case, language, asset, _http(200, body))
+                    else:
+                        outcomes[key] = cf.CaseOutcome(
+                            case_id=case["id"], language=language, asset=asset, config=case["config"],
+                            passed=True, observed={"status": 200},
+                        )
         return outcomes
 
     def test_an_unconfigured_health_body_that_gains_a_key_is_a_regression(self) -> None:
