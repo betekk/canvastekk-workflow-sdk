@@ -6,8 +6,8 @@
 **Epic**: betekk/canvastekk-tracker#4429
 
 ## Acceptance Criteria
-- [ ] AC1 `git grep canvastekk-node-builder` finds no routing to it in the shipped skills, the template or the mirror (history notes may stay).
-- [ ] AC2 The assistant's CREATE route names the current authoring path; the mirror `diff -r` stays empty.
+- [x] AC1 `git grep canvastekk-node-builder` finds no routing to it in the shipped skills, the template or the mirror (history notes may stay).
+- [x] AC2 The assistant's CREATE route names the current authoring path; the mirror `diff -r` stays empty.
 - [ ] AC3 Released, so betekk/canvastekk-ifc-service-app#844 installs the corrected assistant.
   The release is the main session's Step 10 (PR label `patch,release`, v1.19.1). This branch proves the wheel content in step 3.3 and leaves this box open.
 
@@ -75,22 +75,26 @@ No cross-module code node: the CLI copies bytes (`shutil.copy2`, `__main__.py:61
     — **Done:** `README.md:319` now reads "see [External Author Guide, step 5](./docs/EXTERNAL-AUTHOR-GUIDE.md#step-5-register-with-the-engine) for the registry credential and parameters"; the heading exists (`docs/EXTERNAL-AUTHOR-GUIDE.md:502`) and the anchor follows the rule of the README's two existing anchors into the guide; `git grep -n canvastekk-node-builder -- . ':!PLANS' ':!LEARNINGS' ':!CHANGELOG.md'` prints nothing; files: README.md; fixes: none
 
 ### Phase 3: Verification and handoff
-- [ ] **3.1** Differential `init` snapshot: run the same scenarios against a `git archive origin/dev` extract and against the branch; compare exit code, stdout, stderr and the written files with modes, then the file hashes
+- [x] **3.1** Differential `init` snapshot: run the same scenarios against a `git archive origin/dev` extract and against the branch; compare exit code, stdout, stderr and the written files with modes, then the file hashes
     — **Why:** the template and skill text change on purpose, and nothing else may; this is the byte-level reasoning #373 used for its default path
     — **Done when:** every scenario matches in exit code, stdout, stderr and the list of files with modes; sha256 differs only for the two `SKILL.md` files and `AGENTS.md`; each differing installed file is byte-identical to the branch's canonical copy
     — **Consumers affected:** none (evidence only)
-- [ ] **3.2** Run the full exit gate with the commands of `ci-python.yml` and `ci-typescript.yml` and record the memo under `## Trace`
+    — **Done:** Snapshot of 18 `init` scenarios (22 commands) against a `git archive origin/dev` extract and against the branch, each side importing its own SDK: every command matches in args, exit code, stdout and stderr, and the file list with modes is identical (37 files per side); 36 installed copies differ in bytes and the differing paths are exactly the three edited files (the one identical file is the seeded `AGENTS.md` carrying the marker, which the CLI leaves alone); every installed copy on the branch side is byte-identical to the branch's canonical text (36, 0 mismatches); only the second run of the comparison script is evidence, see the LOG line; files: none; fixes: harness only
+- [x] **3.2** Run the full exit gate with the commands of `ci-python.yml` and `ci-typescript.yml` and record the memo under `## Trace`
     — **Why:** the pushed SHA must carry a green `tier=full` memo
     — **Done when:** ruff, pytest, both `tsc` runs, eslint, vitest, the tsup build and the pack smoke exit 0; the skill-mirror `diff -r` is empty; `## Trace` carries the `GATE <short-sha> tier=full` line
     — **Consumers affected:** Step 10 PR citation
-- [ ] **3.3** Prove the release artefact carries the corrected text: build the wheel from the branch into a scratch directory, unpack it, and compare its `data/skills/*/SKILL.md` and `data/templates/AGENTS.md` with the canonical files
+    — **Done:** Exit gate on tree `d217241` green, 9 of 9, with the exact CI commands: ruff, pytest 2218 passed, both `tsc` runs, eslint, vitest 1249 passed, three tsup builds, the pack smoke, and the skill-mirror `diff -r` empty; memo under `## Trace`; files: PLANS/PLAN-382.md; fixes: none
+- [x] **3.3** Prove the release artefact carries the corrected text: build the wheel from the branch into a scratch directory, unpack it, and compare its `data/skills/*/SKILL.md` and `data/templates/AGENTS.md` with the canonical files
     — **Why:** AC3 says "Released, so betekk/canvastekk-ifc-service-app#844 installs the corrected assistant"; the release is the main session's step, and this is the part the branch can show
     — **Done when:** the three files in the wheel are byte-identical to the branch's canonical copies, and no text file in the wheel names a skill outside the bundle
     — **Consumers affected:** the v1.19.1 release; betekk/canvastekk-ifc-service-app#844
-- [ ] **3.4** Commit the Phase 3 evidence (ticks 3.1 to 3.3, the gate memo) as `docs(plan): record exit gate for #382`
+    — **Done:** Wheel built from commit `d217241` into a scratch directory (`canvastekk_workflow_sdk-0.54.0-py3-none-any.whl`, 344,929 bytes; the version is stamped at release): its two `data/skills/*/SKILL.md` and `data/templates/AGENTS.md` are byte-identical to the branch's canonical copies (3 of 3) and all three differ from `origin/dev`, the control; the routing rule run against the unpacked wheel finds no name outside the bundle, and the removed skill's name appears in no wheel file; files: none; fixes: none
+- [x] **3.4** Commit the Phase 3 evidence (ticks 3.1 to 3.3, the gate memo) as `docs(plan): record exit gate for #382`
     — **Why:** Phase 3 produces evidence, not code, so its PLAN update is the phase's commit; the memo cites the commit it gated
     — **Done when:** the commit contains this PLAN only
     — **Consumers affected:** none
+    — **Done:** Commit `docs(plan): record exit gate for #382` on `feat/382` with this PLAN only; files: PLANS/PLAN-382.md; fixes: none
 
 ## Decisions
 
@@ -135,4 +139,9 @@ No cross-module code node: the CLI copies bytes (`shutil.copy2`, `__main__.py:61
 - LOG Phase 1 gate, attempt 1: red on `ts-vitest` only. `tests/output-size.test.ts:89` timed out at vitest's default 5000 ms, and did so again when its file was re-run alone. Not the diff: no file under `typescript/` differs from `origin/dev`, the same test passed in both baseline runs, and on this tree it takes 464 ms when it runs with enough CPU. The box was at load average 66 to 75 on 24 cores (other sessions and CI runners) and every gate step ran 3 to 10 times slower than baseline. No code fix; the gate was re-run.
 - LOG Phase 1 gate, attempt 2: green with the exact CI commands, 9 of 9 (Python 2218 passed, TypeScript 1249 passed, mirror `diff -r` empty); no flag or timeout was changed.
 - `GATE 1748a83 tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2218+ts 1249) e2e=n.a` (Phase 1 gate, green on attempt 2; rides this commit so it cites a real commit).
+- LOG Step 3.1: the comparison script's first run reported "0 files differ" because it read an empty hash field, so it compared nothing with nothing. A direct `cmp` showed the two sides differ (byte 586 of the installed assistant). The script was fixed (field index, a verdict computed from the counts, an exact-set check of the differing paths) and re-run.
+- LOG Step 3.3: the first byte comparison named the canonical files at the wrong path and reported three differences against files that were not there. Redone with an existence check, and with `origin/dev` as a control that does differ.
+- LOG Full gate: ticket exit gate, runs full unconditionally.
+- `GATE d217241 tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2218+ts 1249) e2e=n.a` (ticket exit gate; rides this commit so it cites a real commit).
+- Acceptance criteria on the branch head. AC1 PASS: `git grep -n canvastekk-node-builder -- . ':!PLANS' ':!LEARNINGS' ':!CHANGELOG.md'` prints nothing, so the shipped skills, the template and the mirror carry no routing and no history note, and `tests/test_bundled_skill_routing.py` holds the rule (it fails on the `origin/dev` text with 3 cases). AC2 PASS: the CREATE route is the assistant (contract, dependency decision, offline gate) → `canvastekk-node-patterns`, with the SDK repository's docs for templates, Dockerfile and registration; `diff -r .agents/skills python/canvastekk_workflow_sdk/data/skills` was empty in every gate run. AC3 OPEN: the release is the main session's Step 10; the wheel built from `d217241` carries the corrected text (step 3.3).
 - Phase 2 gate: light, docs only. No test reads `README.md` and the project configures no Markdown linter, so the checks are the link target and the repo-wide sweep of step 2.1.
