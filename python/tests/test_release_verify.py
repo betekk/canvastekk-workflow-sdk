@@ -123,8 +123,28 @@ class TestFixtureSuite:
             "hook-override",
             "file-input-download",
             "callback-progress-ping",
+            "health-app-version",
         ):
             assert required in ids, f"fixture case missing: {required}"
+
+    @pytest.mark.parametrize("exact", ["[]", '"status"', '["status", "status"]', '[1]'], ids=["empty", "not-a-list", "duplicate", "not-strings"])
+    def test_body_keys_exact_must_be_a_non_empty_list_of_unique_strings(self, tmp_path: Path, exact: str) -> None:
+        suite = json.loads(SUITE_PATH.read_text())
+        suite["cases"][2]["expect"]["body_keys_exact"] = json.loads(exact)  # health-probe
+        path = tmp_path / "suite.json"
+        path.write_text(json.dumps(suite))
+
+        with pytest.raises(ValueError, match="body_keys_exact"):
+            cf.load_suite(path)
+
+    def test_a_config_with_an_unknown_auth_is_rejected(self, tmp_path: Path) -> None:
+        suite = json.loads(SUITE_PATH.read_text())
+        suite["configs"]["guarded"]["auth"] = "bearer"
+        path = tmp_path / "suite.json"
+        path.write_text(json.dumps(suite))
+
+        with pytest.raises(ValueError, match="auth must be"):
+            cf.load_suite(path)
 
     def test_hook_coverage_with_and_without_override(self) -> None:
         suite = _suite()
@@ -216,6 +236,45 @@ class TestExpectationEvaluator:
         assert not outcome.passed
         assert any("node_id" in reason for reason in outcome.reasons)
 
+    def test_body_keys_exact_passes_regardless_of_order_and_captures_the_sorted_set(self) -> None:
+        case = _case(_suite(), "health-probe")
+        outcome = cf.evaluate_case(case, "python", "candidate", _http(200, UNCONFIGURED_HEALTH_REVERSED))
+
+        assert outcome.passed, outcome.reasons
+        assert outcome.observed["body_keys_exact"] == ["checks", "node_id", "status", "version"]
+
+    def test_body_keys_exact_fails_on_an_added_key(self) -> None:
+        """A subset pin cannot see this: every pinned key is present, one more arrived."""
+        case = _case(_suite(), "health-probe")
+        outcome = cf.evaluate_case(case, "python", "candidate", _http(200, SUPPLIED_HEALTH))
+
+        assert not outcome.passed
+        assert any("app_version" in reason for reason in outcome.reasons), outcome.reasons
+
+    def test_body_keys_exact_fails_on_a_missing_key(self) -> None:
+        case = _case(_suite(), "health-probe")
+        outcome = cf.evaluate_case(case, "python", "candidate", _http(200, {"status": "healthy", "node_id": "n", "version": "1"}))
+
+        assert not outcome.passed
+        assert any("expected exactly" in reason for reason in outcome.reasons), outcome.reasons
+
+    @pytest.mark.parametrize("body", [["healthy"], None], ids=["array", "not-json"])
+    def test_body_keys_exact_fails_on_a_non_object_body(self, body: Any) -> None:
+        case = _case(_suite(), "health-probe")
+        outcome = cf.evaluate_case(case, "python", "candidate", _http(200, body))
+
+        assert not outcome.passed
+        assert any("expected a JSON object" in reason for reason in outcome.reasons), outcome.reasons
+
+    def test_the_supplied_app_version_case_needs_the_field(self) -> None:
+        case = _case(_suite(), "health-app-version")
+        supplied = cf.evaluate_case(case, "python", "candidate", _http(200, SUPPLIED_HEALTH))
+        older = cf.evaluate_case(case, "python", "baseline", _http(200, UNCONFIGURED_HEALTH))
+
+        assert supplied.passed, supplied.reasons
+        assert not older.passed
+        assert any("app_version: missing" in reason for reason in older.reasons), older.reasons
+
     def test_language_overlay_applies(self) -> None:
         case = _case(_suite(), "execute-missing-run-id")
         body = {"detail": "Request body failed validation"}
@@ -254,11 +313,73 @@ class TestExpectationEvaluator:
 # ---------------------------------------------------------------------------
 
 
+HEALTH_KEYS = {"status": "healthy", "node_id": "release-verify-echo-v1.0.0", "version": "1.0.0", "checks": {}}
+UNCONFIGURED_HEALTH = dict(HEALTH_KEYS)
+UNCONFIGURED_HEALTH_REVERSED = dict(reversed(list(HEALTH_KEYS.items())))
+SUPPLIED_HEALTH = {**HEALTH_KEYS, "app_version": "9.9.9"}
+
+
+# ---------------------------------------------------------------------------
+# 4.3 Comparator
+# ---------------------------------------------------------------------------
+
+
 class TestComparator:
     """The comparison gate: incompatible changes fail, exceptions stay honest."""
 
     def _compare(self, outcomes: dict[tuple[str, str, str], Any]) -> Any:
         return compare_mod.compare_suite(_suite()["cases"], outcomes, _exceptions())
+
+    @staticmethod
+    def _run_evaluated(bodies: dict[str, tuple[Any, Any]]) -> dict[tuple[str, str, str], Any]:
+        """A full run built from real bodies: green everywhere except for the given (case: baseline, candidate) bodies."""
+        outcomes: dict[tuple[str, str, str], Any] = {}
+        for case in _suite()["cases"]:
+            for language in ("python", "typescript"):
+                for asset in ("baseline", "candidate"):
+                    key = (language, asset, case["id"])
+                    if case["id"] in bodies:
+                        body = bodies[case["id"]][0 if asset == "baseline" else 1]
+                        outcomes[key] = cf.evaluate_case(case, language, asset, _http(200, body))
+                    else:
+                        outcomes[key] = cf.CaseOutcome(
+                            case_id=case["id"], language=language, asset=asset, config=case["config"],
+                            passed=True, observed={"status": 200},
+                        )
+        return outcomes
+
+    def test_an_unconfigured_health_body_that_gains_a_key_is_a_regression(self) -> None:
+        """The candidate leaks app_version into the unconfigured shape: fatal on both languages."""
+        outcomes = self._run_evaluated({"health-probe": (UNCONFIGURED_HEALTH, SUPPLIED_HEALTH)})
+
+        result = self._compare(outcomes)
+
+        assert result.verdict == "fail"
+        regressions = [f for f in result.findings if f.kind == "REGRESSION"]
+        assert {f.language for f in regressions} == {"python", "typescript"}
+
+    def test_an_unconfigured_health_body_that_loses_a_key_is_a_regression(self) -> None:
+        outcomes = self._run_evaluated({"health-probe": (UNCONFIGURED_HEALTH, {"status": "healthy", "node_id": "n", "version": "1"})})
+
+        assert self._compare(outcomes).verdict == "fail"
+
+    def test_the_same_unconfigured_health_body_on_both_releases_passes(self) -> None:
+        outcomes = self._run_evaluated({"health-probe": (UNCONFIGURED_HEALTH, UNCONFIGURED_HEALTH_REVERSED)})
+
+        result = self._compare(outcomes)
+
+        assert result.verdict == "pass", [f.message for f in result.findings if f.severity == compare_mod.FATAL]
+
+    def test_the_supplied_app_version_against_the_older_release_is_an_improvement(self) -> None:
+        """The baseline predates the field (its pin fails), the candidate serves it: info, never fatal."""
+        outcomes = self._run_evaluated({"health-app-version": (UNCONFIGURED_HEALTH, SUPPLIED_HEALTH)})
+
+        result = self._compare(outcomes)
+
+        assert result.verdict == "pass", [f.message for f in result.findings if f.severity == compare_mod.FATAL]
+        improvements = [f for f in result.findings if f.kind == "IMPROVEMENT"]
+        assert {f.language for f in improvements} == {"python", "typescript"}
+        assert {f.case_id for f in improvements} == {"health-app-version"}
 
     def test_all_green_passes_with_exception_infos(self) -> None:
         suite = _suite()

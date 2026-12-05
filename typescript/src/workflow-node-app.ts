@@ -45,6 +45,24 @@ function hasAuthDependency(
 }
 
 /**
+ * Version of the deployed application hosting the node, read from the deployer's
+ * environment; served by `/health` only when set (#380).
+ */
+const APP_VERSION_ENV_VAR = "CANVASTEKK_APP_VERSION";
+
+/**
+ * The deployed application's version when the deployer supplied one, else undefined.
+ *
+ * Read on each `/health` request, as the manifest route reads `CANVASTEKK_NODE_ENV`
+ * for `mode`. A blank or whitespace-only value counts as not supplied, so the
+ * response keeps its unconfigured shape (#380).
+ */
+function suppliedAppVersion(): string | undefined {
+  const value = (process.env[APP_VERSION_ENV_VAR] ?? "").trim();
+  return value.length > 0 ? value : undefined;
+}
+
+/**
  * sha256 over the source bytes of the module that called createWorkflowNodeApp.
  * Resolved via the structured-stack trick (Node's util.getCallSite is still
  * experimental). Returns null when the caller's file cannot be resolved —
@@ -206,10 +224,13 @@ export function createWorkflowNodeApp(
       }
 
       const def = node.nodeDefinition;
+      const appVersion = suppliedAppVersion();
       const resp = WorkflowNodeHealthResponseSchema.parse({
         status,
         node_id: getWorkflowNodeManifestId(def),
         version: def.version,
+        // Unset means absent: no key, never a null.
+        ...(appVersion === undefined ? {} : { app_version: appVersion }),
         checks,
       });
       res.json(resp);

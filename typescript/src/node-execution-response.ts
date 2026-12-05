@@ -149,6 +149,11 @@ export const WorkflowNodeHealthResponseSchema = z.object({
   ]),
   node_id: z.string(),
   version: z.string(),
+  /**
+   * Version of the deployed application hosting the node, as the deployer supplied it
+   * (`CANVASTEKK_APP_VERSION`). Absent from the wire when none was supplied (#380).
+   */
+  app_version: z.string().optional(),
   checks: z.record(z.string(), z.boolean()).default({}),
 });
 

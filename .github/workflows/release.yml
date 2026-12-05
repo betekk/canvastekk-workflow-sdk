@@ -12,6 +12,8 @@ permissions:
   issues: write
 
 jobs:
+  # Same-repository tagger on purpose: this public repository cannot call the
+  # private shared workflow (#380, docs/decisions.md).
   release:
     uses: ./.github/workflows/reusable-release.yml
     with:
@@ -46,6 +48,14 @@ jobs:
           TAG_SHA="$(git rev-parse "${NEW_TAG}^{commit}")"
           if [ "$HEAD_SHA" != "$TAG_SHA" ]; then
             echo "::error::HEAD ${HEAD_SHA} != ${NEW_TAG} (${TAG_SHA})"
+            exit 1
+          fi
+          # On a push the tag must sit on the commit that was pushed, the
+          # release-labelled merge, so the assets below are built from the exact
+          # commit that carried the label. A dispatch re-run publishes the tag it
+          # is given from a later dev head, so the check does not apply there.
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ "$TAG_SHA" != "${GITHUB_SHA}" ]; then
+            echo "::error::${NEW_TAG} points at ${TAG_SHA}, not the pushed commit ${GITHUB_SHA}"
             exit 1
           fi
           # The bump script validates ^X.Y.Z — reject a v-prefixed leak loudly.

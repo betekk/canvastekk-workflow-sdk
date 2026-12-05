@@ -189,13 +189,27 @@ class WorkflowNodeMetricsSummaryResponse(BaseModel):
 
 
 class WorkflowNodeHealthResponse(BaseModel):
-    """Response from /health endpoint."""
+    """Response from /health endpoint.
+
+    ``version`` is the node's own manifest version. ``app_version`` is the
+    version of the deployed application that hosts the node; it is present
+    only when the deployer supplied one (``CANVASTEKK_APP_VERSION``), and
+    without it the served body is byte-identical to the response that
+    predates the field (#380). The ``/health`` route drops the unset key with
+    ``response_model_exclude_none``; a model serializer would erase the served
+    OpenAPI schema (see the route).
+    """
 
     status: Literal["healthy", "unhealthy", "degraded"] = Field(
         description="Health status",
     )
     node_id: str = Field(description="Node identifier with version")
     version: str = Field(description="Node version")
+    app_version: str | None = Field(
+        default=None,
+        description="Version of the deployed application hosting this node, as the deployer supplied it "
+        "(CANVASTEKK_APP_VERSION). Omitted when none was supplied.",
+    )
     checks: dict[str, bool] = Field(
         default_factory=dict,
         description="Individual health check results",
@@ -209,7 +223,14 @@ class WorkflowNodeHealthResponse(BaseModel):
                     "node_id": "echo-v1.0.0",
                     "version": "1.0.0",
                     "checks": {},
-                }
+                },
+                {
+                    "status": "healthy",
+                    "node_id": "echo-v1.0.0",
+                    "version": "1.0.0",
+                    "app_version": "1.19.0",
+                    "checks": {},
+                },
             ]
         }
     }

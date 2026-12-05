@@ -3,7 +3,8 @@
   "include": [
     "src",
     "tests/legacy-uploader-fixture.ts",
-    "tests/workflow-node-profile-fixture.ts"
+    "tests/workflow-node-profile-fixture.ts",
+    "tests/workflow-node-health-fixture.ts"
   ],
   "exclude": [
     "node_modules",

@@ -1,7 +1,7 @@
 {
   "suite": "http-contract",
-  "schema_version": 1,
-  "description": "Shared HTTP contract fixtures for SDK release verification (#339). The same suite runs against nodes built from release-candidate wheel/tarball contents and supported baseline release assets, in both languages, over real loopback HTTP with safe synthetic inputs and auth. Evaluation and comparison semantics live in release-verify/contract_fixtures.py and release-verify/compare.py.",
+  "schema_version": 2,
+  "description": "Shared HTTP contract fixtures for SDK release verification (#339). The same suite runs against nodes built from release-candidate wheel/tarball contents and supported baseline release assets, in both languages, over real loopback HTTP with safe synthetic inputs and auth. Schema 2 adds the body_keys_exact expectation and the appversion config (#380). Evaluation and comparison semantics live in release-verify/contract_fixtures.py and release-verify/compare.py.",
   "context": {
     "synthetic_api_key": "rv-synthetic-key-339",
     "file_payload": "release-verify synthetic payload 339\n"
@@ -9,6 +9,7 @@
   "configs": {
     "guarded": {
       "description": "api-key auth enabled, production mode, URL policy enforced (no dev-mode bypass).",
+      "auth": "api-key",
       "env": {
         "CANVASTEKK_API_KEY": "$SYNTH_API_KEY",
         "CANVASTEKK_NODE_ENV": "production"
@@ -16,9 +17,19 @@
     },
     "devmode": {
       "description": "dev mode: authentication bypassed by design, URL policy tolerates http for loopback file inputs and callback pings.",
+      "auth": "none",
       "env": {
         "CANVASTEKK_DEV_MODE": "1",
         "CANVASTEKK_NODE_ENV": "dev"
+      }
+    },
+    "appversion": {
+      "description": "the guarded environment with a deployer-supplied application version (#380): CANVASTEKK_APP_VERSION is served as app_version on /health.",
+      "auth": "api-key",
+      "env": {
+        "CANVASTEKK_API_KEY": "$SYNTH_API_KEY",
+        "CANVASTEKK_NODE_ENV": "production",
+        "CANVASTEKK_APP_VERSION": "9.9.9"
       }
     }
   },
@@ -50,9 +61,18 @@
       "group": "routes",
       "config": "guarded",
       "node": "echo",
-      "description": "Health route aggregates health_check() into a healthy status with identity fields.",
+      "description": "Health route aggregates health_check() into a healthy status with identity fields. With no application version supplied the body has exactly these four keys: an added key would be a contract change between releases (#380).",
       "request": {"method": "GET", "path": "/health", "headers": {"x-api-key": "$SYNTH_API_KEY"}},
-      "expect": {"status": 200, "body": {"status": "healthy"}, "body_keys": ["status", "node_id", "version"]}
+      "expect": {"status": 200, "body": {"status": "healthy"}, "body_keys": ["status", "node_id", "version"], "body_keys_exact": ["status", "node_id", "version", "checks"]}
+    },
+    {
+      "id": "health-app-version",
+      "group": "routes",
+      "config": "appversion",
+      "node": "echo",
+      "description": "A deployer-supplied CANVASTEKK_APP_VERSION is served as app_version beside the node's own version, and nothing else about the body changes (#380). The supported baseline predates the field, so it fails this pin and the comparison reports an IMPROVEMENT.",
+      "request": {"method": "GET", "path": "/health", "headers": {"x-api-key": "$SYNTH_API_KEY"}},
+      "expect": {"status": 200, "body": {"status": "healthy", "node_id": "release-verify-echo-v1.0.0", "version": "1.0.0", "app_version": "9.9.9", "checks": {}}, "body_keys_exact": ["status", "node_id", "version", "app_version", "checks"]}
     },
     {
       "id": "metrics-probe",

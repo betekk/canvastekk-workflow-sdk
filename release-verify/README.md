@@ -9,9 +9,10 @@ This answers the question matching version numbers cannot: *what changed on the 
 1. **Builds the candidate artifacts from source** — `poetry build` (Python wheel) and `npm build` + `npm pack` (TypeScript tarball).
 2. **Downloads the baseline release assets** (wheel + published `.sha256` + tarball) and verifies the wheel checksum.
 3. **Installs each artifact into isolated environments** (throwaway venvs / npm install directories) and boots synthetic nodes **from the installed artifacts** — the boot handshake fails the leg unless the resolved SDK module lives inside the isolated install (an artifact-origin proof; a leg that would import the source tree is a false green — see LEARNINGS `artefact-smoke-from-source-dir-tests-the-source-tree`).
-4. **Runs the shared fixture suite** (`fixtures/http-contract-cases.json`, 28 cases) against all four legs — 2 languages × candidate/baseline — in two configurations:
+4. **Runs the shared fixture suite** (`fixtures/http-contract-cases.json`, 29 cases) against all four legs — 2 languages × candidate/baseline — in three configurations (each names its node `auth`):
    - `guarded`: api-key auth enabled, production mode, SSRF URL policy enforced;
    - `devmode`: dev mode (auth bypassed by design) so loopback `http://` file inputs download and callback progress pings flow.
+   - `appversion`: the `guarded` environment with a deployer-supplied `CANVASTEKK_APP_VERSION` (#380).
 5. **Compares** (`compare.py`) and **renders the release report** (`report.py`).
 
 ## The report
@@ -33,8 +34,11 @@ This answers the question matching version numbers cannot: *what changed on the 
 | `CONTRACT_CHANGE` | both versions pass but a concretely pinned observation moved |
 | `NEW_DIVERGENCE` / `CHANGED_DIVERGENCE` | the candidate introduced or altered a Python/TypeScript split on a shared case |
 | `LEG_UNAVAILABLE` / `VERSION_STAMP_MISMATCH` | a leg did not serve, or the served `sdk_version` does not match its artifact version (stale-artifact guard) |
+| `IMPROVEMENT` (info) | the baseline failed a pin and the candidate passes it: a fix, or a field the baseline release predates |
 
 The known #3745 exception cannot hide a new regression: its pinned values are ordinary fixture pins, every other case still compares independently, and drift in the pinned values themselves fails the check. Fixing #3745 is a fixture-pin + `known_exceptions.json` update in one change, never a silent pass.
+
+**Exact key sets (#380).** The `body` pin is a subset match, so it cannot see an added key. `body_keys_exact` pins a JSON body's whole key set (order-free) and records the observed set, which makes "no key appeared" provable between releases: `health-probe` pins the four keys of an unconfigured `/health` (`status`, `node_id`, `version`, `checks`), and a candidate that emits a fifth key there is a `REGRESSION`. `health-app-version` runs under `appversion` and pins `app_version` beside the node's own `version`. Against a release that predates the field the baseline fails that pin, which the comparator reports as `IMPROVEMENT` (info, non-fatal); from the first release that carries the field on, both pass and any drift in the value or the key set is a `CONTRACT_CHANGE`.
 
 **Scope boundary (coordination with #340):** this suite deliberately contains no output-limit (`node_output_max_bytes`) parity case — TypeScript output-limit parity is #340's dedicated lane, and the comparison must not rely on that language split. When #340 lands, its own fixtures should document the convergence.
 
@@ -66,7 +70,7 @@ Two lanes run the harness, with different candidate provenance:
 
 | File | Role |
 |---|---|
-| `fixtures/http-contract-cases.json` | the shared, language-neutral fixture suite (single source of truth for pinned expectations) |
+| `fixtures/http-contract-cases.json` | the shared, language-neutral fixture suite (single source of truth for pinned expectations, including exact key sets) |
 | `known_exceptions.json` | known baseline exceptions (tracker refs) + the Python-only authoring feature list |
 | `contract_fixtures.py` | fixture loading, request templating, expectation evaluation, pinned-observation capture |
 | `compare.py` | candidate-vs-baseline + cross-language comparison, verdict |

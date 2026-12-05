@@ -497,6 +497,10 @@ The platform team will deploy it to the cluster. Once running, your node exposes
 | `/live` | GET | Liveness probe (Kubernetes) |
 | `/ready` | GET | Readiness probe (Kubernetes) |
 
+### Report the deployed version
+
+`/health` always reports the node's own `version`. Ask the platform team to set `CANVASTEKK_APP_VERSION` to the deployed application's version on the workload: `/health` then adds it as `app_version`, so a running node can be checked for the exact version it was deployed from. Without the variable the response is unchanged.
+
 ---
 
 ## Step 5: Register with the Engine

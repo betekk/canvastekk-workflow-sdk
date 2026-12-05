@@ -1405,6 +1405,26 @@ class ModelInferenceNode extends WorkflowNodeBase {
 }
 ```
 
+### Deployed App Version in Health
+
+`GET /health` reports the node's own `version` (from the manifest). When the deployer sets `CANVASTEKK_APP_VERSION`, the same response also carries that value as `app_version`, so a running node can be checked for the exact application version it was deployed from. With a server built on the app factory:
+
+```typescript
+// server.ts
+import { createWorkflowNodeApp } from "@betekk/canvastekk-workflow-sdk/express";
+
+const app = createWorkflowNodeApp(new UppercaseNode());
+app.listen(Number(process.env.PORT ?? 8000));
+```
+
+```bash
+CANVASTEKK_APP_VERSION=1.19.0 node dist/server.js
+curl http://localhost:8000/health
+# {"status":"healthy","node_id":"uppercase-v1.0.0","version":"1.0.0","app_version":"1.19.0","checks":{}}
+```
+
+The variable is read on each request and trimmed; it is never validated, so a `v`-prefixed tag or a date-stamped build number works as well as bare semver. A blank value counts as not supplied: without it the response has exactly `status`, `node_id`, `version` and `checks`, as before. `/live`, `/ready` and `/manifest` do not carry it.
+
 ---
 
 ## Environment Variables
@@ -1412,6 +1432,7 @@ class ModelInferenceNode extends WorkflowNodeBase {
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PORT` | `8000` | Server port |
+| `CANVASTEKK_APP_VERSION` | *(unset)* | Deployed application version, served as `app_version` on `/health` when set |
 | `CANVASTEKK_OUTPUT_DIR` | `/tmp` | Base output directory |
 | `CANVASTEKK_DEV_MODE` | `false` | Enable development mode |
 | `CANVASTEKK_LOG_LEVEL` | `INFO` | Log level |

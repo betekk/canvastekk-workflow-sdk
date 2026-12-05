@@ -50,6 +50,7 @@ from contract_fixtures import (  # noqa: E402
     CaseOutcome,
     ReceiverHit,
     build_request,
+    config_auth,
     evaluate_case,
     http_exchange,
     load_known_exceptions,
@@ -435,6 +436,7 @@ def run_leg(
     asset_label: str,
     config_name: str,
     config_env: dict[str, str],
+    auth_flag: str,
     cases: list[dict[str, Any]],
     boot_command: dict[str, Any],
     work_dir: Path,
@@ -449,6 +451,7 @@ def run_leg(
         asset_label: ``candidate`` or ``baseline``.
         config_name: Fixture config name.
         config_env: Resolved-on-boot config environment variables.
+        auth_flag: ``api-key`` or ``none``, the config's node authentication.
         cases: The config's fixture cases.
         boot_command: Language boot descriptor (see ``run_suite``).
         work_dir: Scratch directory for ports and logs (this leg run).
@@ -460,7 +463,6 @@ def run_leg(
         Outcomes for this leg keyed by case id.
     """
     env = _leg_env(config_env, variables, strip_python_path=language == "python")
-    auth_flag = "api-key" if config_name == "guarded" else "none"
     kinds = sorted({case["node"] for case in cases})
     outcomes: dict[str, CaseOutcome] = {}
 
@@ -583,12 +585,15 @@ def run_suite(
             boot = legs[language][asset_label]
             leg_config_names = {case["config"] for case in suite["cases"]}
             for config_name in sorted(leg_config_names):
-                config_env = suite["configs"][config_name].get("env", {})
+                config = suite["configs"][config_name]
+                config_env = config.get("env", {})
+                auth_flag = config_auth(suite["configs"], config_name)
                 leg_outcomes = run_leg(
                     language,
                     asset_label,
                     config_name,
                     config_env,
+                    auth_flag,
                     cases_by_config.get(config_name, []),
                     boot,
                     work_dir / "run" / f"{language}-{asset_label}-{config_name}",
@@ -764,7 +769,7 @@ def main() -> int:
             },
         }
 
-        print("[rv] running fixture suite across 4 legs x 2 configs...")
+        print(f"[rv] running fixture suite across 4 legs x {len(suite['configs'])} configs...")
         outcomes, origins, meta = run_suite(
             suite, known_exceptions, legs, _repo_commit(repo), baseline_tag, candidate_source, work_dir, logs
         )

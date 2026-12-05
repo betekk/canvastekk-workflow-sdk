@@ -1883,6 +1883,18 @@ Health status logic:
 - All checks `False` → `"unhealthy"`
 - No checks defined → `"healthy"`
 
+### Deployed App Version in Health
+
+`GET /health` reports the node's own `version` (from the manifest). When the deployer sets `CANVASTEKK_APP_VERSION`, the same response also carries that value as `app_version`, so a running node can be checked for the exact application version it was deployed from:
+
+```bash
+CANVASTEKK_APP_VERSION=1.19.0 uvicorn handler:app --port 8001
+curl http://localhost:8001/health
+# {"status":"healthy","node_id":"uppercase-v1.0.0","version":"1.0.0","app_version":"1.19.0","checks":{}}
+```
+
+The variable is read on each request and trimmed; it is never validated, so a `v`-prefixed tag or a date-stamped build number works as well as bare semver. A blank value counts as not supplied: without it the response has exactly `status`, `node_id`, `version` and `checks`, as before. `/live`, `/ready` and `/manifest` do not carry it.
+
 ### Webhook Hooks
 
 Override `hook()` to handle async callbacks:
