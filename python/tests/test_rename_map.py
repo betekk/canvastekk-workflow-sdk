@@ -86,6 +86,7 @@ WORKFLOW_DEFINITION_ALLOWLIST = {
     "WorkflowDefinitionValidationError",
     "validate_workflow_definition",
     "workflow_definition_file_key",  # bundle entry key for a workflow definition's file
+    "workflow_definition_input_warnings",  # lints a whole workflow definition (#386)
 }
 
 
@@ -178,6 +179,8 @@ def test_no_node_level_definition_in_ts_modules_or_exports() -> None:
             "WorkflowDefinitionValidationError",
             "validateWorkflowDefinition",
             "workflowDefinitionFileKey",
+            "workflowDefinitionInputWarnings",  # lints a whole workflow definition (#386)
+            "WorkflowDefinitionNodeInputSchema",  # a spec node's entry for that check
         }
     ]
     assert not offenders, f"node-level TS exports contain 'definition': {offenders}"

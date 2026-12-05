@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 
 import splitVectors from "../src/surface-triangles-vectors.json" with { type: "json" };
 import type * as SurfaceTriangles from "../src/surface-triangles.js";
+import definitionVectors from "../src/workflow-input-definition-vectors.json" with { type: "json" };
 import requirementVectors from "../src/workflow-input-requirement-vectors.json" with { type: "json" };
 import vectors from "../src/workflow-input-vectors.json" with { type: "json" };
 import type * as WiringApi from "../src/workflow-inputs.js";
@@ -81,6 +82,7 @@ interface BrowserApi extends Pick<typeof WiringApi,
   | "workflowInputContractDifferences"
   | "workflowInputContractToCopy"
   | "workflowInputWarnings"
+  | "workflowDefinitionInputWarnings"
 > {
   workflowInputTypeOf(schema: unknown): string | null;
   WorkflowInputBuilder: Record<string, (description: string, options: Record<string, unknown>) => unknown>;
@@ -232,6 +234,31 @@ describe("a real browser bundle", () => {
     expect(api.validateWorkflowInputRequirements(schema, { a: undefined }).valid).toBe(false);
     const sparse = { ...schema, anyOf: [{ required: Array<string>(1) }] };
     expect(api.workflowInputWarnings(sparse, { start: true })[0].code).toBe("requirement_invalid");
+  });
+
+  it("runs every shared definition vector in the browser", () => {
+    if (bundleError) throw bundleError;
+    const context = createContext({});
+    runInContext(code, context, { filename: "workflow-inputs.browser.js" });
+    const api = context.WorkflowInputs as BrowserApi;
+    expect(typeof api.workflowDefinitionInputWarnings).toBe("function");
+    expect(runInContext("typeof process", context)).toBe("undefined");
+    type DefinitionVector = { name: string; expected: unknown; spec?: unknown; edges?: unknown; input_schema?: unknown; node_input_schemas?: unknown };
+    const vectors = definitionVectors as unknown as { input_schema: unknown; node_input_schemas: unknown; cases: DefinitionVector[] };
+    let ran = 0;
+    for (const testCase of vectors.cases) {
+      const own = (key: string): boolean => Object.hasOwn(testCase, key);
+      const spec = own("spec")
+        ? testCase.spec
+        : { input_schema: own("input_schema") ? testCase.input_schema : vectors.input_schema, edges: testCase.edges };
+      const nodeInputSchemas = own("node_input_schemas") ? testCase.node_input_schemas : own("spec") ? undefined : vectors.node_input_schemas;
+      expect(api.workflowDefinitionInputWarnings(spec, nodeInputSchemas as Parameters<typeof WiringApi.workflowDefinitionInputWarnings>[1]), testCase.name).toEqual(
+        testCase.expected,
+      );
+      ran += 1;
+    }
+    expect(ran).toBe(vectors.cases.length);
+    expect(ran).toBeGreaterThanOrEqual(29);
   });
 });
 

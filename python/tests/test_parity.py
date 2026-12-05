@@ -120,6 +120,8 @@ MIRROR_PAIRS: dict[tuple[str, str], dict[str, str]] = {
         "workflow_input_type_of": "workflowInputTypeOf",
         "workflow_input_verdict_type_of": "workflowInputVerdictTypeOf",
         "workflow_input_warnings": "workflowInputWarnings",
+        # #386 definition-level input warnings: one check for the engine and the editor.
+        "workflow_definition_input_warnings": "workflowDefinitionInputWarnings",
     },
     # #372 canonical JSON: the two writers must give identical bytes for the same document.
     ("canonical_json.py", "canonical-json.ts"): {

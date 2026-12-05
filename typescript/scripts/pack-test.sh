@@ -57,6 +57,19 @@ for (const api of [inputs, inputsCjs]) {
   if (rules[0]?.groups[0]?.missing[0]?.title !== 'Level' || !api.validateWorkflowInputRequirements(start, { level: 0 }).valid) {
     throw new Error('./workflow-inputs START requirement exports are off');
   }
+  // #386: the definition check lints START with its cross-input rules, then compares wired inputs.
+  const definition = api.workflowDefinitionInputWarnings(
+    {
+      input_schema: { type: 'object', properties: { limit: { type: 'number', description: 'L.', 'x-input-type': 'NUMBER', minimum: 1, 'x-allowed': { GTE: 1 } } } },
+      edges: [{ from_node: 'start', from_output: 'limit', to_node: 'check', to_input: 'threshold' }],
+    },
+    { start: { slug: '__start__' }, check: { slug: 'echo', input_schema: { properties: { threshold: { type: 'number', 'x-input-type': 'NUMBER', minimum: 2, 'x-allowed': { GTE: 2 } } } } } },
+  );
+  const wired = definition[0];
+  if (definition.length !== 1 || wired.code !== 'wired_input_mismatch' || wired.input !== 'limit' ||
+      wired.message !== 'Start input \'limit\' differs from \'check.threshold\' in x-allowed, minimum.') {
+    throw new Error('./workflow-inputs definition warnings are off: ' + JSON.stringify(definition));
+  }
 }
 if (inputs.workflowInputTypeOf({ type: 'number' }) !== 'NUMBER') { throw new Error('./workflow-inputs cannot classify a number'); }
 if (typeof inputs.WorkflowInputBuilder.number !== 'function') { throw new Error('./workflow-inputs missing WorkflowInputBuilder.number'); }

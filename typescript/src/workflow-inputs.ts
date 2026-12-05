@@ -12,6 +12,9 @@
  *   enforce; `x-allowed` restates them so readers can show inclusive versus exclusive limits.
  * - `workflowInputTypeOf()`: the declared type, else the type inferred from the shape.
  * - `workflowInputWarnings()`: every problem with an input's declaration. Never throws.
+ * - `workflowDefinitionInputWarnings()`: every input warning of a workflow definition, which is
+ *   the START lint with its cross-input requirements and then one warning per wired START input
+ *   that disagrees with the node input it feeds. Never throws.
  * - `WorkflowInputBuilder`: helpers that write the type, `x-allowed` and the standard
  *   keywords together, so they cannot disagree.
  *
@@ -59,7 +62,7 @@ export type TekkWorkflowInputType = (typeof TekkWorkflowInputTypeEnum)[keyof typ
 /** What an `x-verdict` rule compares for an input, by the JSON type of its value. */
 export type TekkWorkflowInputVerdictType = "number" | "string" | "boolean" | "string_list";
 
-/** Stable identifiers of `workflowInputWarnings` entries. */
+/** Stable identifiers of `workflowInputWarnings` and `workflowDefinitionInputWarnings` entries. */
 export const WORKFLOW_INPUT_WARNING_CODES = [
   "input_type_missing",
   "input_type_unknown",
@@ -82,6 +85,7 @@ export const WORKFLOW_INPUT_WARNING_CODES = [
   "requirement_unknown_input",
   "requirement_non_user_input",
   "requirement_unsatisfiable",
+  "wired_input_mismatch",
 ] as const;
 export type WorkflowInputWarningCode = (typeof WORKFLOW_INPUT_WARNING_CODES)[number];
 
@@ -744,6 +748,110 @@ export function workflowInputWarnings(inputSchema: unknown, { start = false } = 
   }
   if (start) out.push(...parseRequirements(inputSchema).warnings);
   return out;
+}
+
+// --- definition input warnings -------------------------------------------------------------------
+
+/**
+ * A spec node as the definition check reads it: the node's slug and its input schema.
+ * Other keys are ignored.
+ */
+export interface WorkflowDefinitionNodeInputSchema {
+  slug: string;
+  input_schema?: unknown;
+  [key: string]: unknown;
+}
+
+const START_NODE_SLUG = "__start__";
+const END_NODE_SLUG = "__end__";
+// Edges that carry no single START input into a single node input. These are the workflow
+// engine's own rules (`definition_input_warnings`), moved here unchanged (#386).
+const GENERIC_FROM_OUTPUTS: ReadonlySet<string> = new Set(["output", "default"]);
+const GENERIC_TO_INPUTS: ReadonlySet<string> = new Set(["input", "default"]);
+const LITERAL_FROM_OUTPUT_PREFIX = "literal:";
+
+/** The value under `key` when the object declares it itself; undefined for an inherited member. */
+function ownProperty(object: Schema, key: string): unknown {
+  return Object.hasOwn(object, key) ? object[key] : undefined;
+}
+
+/**
+ * Every input warning of a workflow definition. Never throws.
+ *
+ * The START input schema is linted first, with its cross-input requirements
+ * (`workflowInputWarnings` with `{ start: true }`). Then every direct edge from START into a
+ * node that carries one START input into one node input is compared with
+ * `workflowInputContractDifferences`; declarations that differ give one `wired_input_mismatch`
+ * per edge, in `edges` order. A wired warning names the START input in `input` and both sides
+ * in its message.
+ *
+ * An edge is skipped when its source node's slug is not `__start__` or its target node's slug
+ * is `__end__`; when `from_output` is `output` or `default`; when `to_input` is `input` or
+ * `default`; when `from_output` starts with `literal:`; when either name contains a dot; or
+ * when `edge_type` is `failure`. It is skipped as well when a node is missing from
+ * `nodeInputSchemas` or maps to null, when the node declares no input schema, when either
+ * input is not declared, or when the edge lacks four string endpoints. Edge structure is the
+ * caller's to validate; this check reports input contract problems only.
+ *
+ * @param spec A workflow definition spec (`input_schema`, `nodes`, `edges`).
+ * @param nodeInputSchemas Each spec node id mapped to its node's `slug` and `input_schema` as
+ *   the registry resolved them, or null for a node that did not resolve. Other keys are
+ *   ignored. Omit it to lint the START schema alone.
+ * @returns One entry per problem: the START warnings, then the wired mismatches.
+ */
+export function workflowDefinitionInputWarnings(
+  spec: unknown,
+  nodeInputSchemas?: Readonly<Record<string, WorkflowDefinitionNodeInputSchema | null>> | null,
+): WorkflowInputWarning[] {
+  if (!isRecord(spec)) return [];
+  const inputSchema = spec.input_schema;
+  const warnings = workflowInputWarnings(inputSchema, { start: true });
+  if (!isRecord(nodeInputSchemas) || !isRecord(inputSchema)) return warnings;
+  const startProperties = inputSchema.properties;
+  const edges = spec.edges;
+  if (!isRecord(startProperties) || !Array.isArray(edges)) return warnings;
+  for (const edge of edges) {
+    if (!isRecord(edge)) continue;
+    // Read the endpoints one by one. Renaming the snake_case keys while destructuring would
+    // carry the name of a Node built-in module into the shipped script, which scripts/pack-test.sh refuses.
+    const fromNode = edge.from_node;
+    const toNode = edge.to_node;
+    const startInput = edge.from_output;
+    const nodeInput = edge.to_input;
+    if (typeof fromNode !== "string" || typeof toNode !== "string" || typeof startInput !== "string" || typeof nodeInput !== "string") {
+      continue;
+    }
+    const source = ownProperty(nodeInputSchemas, fromNode);
+    const target = ownProperty(nodeInputSchemas, toNode);
+    if (!isRecord(source) || source.slug !== START_NODE_SLUG || !isRecord(target) || target.slug === END_NODE_SLUG) continue;
+    if (
+      GENERIC_FROM_OUTPUTS.has(startInput) ||
+      GENERIC_TO_INPUTS.has(nodeInput) ||
+      startInput.startsWith(LITERAL_FROM_OUTPUT_PREFIX) ||
+      startInput.includes(".") ||
+      nodeInput.includes(".") ||
+      edge.edge_type === "failure"
+    ) {
+      continue;
+    }
+    const targetSchema = target.input_schema;
+    const targetProperties = isRecord(targetSchema) ? targetSchema.properties : undefined;
+    const startProperty = ownProperty(startProperties, startInput);
+    const targetProperty = isRecord(targetProperties) ? ownProperty(targetProperties, nodeInput) : undefined;
+    if (!isRecord(startProperty) || !isRecord(targetProperty)) continue;
+    const differing = workflowInputContractDifferences(startProperty, targetProperty);
+    if (differing.length > 0) {
+      // The quoted target is built apart from the sentence. The guard on the shipped module
+      // reads the word "from" followed by a quote as an import specifier.
+      const target = `'${toNode}.${nodeInput}'`;
+      warnings.push({
+        code: "wired_input_mismatch",
+        input: startInput,
+        message: `Start input '${startInput}' differs from ${target} in ${differing.join(", ")}.`,
+      });
+    }
+  }
+  return warnings;
 }
 
 // --- START cross-input requirements --------------------------------------------------------------
