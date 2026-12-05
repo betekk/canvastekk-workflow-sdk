@@ -71,6 +71,7 @@
 | `python/…/federation.py` (new) | the packaged schemas, `jsonschema` | CISA hand-off validation, tests, parity table | medium |
 | `typescript/src/federation.ts` (new) | the JSON copies, `ajv` | the same | medium |
 | `typescript/src/index.ts` | both new TS modules | every root importer | low (additive) |
+| `typescript/scripts/pack-test.sh` | the built tarball | CI `typecheck-test-build` | low (one added smoke) |
 | `python/tests/test_parity.py` | both module pairs exist | CI `lint-and-test` | low |
 | `README.md`, `python/README.md`, `typescript/README.md`, `schemas/federation/README.md` | — | readers | low |
 
@@ -116,11 +117,12 @@ also keeps this branch clear of the `feat/371` export-list edits.
 - **D7 — readers are validators.** `validate_federation_header` checks the shared header and its
   cross-field rules (priority order, unique file ids, one alignment per file, an alignment exactly
   when the file is not excluded); `validate_federation_document` adds the artifact schema (the label
-  and version are pinned in-schema, so a mislabelled file is refused at `header/schema`) and the unit
+  and version are pinned in-schema, so a mislabelled file is refused at `header/schema`), the unit
   rules (rising `unit_id`, `step`, `scope` and file indexes consistent with `unit_id` and the
-  header). `read_federation_document` parses a file and validates it (Python refuses `NaN` and
-  `Infinity`, which `json.loads` would accept). Errors carry the path; vectors pin the path in both
-  languages.
+  header) and, for `ifc.merge_plan`, that `action` is `rename` exactly when `new_global_id` is
+  present and that an excluded file has no decision. `read_federation_document` parses a file and
+  validates it (Python refuses `NaN` and `Infinity`, which `json.loads` would accept). Errors carry
+  the path; vectors pin the path in both languages.
 - **D8 — one table, more schemas later.** `FEDERATION_SCHEMAS` maps each label to its shipped
   versions; the runners iterate it. #374, #375 and #376 add a schema file, a base document in the
   header vectors, a table entry and a JSON copy, and the runners cover them with no new test file.
@@ -152,13 +154,13 @@ also keeps this branch clear of the `feat/371` export-list edits.
 
 ### Phase 2: Python canonical writer (AC1 Python half, AC2)
 
-- [ ] **2.1** Add `python/canvastekk_workflow_sdk/canonical_json.py` as a stdlib leaf: `UNIT_ROUNDING_STEPS`, `CanonicalJsonError`, `canonical_json`, `canonical_json_bytes`, `write_canonical_json`.
+- [ ] **2.1** Add `python/canvastekk_workflow_sdk/canonical_json.py` as a stdlib leaf: `UNIT_ROUNDING_STEPS`, `CanonicalJsonError`, `canonical_json`, `write_canonical_json`.
     — **Why:** the Python half of the byte contract; AC1 and AC2 have nothing to test without it.
-    — **Done when:** `import canvastekk_workflow_sdk.canonical_json` succeeds; the module imports no other SDK module and no third-party package; it imports nothing from `workflow_inputs` (the sibling-safe alternative to refactoring #357's leaf).
+    — **Done when:** `import canvastekk_workflow_sdk.canonical_json` succeeds; the module imports no other SDK module and no third-party package; it imports nothing from `workflow_inputs` (the sibling-safe alternative to refactoring #357's leaf; the duplicated number-text routine is pinned by 2.2).
     — **Consumers affected:** federation node bindings, tests, parity table.
 - [ ] **2.2** Add `python/tests/test_canonical_json.py`: every `canonical.json` case byte for byte, the input is not mutated, `write_canonical_json` writes exactly the canonical bytes, every refusal (`NaN`, infinity, a non-string key, a non-JSON value, a `units` item without `unit_id`), and the `thresholds.json` runner (AC2).
     — **Why:** proves AC1 and AC2 in Python and pins the number text against the #357 copy so the two cannot drift.
-    — **Done when:** the new tests and the full suite pass; changing the rounding step, the tie rule, the key order or `ensure_ascii` fails a test.
+    — **Done when:** the new tests and the full suite pass; changing the rounding step, the tie rule, the key order or `ensure_ascii` fails a test; changing the step to 1 mm fails the thresholds runner (the runner is not vacuous).
     — **Consumers affected:** CI `lint-and-test`.
 
 ### Phase 3: TypeScript canonical writer (AC1 TypeScript half)
@@ -197,9 +199,9 @@ also keeps this branch clear of the `feat/371` export-list edits.
     — **Why:** AC3 is a two-runner claim and parity (AC4) needs every public name on both sides.
     — **Done when:** `npx tsc --noEmit` passes; the D7 rules give the same paths as Python on the vectors.
     — **Consumers affected:** TypeScript federation bindings, root importers.
-- [ ] **5.3** Add `typescript/tests/federation.test.ts`: byte identity of the JSON copies, the embedded header pin, every `header.json` case on all three schemas, the label mismatch, the canonical round trip, the root export.
-    — **Why:** proves AC3 and AC4 in TypeScript.
-    — **Done when:** vitest passes; a one-off strict `tsc` on the test file is clean.
+- [ ] **5.3** Add `typescript/tests/federation.test.ts`: byte identity of the JSON copies, the embedded header pin, every `header.json` case on all three schemas, the label mismatch, the canonical round trip, the root export; extend `typescript/scripts/pack-test.sh` so the installed tarball validates a federation document and writes canonical JSON (the only place the JSON imports are bundled).
+    — **Why:** proves AC3 and AC4 in TypeScript, and that the published package carries the schemas.
+    — **Done when:** vitest passes; a one-off strict `tsc` on the test file is clean; `bash scripts/pack-test.sh` passes with the new smoke.
     — **Consumers affected:** CI `typecheck-test-build`.
 - [ ] **5.4** Add the `canonical_json.py ↔ canonical-json.ts` and `federation.py ↔ federation.ts` rows to `MIRROR_PAIRS` in `python/tests/test_parity.py`, with commented asymmetries (Python loaders and `number_text`; TypeScript embedded schema constants and type-only document shapes).
     — **Why:** the repo's mirror-module parity rule (AC4); an unlisted new public name must fail.
@@ -220,6 +222,39 @@ also keeps this branch clear of the `feat/371` export-list edits.
     — **Why:** memory hygiene rule for pipeline runs.
     — **Done when:** the commit is docs-only and the tree is clean.
     — **Consumers affected:** future sessions.
+
+## Plan review (Step 7, 2026-12-05)
+
+**Requirements detection gate: `partial`.** Signal: AC2 claims "never" over "the fixtures", a set
+the ticket does not enumerate (this ticket creates it). Not thin (three ACs), no conflicting ACs.
+The offline classifier timed out, so the call is by judgment. This session has no question channel,
+so each gap below proceeds on its recommended answer and is posted on the ticket for the author to
+confirm or correct.
+
+**Architecture review (in-session; `architecture-review-skill` read from disk because it is not in
+the invocable list): `success`.** No existing symbol changes. Consumers inspected: every root
+importer of `typescript/src/index.ts` (additive block, no name collision with the 200-odd names in
+the file), `typescript/scripts/pack-test.sh`, `python/tests/test_parity.py`, and
+`workflow_inputs.json_text` callers. Future consumers (CISA #849, #850) are named by the design and
+cannot be inspected here.
+
+| # | Finding | Evidence | Disposition |
+|---|---|---|---|
+| 1 | `canonical_json_bytes` had no named consumer (YAGNI) | PLAN step 2.1 as first written | Removed; the file writer encodes the string |
+| 2 | The installed tarball is the only place the TS JSON imports are bundled; tests import `src/` | `typescript/scripts/pack-test.sh:23-28` smoke-tests the root import only | Added to 5.3: the tarball validates a document and writes canonical JSON |
+| 3 | Merge-plan cross rules lived only in Technical Notes | PLAN D7 as first written | Stated in D7 |
+| 4 | The AC2 runner could pass vacuously | PLAN step 2.2 as first written | "Done when" now requires that a 1 mm step fails the runner |
+| 5 | The number-text routine exists twice (`workflow_inputs.py:153-179` is private) | `workflow_inputs.py:153`; its one caller is `json_text` at `:197` | Accepted: the copy stays private and 2.2 pins both equal over the shared vectors; refactoring #357's leaf is a drive-by on shared code |
+| 6 | `alignment` is a 3x3 `rotation` plus `translation_m`, where the design says a 4x4 `T(i)` | design §5.3, §8.3; consumer is the phase 4 build (#856), not inspectable here | Kept: a 4x4 mixes unitless entries with metres, so the rounding rule could not treat it by key; recorded as a Requirements Gap |
+
+**Requirements Gaps** (each with the default applied in this PLAN):
+
+| Source | Blocked check | Question | Recommended answer (applied) |
+|---|---|---|---|
+| Ticket AC2 | Which fixtures must be verdict-neutral, and what may a binding do with a marginal real value? | The SDK ships `thresholds.json` with its runner; neutrality is asserted per corpus; a verdict always comes from the unrounded value (D5, delta 5) |
+| Ticket "shared header" | Must the header carry the file name, a producer, or true north? | No: file ids and SHA-256 in priority order, the run frame and the schema version, as the ticket lists; anything else is a later header version |
+| Design D18 "lengths rounded" | Which members of a document are lengths? | The member's unit suffix says so (`mm`, `m`, `m2`, `m3`), matching the design's own names (`location_delta_mm`, `area_m2`, `overlap_volume_m3`); a test enforces it on the schemas (D4) |
+| Design D18 | What does the writer do with `NaN` or infinity? | Refuse and name the path (D6): a measurement that is not a finite number is a fault, not a `null` |
 
 ## Technical Notes
 
