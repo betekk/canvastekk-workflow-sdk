@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from typing import Any, get_args
 
 import pydantic
@@ -24,6 +25,7 @@ from canvastekk_workflow_sdk.check_verdict import VERDICT_MARK
 from canvastekk_workflow_sdk.result_file import RESULT_FILE_OUTPUT_FIELD, result_file_output_schema
 
 PROFILES = ("check", "analysis", "merge", "advisory", "transform", "transfer")
+TS_MANIFEST = Path(__file__).resolve().parents[2] / "typescript" / "src" / "workflow-node-manifest.ts"
 
 # The manifest's serialized keys in their order; a declared profile sits after contract.
 MANIFEST_KEYS = [
@@ -219,3 +221,12 @@ def test_a_declared_profile_is_supported_on_every_wire() -> None:
 
     report = _probe_definition(_manifest(profile="merge", checks=None, input_schema=PLAIN_INPUTS))
     assert report["valid"] is True, report["errors"]
+
+
+@pytest.mark.skipif(not TS_MANIFEST.is_file(), reason="typescript/src absent (e.g. wheel-only checkout)")
+def test_the_typescript_vocabulary_is_the_same() -> None:
+    """AC3: the TypeScript enum, read from source, is the Python `Literal`."""
+    enum = re.search(
+        r"export const WorkflowNodeProfileSchema = z\.enum\(\[([^]]*)\]\)", TS_MANIFEST.read_text(encoding="utf-8")
+    )
+    assert enum and tuple(re.findall(r'"([a-z]+)"', enum.group(1))) == PROFILES

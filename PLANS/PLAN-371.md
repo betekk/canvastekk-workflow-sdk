@@ -69,23 +69,26 @@ Consumers inspected (2026-12-05, read-only):
     — **Done:** Added python/tests/test_node_profile.py (20 cases: criterion 1 as contract points, criterion 2 as every rule plus the class rule, criterion 3 on every wire) and widened the #357 field-set proof by `profile`; files: python/tests/test_node_profile.py, python/tests/test_workflow_input_upgrade_safety.py; fixes: test bugs only (a marked plain node tripped the #283 rule, `$` anchor after pydantic's suffix, class-scope `manifest = manifest`)
 - [x] **1.6** Commit Phase 1 (code, tests, PLAN ticks 1.1 to 1.5) as `feat(manifest): optional node profile with must and must-not rules`
     — **Why:** one reversible concern: the Python side of the field
-    — **Done when:** `git show --stat HEAD` lists the five Python files and this PLAN only
+    — **Done when:** `git show --stat HEAD` lists the five Python source files, the two test files and this PLAN only
     — **Consumers affected:** none
-    — **Done:** Commit on `feat/371` with the five Python files and this PLAN; files: PLANS/PLAN-371.md; fixes: none
+    — **Done:** Commit `23cea32` on `feat/371` with the five Python source files, the two test files and this PLAN; files: PLANS/PLAN-371.md; fixes: none
 
 ### Phase 2: TypeScript mirror
-- [ ] **2.1** Add `WorkflowNodeProfileSchema` and the optional `profile` field to the TypeScript manifest schema (`nullish`, normalised to `undefined`, so an unset profile leaves no key) with `validateNodeProfile` in the schema transform, the same rules and messages as Python; carry `constraints.profile` in `buildWorkflowNodeRegistryPayload`; export the schema and its type from `index.ts`
+- [x] **2.1** Add `WorkflowNodeProfileSchema` and the optional `profile` field to the TypeScript manifest schema (`nullish`, normalised to `undefined`, so an unset profile leaves no key) with `validateNodeProfile` in the schema transform, the same rules and messages as Python; carry `constraints.profile` in `buildWorkflowNodeRegistryPayload`; export the schema and its type from `index.ts`
     — **Why:** criterion 3; the two SDKs are one contract in two languages, and an unset profile must leave every serialization of a parsed manifest byte-identical
     — **Done when:** `tsc --noEmit` and `tsc -p tsconfig.tests.json` pass; a profile-less manifest parses without a `profile` key; each rule fails `safeParse` with the Python message
     — **Consumers affected:** every TS manifest parse (no change while unset); TS node authors; the TS CLI probe
-- [ ] **2.2** Pin criteria 1 to 3 in `typescript/tests/workflow-node-profile.test.ts` and add the vocabulary parity pin (the TypeScript enum read from source equals the Python `Literal`) to `python/tests/test_node_profile.py`
+    — **Done:** Added `WorkflowNodeProfileSchema`, the `nullish` `profile` field normalised to `undefined`, `validateNodeProfile` in the schema transform, `constraints.profile` in `buildWorkflowNodeRegistryPayload`, and the schema and type in `index.ts`; files: typescript/src/workflow-node-manifest.ts, typescript/src/workflow-node-registry.ts, typescript/src/index.ts; fixes: none
+- [x] **2.2** Pin criteria 1 to 3 in `typescript/tests/workflow-node-profile.test.ts` and add the vocabulary parity pin (the TypeScript enum read from source equals the Python `Literal`) to `python/tests/test_node_profile.py`
     — **Why:** the criteria need the same proof on the TypeScript side, and one pin keeps the two vocabularies from drifting
     — **Done when:** vitest passes the new file (criterion 1: parsed manifest, payload and served `/manifest` carry no `profile`; criterion 2: every rule; criterion 3: a declared profile round-trips, is served and rides `constraints`) and the Python parity test passes
     — **Consumers affected:** CI `typecheck-test-build`, `lint-and-test`
-- [ ] **2.3** Commit Phase 2 (code, tests, PLAN ticks) as `feat(manifest): TypeScript node profile field, rules and registration`
+    — **Done:** Added typescript/tests/workflow-node-profile.test.ts (19 cases: criteria 1 to 3, including `null` as unset) and the vocabulary parity pin in python/tests/test_node_profile.py; files: typescript/tests/workflow-node-profile.test.ts, python/tests/test_node_profile.py; fixes: none
+- [x] **2.3** Commit Phase 2 (code, tests, PLAN ticks) as `feat(manifest): TypeScript node profile field, rules and registration`
     — **Why:** one reversible concern: the TypeScript side of the field
     — **Done when:** `git show --stat HEAD` lists the four TypeScript files, the Python test file and this PLAN only
     — **Consumers affected:** none
+    — **Done:** Commit on `feat/371` with the four TypeScript files, the Python test file and this PLAN; files: PLANS/PLAN-371.md; fixes: none
 
 ### Phase 3: Docs
 - [ ] **3.1** Document the field: a "Node profile" section in `docs/EXTERNAL-AUTHOR-GUIDE.md` (the six profiles with must and must-not, what raises at manifest build and what the node repository proves), one row each in the manifest field tables of `python/README.md` and `typescript/README.md`, and a pointer beside "SDK Provenance & Docs Fields" in the root `README.md`
@@ -141,3 +144,7 @@ Consumers inspected (2026-12-05, read-only):
 - Blast radius (`blast-radius-skill` ladder, before implementation): the one safety fact — a manifest without `profile` takes today's paths — rests on four gates: the serializer drops the unset key (`workflow_node_manifest.py`, `_drop_optional_when_none`), every model rule returns early when `profile is None`, the class rule fires only on `profile == "check"`, and the payload adds nothing unless declared. Ladder step 2 at planning (lines pointed at); step 4 is the 4.1 run. Engine `origin/dev` reads four `constraints` keys and never checks the key set; `workflow_node_service.py:47` keeps `constraints` in the immutability diff, so adopting a profile on a registered node needs a version bump.
 - Phase 1 tests assert contract points (no `profile` key, key order, rule messages), not snapshots of generated output (`testing-inline-skill`); the byte comparison against `origin/dev` is step 4.1.
 - LOG full gate, Phase 1: the manifest field is a Consumer Map node with cross-module consumers (node base class, registry payload, CLI probe, three sibling tickets).
+- NOTE, Phase 2: step 1.6's Done-when undercounted the two test files; corrected here and in its Done line.
+- `GATE 23cea32 tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 1997+ts 1011) e2e=n.a` (Phase 1; the memo rides the next PLAN-touching commit so it cites a real commit).
+- LOG full gate, Phase 2: the TypeScript manifest schema is a Consumer Map node with cross-module consumers (`workflow-node-app.ts` `/manifest`, the registry payload, the CLI probe).
+- Phase 2 gate, TypeScript tree with a built `dist/`: vitest 1030 passed (1030) — the browser-entry test that CI skips on a fresh checkout (`workflow-inputs-browser.test.ts:265`, `skipIf` without `dist`) ran and passed.

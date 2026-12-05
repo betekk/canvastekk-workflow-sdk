@@ -139,6 +139,11 @@ export function buildWorkflowNodeRegistryPayload(
   if (definition.contract !== null && !("contract" in resolvedConstraints)) {
     resolvedConstraints.contract = definition.contract;
   }
+  if (definition.profile !== undefined && !("profile" in resolvedConstraints)) {
+    // #371: not an engine request field yet (its model is extra="forbid"; engine #1850 reads
+    // it here), so a declared profile rides inside constraints, like the declared contract.
+    resolvedConstraints.profile = definition.profile;
+  }
 
   const payload: Record<string, unknown> = {
     name: definition.slug,
