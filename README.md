@@ -597,9 +597,15 @@ python -m canvastekk_workflow_sdk init --agents-md
 # Copy skills only (skip AGENTS.md)
 python -m canvastekk_workflow_sdk init
 
+# Copy only the named skill(s), comma-separated
+python -m canvastekk_workflow_sdk init --only canvastekk-workflow-sdk-assistant
+python -m canvastekk_workflow_sdk init --only canvastekk-workflow-sdk-assistant,canvastekk-node-patterns --agents-md
+
 # Overwrite existing files
 python -m canvastekk_workflow_sdk init --agents-md --force
 ```
+
+`init` without `--only` copies every bundled skill. `--only <skill>[,<skill>]` copies just the named ones; an unknown name exits 2 before anything is written and prints the bundled list. `--agents-md` and `--force` combine with either form.
 
 This creates:
 
@@ -607,27 +613,24 @@ This creates:
 my-node-project/
 ├── .agents/skills/
 │   ├── canvastekk-workflow-sdk-assistant/SKILL.md  # Entry point: contract gate, SDK Q&A, node audit
-│   ├── canvastekk-node-builder/SKILL.md    # Creation workflow + templates
 │   └── canvastekk-node-patterns/SKILL.md   # Domain pattern library
 └── AGENTS.md                               # Skill routing + conventions
 ```
 
-**Three bundled skills:**
+**Two bundled skills:**
 
 | Skill | Purpose |
 |-------|---------|
 | `canvastekk-workflow-sdk-assistant` | Entry point — enforces the node contract on creation, answers SDK questions, audits existing nodes (version, dependencies, change classification) |
-| `canvastekk-node-builder` | Full SDK API reference, 7-step creation workflow, templates, validation checklist |
 | `canvastekk-node-patterns` | 10 complete code examples — segmentation, measurement, plane detection, inference, auth, middleware, webhooks, testing |
 
-**How it works:** After setup, your coding agent automatically discovers the skills. When you say *"create a workflow node that segments point clouds"*, the assistant skill gates the request on the node contract, then the builder/pattern skills generate the correct SDK patterns — proper schemas, file I/O, Dockerfile, tests.
+**How it works:** After setup, your coding agent automatically discovers the skills. When you say *"create a workflow node that segments point clouds"*, the assistant skill gates the request on the node contract, then the patterns skill generates the correct SDK patterns — proper schemas, file I/O, Dockerfile, tests.
 
 **Global setup** (works across all projects):
 
 ```bash
 # -g installs straight to ~/.agents/skills (OpenCode and pi discover it)
 npx github:betekk/canvastekk-workflow-sdk add canvastekk-workflow-sdk-assistant -g
-npx github:betekk/canvastekk-workflow-sdk add canvastekk-node-builder -g
 npx github:betekk/canvastekk-workflow-sdk add canvastekk-node-patterns -g
 ```
 
