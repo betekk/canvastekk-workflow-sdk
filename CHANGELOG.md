@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.19.0] - 2026-12-05
+
+### Features
+
+- **cli**: Add init --only to copy selected bundled skills (#373) (#377)
+- **manifest**: Add node profile field, validated when built (#371) (#379)
+- **sdk**: IFC federation schemas, header, canonical JSON writer (#372) (#381)
+
+
+### Miscellaneous Tasks
+
+- Run all CI and release jobs on GitHub-hosted runners (#370)
+
+
 ## [1.18.0] - 2026-12-03
 
 ### Features
