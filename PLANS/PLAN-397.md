@@ -6,7 +6,7 @@
 
 ## Acceptance Criteria
 
-- [ ] `docs/CHECK-VERDICT.md` states the absent / empty / listed cases.
+- [x] `docs/CHECK-VERDICT.md` states the absent / empty / listed cases.
 - [x] A test pins that `applies_to: []` leaves every limit's tolerance unchanged (add it if none exists).
 
 ## Dependency & Consumer Map
@@ -59,10 +59,11 @@ of 2: absent gives `lo 2, hi 2, warn 0`; `[]` gives `0, 0, 0`;
 
 ### Phase 2: State the three cases in the guide
 
-- [ ] **2.1** Document the three `applies_to` cases and their ownership in `docs/CHECK-VERDICT.md`.
+- [x] **2.1** Document the three `applies_to` cases and their ownership in `docs/CHECK-VERDICT.md`.
     — **Why:** The row names only the default, so an author cannot tell an explicit `[]` from a missing key, and beside a count limit the two give different verdicts.
     — **Done when:** `docs/CHECK-VERDICT.md` states absent, `[]` and a list in the `applies_to` row and in a `Tolerances` section that names who decides (the definition author), what the platform enforces, the run-time shape of each case and the millimetre-filter example; every behavioural sentence matches a row of the evidence table.
     — **Consumers affected:** Check-node authors and the SDK error messages that point to the guide. No code, schema or package.
+    — **Done:** Documented all three cases and the owner split, and verified the federation example with `judge`; files: `docs/CHECK-VERDICT.md`; fixes: none.
 
 ## Technical Notes
 
@@ -85,3 +86,5 @@ of 2: absent gives `lo 2, hi 2, warn 0`; `[]` gives `0, 0, 0`;
 - Step 7 requirements detection: two criteria triggered interrogation. Source and existing tests resolve the scope: the guide must cover valid named warning limits; only Python needs the regression, and the ticket does not require a test that reads the guide. No acceptance criteria changed.
 - Step 7 inline architecture review: the consumer map crosses the guide, tests and Python verdict code. The SDK links and docs referring to the guide stay valid, and `CheckNodeBase.judge_readings` passes the resolved rules to `judge` (`python/canvastekk_workflow_sdk/check_node_base.py:143-151`). The Step 5 probe confirmed the rule and verdict behaviour with the real SDK. No architecture findings or requirements gaps; added the doc links to the consumer map.
 - Phase 1 light checks: scoped Ruff, both TypeScript typechecks, and 105 focused Python tests passed.
+- `GATE 71671e2 tier=light lint=t typecheck=t build=- unit=t e2e=-`
+- LOG Phase 2: ticket exit requires the full gate. End-to-end browser tests do not apply to the guide and Python unit test.
