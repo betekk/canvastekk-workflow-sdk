@@ -90,10 +90,11 @@ No code edge crosses the deletion: nothing parses the directory, and the one str
     — **Done when:** `git grep -n 'LEARNINGS' -- release-verify` prints nothing; `python -m poetry run pytest -q tests/test_release_verify.py` is green; `python -m py_compile release-verify/runner.py release-verify/nodes/python_handler.py` exits 0 and `node --check release-verify/nodes/ts_handler.mjs` exits 0.
     — **Consumers affected:** `release-verify.yml` and the publish job show one reworded error line; `python/tests/test_release_verify.py`.
     — **Done:** the four citations now name the decision entry in `docs/decisions.md` (a relative anchor link in `README.md`, the entry's title in the two handler docstrings, the file name in the `runner.py` message); `git grep` over `release-verify/` prints nothing; `test_release_verify.py` 50 passed; `py_compile` on the two Python files, `node --check` on the handler and `ruff check` on `release-verify/` exit 0; 4 files, 6 insertions and 4 deletions, comments and one message string only; files: release-verify/README.md, release-verify/nodes/python_handler.py, release-verify/nodes/ts_handler.mjs, release-verify/runner.py, PLANS/PLAN-385.md; fixes: none
-- [ ] **3.2** Repoint the `test_consumer_import_freeze.py` docstring to the decision entry D-B and drop the dangling citation in `test_parity.py`.
+- [x] **3.2** Repoint the `test_consumer_import_freeze.py` docstring to the decision entry D-B and drop the dangling citation in `test_parity.py`.
     — **Why:** the first names an entry that Phase 4 deletes; the second names an entry that never existed, and its docstring already states the convention and the reason.
     — **Done when:** `git grep -n 'LEARNINGS' -- python typescript` prints nothing; `python -m poetry run ruff check tests/test_consumer_import_freeze.py tests/test_parity.py` and both test files are green; the wheel `RECORD` built from this commit equals the base `RECORD`.
     — **Consumers affected:** `ci-python.yml` (path filter `python/**`), `release-verify.yml` (same filter); the wheel is unchanged.
+    — **Done:** the freeze suite's docstring names its decision entry in `docs/decisions.md`, and the `test_parity.py` docstring drops a citation to a slug that never had a file (its own text already states the convention and the reason); `git grep` over `python/` and `typescript/` prints nothing; `ruff check` clean and 16 passed on the two files; the wheel built from this tree carries the base `RECORD` (115 rows, `b5d9999d…`), so the package is unchanged; 2 files, 3 insertions and 3 deletions, docstrings only; files: python/tests/test_consumer_import_freeze.py, python/tests/test_parity.py, PLANS/PLAN-385.md; fixes: none
 
 ### Phase 4: Delete the directory
 
@@ -275,3 +276,5 @@ GATE bcf7b4d tier=light lint=n.a typecheck=n.a build=- unit=t e2e=n.a
 GATE b500195 tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
 - 2026-12-06 Step 8, Phase 2.2: the five runbook entries committed as 61d07d8. Light gate on its tree: markdown only, no target for lint, typecheck or unit.
 GATE 61d07d8 tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
+- 2026-12-06 Step 8, Phase 3.1: the four repoints committed as f43cb48. Light gate on its tree: `ruff check` on `release-verify/` clean, `node --check` on the handler green, `test_release_verify.py` 50 passed.
+GATE f43cb48 tier=light lint=t typecheck=n.a build=- unit=t e2e=n.a

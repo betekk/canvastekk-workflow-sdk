@@ -3,7 +3,7 @@
 The two runtimes are one SDK in two languages: registry auth, the diff
 engine, and the CLI are maintained as name-mirrored twins (snake_case ↔
 camelCase). This test pins that convention so forgetting it is a red test,
-not a support ticket (LEARNINGS: copy-derived-definitions-drift-apart).
+not a support ticket.
 
 Scoped to the MIRROR MODULES (registry/diff/cli) on purpose: the packages
 carry ~70 legitimate idiom asymmetries elsewhere (zod ``*Schema`` twins,
