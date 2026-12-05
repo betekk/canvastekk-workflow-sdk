@@ -221,6 +221,33 @@ An edge is not compared when its source node's slug is not `__start__` or its ta
 
 `wired_input_mismatch` is part of `WORKFLOW_INPUT_WARNING_CODES`. `workflow_input_warnings` never emits it, so node manifests, the `validate` and `probe` reports and the survey command are unchanged. Contracts 1.1.0 and 1.0.0 stay in the package.
 
+#### Minimum version bump for START inputs
+
+Compare the previous deployed definition's START `input_schema` with the draft's START `input_schema`:
+
+```python
+from canvastekk_workflow_sdk import workflow_definition_minimum_bump
+
+result = workflow_definition_minimum_bump(previous_input_schema, next_input_schema)
+```
+
+```ts
+import { workflowDefinitionMinimumBump } from "@betekk/canvastekk-workflow-sdk/workflow-inputs";
+
+const result = workflowDefinitionMinimumBump(previousInputSchema, nextInputSchema);
+```
+
+The result has a `bump` and `reasons`, each with `code`, `input` and `message`. If changes call for different bumps, the result gives the highest bump and the input reasons for it. For a changed rule that applies to the START object, a reason can use one affected input to identify the object.
+
+| Minimum | Change |
+|---|---|
+| `major` | Remove a declared input, make an input required, or add a required input. Remove or narrow a type, including `number` to `integer` or removing `null`. Remove an accepted choice, forbid a value, add a pattern, or tighten a numeric, length, size, uniqueness, or divisibility limit. Reject a previously accepted combination under `anyOf`, `oneOf`, or `dependentRequired`. |
+| `minor` | Add an optional input, make an input optional, widen a type or allow `null`. Add a choice, remove a forbidden value or pattern, or loosen a limit. Accept more combinations without rejecting an old one. Change a default or another input behavior annotation without narrowing validation. |
+| `patch` | Change only display metadata such as the input title, description, or examples. |
+| `none` | Identical or equivalent supported declarations: for example, reordered choices, an equivalent nullable branch, a restated `x-allowed` mirror, or an equivalent set of cross-input requirements. |
+
+The same validation rules apply to homogeneous array `items`; those reasons name the containing input. Ordinary constraints use JSON Schema keywords. Cross-input requirements consider a value filled when it is present and non-null; defaults are not applied to this comparison. The classifier handles supported START declarations and errs toward `major` when it cannot establish compatibility for a changed validation keyword or complex schema. It does not decide a first deploy's version or compare nodes, edges, or outputs. For an existing definition, the engine can take the larger of this result and its structural bump.
+
 ### Template Variable Substitution
 
 The workflow engine automatically resolves `{{variable}}` placeholders in string node inputs after edge resolution. Node authors receive fully resolved strings — no code changes needed.
