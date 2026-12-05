@@ -1,0 +1,247 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:canvastekk:workflow-input-types:1.2.0",
+  "title": "Workflow input types",
+  "version": "1.2.0",
+  "description": "The workflow input contract shared by the Python and TypeScript SDK (#357). An input declares its type with x-input-type and its allowed values with x-allowed, using the x-verdict operators. The standard JSON Schema keywords stay and remain what validators enforce; x-allowed only restates them so readers can show inclusive versus exclusive limits. Python reads this file from the package data; the TypeScript copy must stay byte-identical. Adding a member here is an additive change: bump this file's minor version and the copy with it.",
+  "cross_input_requirements": {
+    "scope": "__start__.input_schema",
+    "anyOf": "At least one required group must be filled.",
+    "oneOf": "Exactly one required group must be filled.",
+    "dependentRequired": "Filling the trigger input requires every input in its group.",
+    "filled": "An input is filled when the value set contains a non-null value for it. Defaults are not applied."
+  },
+  "definition_input_warnings": {
+    "scope": "A workflow definition spec and its nodes' input schemas (#386).",
+    "code": "wired_input_mismatch",
+    "start_node_slug": "__start__",
+    "end_node_slug": "__end__",
+    "start": "The START input schema is linted first, with its cross-input requirements.",
+    "edge": "One warning per direct START-to-node edge whose START input and node input declare different limits or input types. Descriptions are independent wording.",
+    "skipped": "An edge is skipped when the source slug is not the START slug or the target slug is the END slug; when from_output is output or default; when to_input is input or default; when from_output starts with literal:; when from_output or to_input contains a dot; when edge_type is failure; when either node is missing from the node input schemas; or when either input is not declared.",
+    "message": "Start input '<from_output>' differs from '<to_node>.<to_input>' in <differing keys>."
+  },
+  "marks": {
+    "input_type": "x-input-type",
+    "allowed": "x-allowed",
+    "engine_injected": "x-engine-injected"
+  },
+  "platform_filled_inputs": [
+    "project_id",
+    "report_id",
+    "run_id",
+    "started_at"
+  ],
+  "nullable": {
+    "help": "An input that can be empty adds null to its type list, or uses anyOf with a null branch.",
+    "shapes": [
+      {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    ]
+  },
+  "input_types": {
+    "NUMBER": {
+      "label": "Number",
+      "help": "A number the user types, with or without decimals.",
+      "shape": {
+        "type": "number"
+      },
+      "allowed_operators": [
+        "GT",
+        "GTE",
+        "LT",
+        "LTE",
+        "NOT_IN",
+        "EQ",
+        "NE"
+      ],
+      "default_allowed": true,
+      "value_help": "a number"
+    },
+    "INTEGER": {
+      "label": "Integer",
+      "help": "A whole number the user types.",
+      "shape": {
+        "type": "integer"
+      },
+      "allowed_operators": [
+        "GT",
+        "GTE",
+        "LT",
+        "LTE",
+        "NOT_IN",
+        "EQ",
+        "NE"
+      ],
+      "default_allowed": true,
+      "value_help": "a whole number"
+    },
+    "BOOLEAN": {
+      "label": "Boolean",
+      "help": "A yes or no switch.",
+      "shape": {
+        "type": "boolean"
+      },
+      "allowed_operators": [
+        "EQ"
+      ],
+      "default_allowed": true,
+      "value_help": "true or false"
+    },
+    "CHOICE": {
+      "label": "Choice",
+      "help": "One option from a fixed list.",
+      "shape": {
+        "type": "string",
+        "enum": [
+          "<option>",
+          "..."
+        ]
+      },
+      "allowed_operators": [
+        "IN",
+        "EQ"
+      ],
+      "default_allowed": true,
+      "value_help": "a string"
+    },
+    "TEXT": {
+      "label": "Text",
+      "help": "A single line of text.",
+      "shape": {
+        "type": "string"
+      },
+      "allowed_operators": [
+        "NOT_IN",
+        "EQ",
+        "NE"
+      ],
+      "default_allowed": true,
+      "value_help": "a string"
+    },
+    "TEXT_LIST": {
+      "label": "Text list",
+      "help": "Several lines of text.",
+      "shape": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "allowed_operators": [
+        "IN",
+        "EQ"
+      ],
+      "default_allowed": true,
+      "value_help": "a list of strings"
+    },
+    "FILE": {
+      "label": "File",
+      "help": "One CDS file the user picks, given as its file ID.",
+      "shape": {
+        "type": "integer",
+        "format": "cds-file-id"
+      },
+      "allowed_operators": [
+        "EQ"
+      ],
+      "default_allowed": false,
+      "value_help": "a file ID"
+    },
+    "FILE_LIST": {
+      "label": "File list",
+      "help": "Several CDS files the user picks, given as their file IDs.",
+      "shape": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "format": "cds-file-id"
+        }
+      },
+      "allowed_operators": [
+        "EQ"
+      ],
+      "default_allowed": false,
+      "value_help": "a list of file IDs"
+    }
+  },
+  "operators": {
+    "GT": {
+      "symbol": ">",
+      "word": "more than",
+      "keyword": "exclusiveMinimum"
+    },
+    "GTE": {
+      "symbol": "≥",
+      "word": "at least",
+      "keyword": "minimum"
+    },
+    "LT": {
+      "symbol": "<",
+      "word": "less than",
+      "keyword": "exclusiveMaximum"
+    },
+    "LTE": {
+      "symbol": "≤",
+      "word": "at most",
+      "keyword": "maximum"
+    },
+    "EQ": {
+      "symbol": "=",
+      "word": "exactly",
+      "keyword": "const"
+    },
+    "NE": {
+      "symbol": "≠",
+      "word": "not",
+      "keyword": "not.const"
+    },
+    "IN": {
+      "symbol": "∈",
+      "word": "one of",
+      "keyword": "enum",
+      "items_keyword": "enum"
+    },
+    "NOT_IN": {
+      "symbol": "∉",
+      "word": "none of",
+      "keyword": "not.enum"
+    }
+  },
+  "verdict_operators": {
+    "number": [
+      "GT",
+      "GTE",
+      "LT",
+      "LTE",
+      "EQ",
+      "NE"
+    ],
+    "string": [
+      "EQ",
+      "NE"
+    ],
+    "boolean": [
+      "EQ",
+      "NE"
+    ],
+    "string_list": [
+      "IN",
+      "NOT_IN"
+    ]
+  }
+}

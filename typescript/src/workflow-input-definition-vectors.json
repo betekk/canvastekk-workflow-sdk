@@ -1,0 +1,2698 @@
+{
+  "version": "1.2.0",
+  "description": "Shared definition-input vectors (#386): a workflow definition spec and its nodes' input schemas -> every input warning of the definition. Python and TypeScript both run every case and must produce exactly these results. A case gives edges and takes the top-level input_schema and node_input_schemas unless it overrides them; a case with a spec key is passed through as it is, with node_input_schemas beside it. The cwe_ cases are the engine's own tests for definition_input_warnings (tests/test_system_governance.py and tests/test_pcc_absolute_deviation_3_0_0.py at origin/dev f09ad45cf) with the output the engine asserts. None of them declares a cross-input rule, so linting START with start=True adds nothing to the engine's output. Expected values are authored from the contract and the engine's implementation, not from an SDK implementation.",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "number",
+        "title": "Limit",
+        "description": "Smallest width the check accepts.",
+        "x-input-type": "NUMBER",
+        "minimum": 1,
+        "x-allowed": {
+          "GTE": 1
+        }
+      },
+      "level": {
+        "type": "string",
+        "title": "Level",
+        "description": "Which level to check.",
+        "x-input-type": "CHOICE",
+        "enum": [
+          "low",
+          "high"
+        ],
+        "x-allowed": {
+          "IN": [
+            "low",
+            "high"
+          ]
+        }
+      },
+      "tags": {
+        "type": "array",
+        "title": "Tags",
+        "description": "Tags to include.",
+        "items": {
+          "type": "string",
+          "enum": [
+            "a",
+            "b"
+          ]
+        },
+        "x-input-type": "TEXT_LIST",
+        "x-allowed": {
+          "IN": [
+            "a",
+            "b"
+          ]
+        }
+      }
+    }
+  },
+  "node_input_schemas": {
+    "start": {
+      "slug": "__start__",
+      "input_schema": {
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object"
+      }
+    },
+    "check": {
+      "slug": "width-check",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "threshold": {
+            "type": "number",
+            "description": "Node wording for the limit.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          },
+          "mode": {
+            "type": "string",
+            "description": "Node wording for the level.",
+            "x-input-type": "CHOICE",
+            "enum": [
+              "low",
+              "high"
+            ],
+            "x-allowed": {
+              "IN": [
+                "low",
+                "high"
+              ]
+            }
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "a",
+                "b"
+              ]
+            },
+            "description": "Node wording for the tags.",
+            "x-input-type": "TEXT_LIST",
+            "x-allowed": {
+              "IN": [
+                "a",
+                "b"
+              ]
+            }
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object"
+      }
+    },
+    "strict": {
+      "slug": "strict-check",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "threshold": {
+            "type": "number",
+            "x-input-type": "NUMBER",
+            "minimum": 2,
+            "x-allowed": {
+              "GTE": 2
+            }
+          },
+          "mode": {
+            "type": "string",
+            "x-input-type": "TEXT"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "b",
+                "c"
+              ]
+            },
+            "x-input-type": "TEXT_LIST",
+            "x-allowed": {
+              "IN": [
+                "b",
+                "c"
+              ]
+            }
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object"
+      }
+    },
+    "end": {
+      "slug": "__end__",
+      "input_schema": {
+        "type": "object"
+      }
+    },
+    "other": {
+      "slug": "copy-value",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "threshold": {
+            "type": "number",
+            "x-input-type": "NUMBER",
+            "minimum": 2,
+            "x-allowed": {
+              "GTE": 2
+            }
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object"
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "clean_definition",
+      "covers": [
+        "clean_spec",
+        "matching_wired_inputs"
+      ],
+      "edges": [
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "check",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "level",
+          "to_node": "check",
+          "to_input": "mode"
+        },
+        {
+          "from_node": "start",
+          "from_output": "tags",
+          "to_node": "check",
+          "to_input": "labels"
+        },
+        {
+          "from_node": "check",
+          "from_output": "output",
+          "to_node": "end",
+          "to_input": "input"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "start_lint_and_cross_input_warnings_precede_wired_mismatches",
+      "covers": [
+        "start_lint",
+        "cross_input_requirement_warnings",
+        "mismatched_wired_inputs"
+      ],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "minimum": 2,
+            "x-allowed": {
+              "GTE": 1
+            }
+          },
+          "level": {
+            "type": "string",
+            "description": "Which level to check.",
+            "x-input-type": "CHOICE",
+            "enum": [
+              "low",
+              "high"
+            ],
+            "x-allowed": {
+              "IN": [
+                "low",
+                "high"
+              ]
+            }
+          }
+        },
+        "dependentRequired": {
+          "level": [
+            "datum"
+          ]
+        }
+      },
+      "edges": [
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "threshold"
+        }
+      ],
+      "expected": [
+        {
+          "code": "input_type_missing",
+          "input": "limit",
+          "message": "Input 'limit' has no x-input-type; NUMBER fits its schema."
+        },
+        {
+          "code": "allowed_disagrees",
+          "input": "limit",
+          "message": "Input 'limit' x-allowed GTE 1 disagrees with the schema: minimum is 2."
+        },
+        {
+          "code": "description_missing",
+          "input": "limit",
+          "message": "Input 'limit' has no description; every input needs one a user can read."
+        },
+        {
+          "code": "requirement_unknown_input",
+          "input": "datum",
+          "message": "dependentRequired[\"level\"]: unknown input \"datum\"."
+        },
+        {
+          "code": "wired_input_mismatch",
+          "input": "limit",
+          "message": "Start input 'limit' differs from 'strict.threshold' in x-allowed."
+        }
+      ]
+    },
+    {
+      "name": "cross_input_requirement_warning_without_wired_mismatch",
+      "covers": [
+        "cross_input_requirement_warnings",
+        "matching_wired_inputs"
+      ],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "title": "Limit",
+            "description": "Smallest width the check accepts.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          },
+          "level": {
+            "type": "string",
+            "title": "Level",
+            "description": "Which level to check.",
+            "x-input-type": "CHOICE",
+            "enum": [
+              "low",
+              "high"
+            ],
+            "x-allowed": {
+              "IN": [
+                "low",
+                "high"
+              ]
+            }
+          },
+          "tags": {
+            "type": "array",
+            "title": "Tags",
+            "description": "Tags to include.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "a",
+                "b"
+              ]
+            },
+            "x-input-type": "TEXT_LIST",
+            "x-allowed": {
+              "IN": [
+                "a",
+                "b"
+              ]
+            }
+          }
+        },
+        "dependentRequired": {
+          "limit": [
+            "missing_input"
+          ]
+        }
+      },
+      "edges": [
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "check",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "level",
+          "to_node": "check",
+          "to_input": "mode"
+        },
+        {
+          "from_node": "start",
+          "from_output": "tags",
+          "to_node": "check",
+          "to_input": "labels"
+        }
+      ],
+      "expected": [
+        {
+          "code": "requirement_unknown_input",
+          "input": "missing_input",
+          "message": "dependentRequired[\"limit\"]: unknown input \"missing_input\"."
+        }
+      ]
+    },
+    {
+      "name": "unsatisfiable_cross_input_requirement_is_a_rule_level_warning",
+      "covers": [
+        "cross_input_requirement_warnings"
+      ],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "title": "Limit",
+            "description": "Smallest width the check accepts.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          },
+          "level": {
+            "type": "string",
+            "title": "Level",
+            "description": "Which level to check.",
+            "x-input-type": "CHOICE",
+            "enum": [
+              "low",
+              "high"
+            ],
+            "x-allowed": {
+              "IN": [
+                "low",
+                "high"
+              ]
+            }
+          },
+          "tags": {
+            "type": "array",
+            "title": "Tags",
+            "description": "Tags to include.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "a",
+                "b"
+              ]
+            },
+            "x-input-type": "TEXT_LIST",
+            "x-allowed": {
+              "IN": [
+                "a",
+                "b"
+              ]
+            }
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "limit"
+            ]
+          },
+          {
+            "required": [
+              "limit"
+            ]
+          }
+        ]
+      },
+      "edges": [],
+      "expected": [
+        {
+          "code": "requirement_unsatisfiable",
+          "input": "",
+          "message": "START input requirements: no filled input set can satisfy all rules."
+        }
+      ]
+    },
+    {
+      "name": "cwe_one_sided_input_type",
+      "covers": [
+        "cwe_case",
+        "matching_wired_inputs"
+      ],
+      "spec": {
+        "nodes": [
+          {
+            "id": "start",
+            "workflow_node_id": "start"
+          },
+          {
+            "id": "check",
+            "workflow_node_id": "check"
+          },
+          {
+            "id": "end",
+            "workflow_node_id": "end"
+          }
+        ],
+        "edges": [
+          {
+            "from_node": "start",
+            "from_output": "limit",
+            "to_node": "check",
+            "to_input": "threshold"
+          },
+          {
+            "from_node": "check",
+            "from_output": "output",
+            "to_node": "end",
+            "to_input": "input"
+          }
+        ],
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "number",
+              "description": "Threshold",
+              "x-input-type": "NUMBER"
+            }
+          }
+        }
+      },
+      "node_input_schemas": {
+        "start": {
+          "slug": "__start__",
+          "input_schema": {
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "check": {
+          "slug": "echo",
+          "input_schema": {
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "description": "Threshold"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "end": {
+          "slug": "__end__",
+          "input_schema": {
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "cwe_different_allowed_values",
+      "covers": [
+        "cwe_case",
+        "start_lint",
+        "mismatched_wired_inputs"
+      ],
+      "spec": {
+        "nodes": [
+          {
+            "id": "start",
+            "workflow_node_id": "start"
+          },
+          {
+            "id": "check",
+            "workflow_node_id": "check"
+          },
+          {
+            "id": "end",
+            "workflow_node_id": "end"
+          }
+        ],
+        "edges": [
+          {
+            "from_node": "start",
+            "from_output": "limit",
+            "to_node": "check",
+            "to_input": "threshold"
+          },
+          {
+            "from_node": "check",
+            "from_output": "output",
+            "to_node": "end",
+            "to_input": "input"
+          }
+        ],
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "number",
+              "minimum": 1,
+              "x-allowed": {
+                "GTE": 1
+              }
+            }
+          }
+        }
+      },
+      "node_input_schemas": {
+        "start": {
+          "slug": "__start__",
+          "input_schema": {
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "check": {
+          "slug": "echo",
+          "input_schema": {
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "description": "Node threshold",
+                "x-input-type": "NUMBER",
+                "x-allowed": {
+                  "GTE": 2
+                }
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "end": {
+          "slug": "__end__",
+          "input_schema": {
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "input_type_missing",
+          "input": "limit",
+          "message": "Input 'limit' has no x-input-type; NUMBER fits its schema."
+        },
+        {
+          "code": "description_missing",
+          "input": "limit",
+          "message": "Input 'limit' has no description; every input needs one a user can read."
+        },
+        {
+          "code": "wired_input_mismatch",
+          "input": "limit",
+          "message": "Start input 'limit' differs from 'check.threshold' in x-allowed."
+        }
+      ]
+    },
+    {
+      "name": "cwe_different_descriptions",
+      "covers": [
+        "cwe_case",
+        "matching_wired_inputs"
+      ],
+      "spec": {
+        "nodes": [
+          {
+            "id": "start",
+            "workflow_node_id": "start"
+          },
+          {
+            "id": "check",
+            "workflow_node_id": "check"
+          },
+          {
+            "id": "end",
+            "workflow_node_id": "end"
+          }
+        ],
+        "edges": [
+          {
+            "from_node": "start",
+            "from_output": "limit",
+            "to_node": "check",
+            "to_input": "threshold"
+          },
+          {
+            "from_node": "check",
+            "from_output": "output",
+            "to_node": "end",
+            "to_input": "input"
+          }
+        ],
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "number",
+              "description": "Workflow limit",
+              "x-input-type": "NUMBER"
+            }
+          }
+        }
+      },
+      "node_input_schemas": {
+        "start": {
+          "slug": "__start__",
+          "input_schema": {
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "check": {
+          "slug": "echo",
+          "input_schema": {
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "description": "Node threshold",
+                "x-input-type": "NUMBER"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "end": {
+          "slug": "__end__",
+          "input_schema": {
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "cwe_pcc_absolute_deviation_seed_is_clean",
+      "covers": [
+        "cwe_case",
+        "clean_spec",
+        "missing_node_schemas"
+      ],
+      "spec": {
+        "edges": [
+          {
+            "id": "ad-start-1-file_id-to-cds-get-file-file_id",
+            "to_node": "cds-get-file",
+            "to_input": "file_id",
+            "edge_type": "success",
+            "from_node": "start-1",
+            "from_output": "file_id"
+          },
+          {
+            "id": "ad-start-1-report_id-to-cds-get-file-report_id",
+            "to_node": "cds-get-file",
+            "to_input": "report_id",
+            "edge_type": "success",
+            "from_node": "start-1",
+            "from_output": "report_id"
+          },
+          {
+            "id": "ad-cds-get-file-data_presignedUrl-to-url-load-1-url",
+            "to_node": "url-load-1",
+            "to_input": "url",
+            "edge_type": "success",
+            "from_node": "cds-get-file",
+            "from_output": "data.presignedUrl"
+          },
+          {
+            "id": "ad-url-load-1-buffer-to-ff-1-pcd_path",
+            "to_node": "ff-1",
+            "to_input": "pcd_path",
+            "edge_type": "success",
+            "from_node": "url-load-1",
+            "from_output": "buffer"
+          },
+          {
+            "id": "ad-start-1-surfaces-to-ff-1-surfaces",
+            "to_node": "ff-1",
+            "to_input": "surfaces",
+            "edge_type": "success",
+            "from_node": "start-1",
+            "from_output": "surfaces"
+          },
+          {
+            "id": "ad-start-1-file_id-to-ff-1-scan_file_id",
+            "to_node": "ff-1",
+            "to_input": "scan_file_id",
+            "edge_type": "success",
+            "from_node": "start-1",
+            "from_output": "file_id"
+          },
+          {
+            "id": "ad-ff-1-file-las-absolute-deviation-to-file-las-absolute-deviation-file_path",
+            "to_node": "file-las-absolute-deviation",
+            "to_input": "file_path",
+            "edge_type": "success",
+            "from_node": "ff-1",
+            "from_output": "file-las-absolute-deviation"
+          },
+          {
+            "id": "ad-start-1-report_id-to-file-las-absolute-deviation-report_id",
+            "to_node": "file-las-absolute-deviation",
+            "to_input": "report_id",
+            "edge_type": "success",
+            "from_node": "start-1",
+            "from_output": "report_id"
+          },
+          {
+            "id": "ad-start-1-run_id-to-file-las-absolute-deviation-run_id",
+            "to_node": "file-las-absolute-deviation",
+            "to_input": "run_id",
+            "edge_type": "success",
+            "from_node": "start-1",
+            "from_output": "run_id"
+          },
+          {
+            "id": "ad-cds-get-file-parent-id",
+            "from_node": "start-1",
+            "from_output": "report_id",
+            "to_node": "cds-get-file",
+            "to_input": "parent_id",
+            "edge_type": "success"
+          },
+          {
+            "id": "ad-file-las-absolute-deviation-parent-id",
+            "from_node": "start-1",
+            "from_output": "report_id",
+            "to_node": "file-las-absolute-deviation",
+            "to_input": "parent_id",
+            "edge_type": "success"
+          },
+          {
+            "id": "ad-ff-1-result_body_file-to-result-1-result_body_file",
+            "to_node": "result-1",
+            "to_input": "result_body_file",
+            "edge_type": "success",
+            "from_node": "ff-1",
+            "from_output": "result_body_file"
+          },
+          {
+            "id": "ad-file-las-absolute-deviation-data_id-to-result-1-result_layer_file_id",
+            "to_node": "result-1",
+            "to_input": "result_layer_file_id",
+            "edge_type": "success",
+            "from_node": "file-las-absolute-deviation",
+            "from_output": "data.id"
+          },
+          {
+            "id": "ad-result-1-result_file-to-end-1-result_file",
+            "to_node": "end-1",
+            "to_input": "result_file",
+            "edge_type": "success",
+            "from_node": "result-1",
+            "from_output": "result_file"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start-1",
+            "name": "Start",
+            "slug": "__start__",
+            "inputs": {},
+            "version": "1.0.0",
+            "position": {
+              "x": -127.5449363514285,
+              "y": 403.4269812650906
+            },
+            "description": "Entry point: receives the scan file and the flatness check settings."
+          },
+          {
+            "id": "cds-get-file",
+            "name": "Get Point Cloud File",
+            "slug": "cds-file-lambda",
+            "inputs": {
+              "operation": "get",
+              "parent_type": "REPORT"
+            },
+            "version": "1.6.0",
+            "position": {
+              "x": 194.49840668333235,
+              "y": -648.8983623145052
+            },
+            "description": "Looks up the project file and gets a secure, temporary download link for it."
+          },
+          {
+            "id": "url-load-1",
+            "name": "Load Point Cloud",
+            "slug": "url-loader-lambda",
+            "inputs": {},
+            "version": "1.2.0",
+            "position": {
+              "x": 485.31940989468154,
+              "y": -744.5281649163245
+            },
+            "description": "Downloads the project file into the workflow's workspace."
+          },
+          {
+            "id": "ff-1",
+            "name": "Absolute Deviation Assessment",
+            "slug": "point-cloud-surface-absolute-deviation-lambda",
+            "inputs": {
+              "result_body_version": "2.0.0"
+            },
+            "version": "2.0.0",
+            "position": {
+              "x": 900,
+              "y": -525
+            },
+            "description": "Runs the absolute-deviation check only and produces its results and files."
+          },
+          {
+            "id": "file-las-absolute-deviation",
+            "name": "Upload Absolute Deviation LAS",
+            "slug": "cds-file-lambda",
+            "inputs": {
+              "operation": "upload",
+              "parent_type": "REPORT",
+              "folder_path": "runs/{{run_id}}/output/las/absolute-deviation/"
+            },
+            "version": "1.6.0",
+            "position": {
+              "x": 2032.7171251363948,
+              "y": -634.6834299998125
+            },
+            "description": "Saves the absolute-deviation check's point cloud into the report's file area."
+          },
+          {
+            "id": "result-1",
+            "name": "Publish result",
+            "slug": "point-cloud-check-result-lambda",
+            "inputs": {
+              "result_body_version": "2.0.0"
+            },
+            "version": "1.2.0",
+            "position": {
+              "x": 2131,
+              "y": -525
+            },
+            "description": "Writes the run's result file once the result layer is stored."
+          },
+          {
+            "id": "end-1",
+            "name": "End",
+            "slug": "__end__",
+            "inputs": {},
+            "version": "1.0.0",
+            "position": {
+              "x": 3361.0858096211314,
+              "y": 229.84529520384882
+            },
+            "description": "Returns the flatness results and their file locations to the caller."
+          }
+        ],
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "file_id",
+            "report_id",
+            "project_id",
+            "surfaces"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "run_id": {
+              "x-input-type": "TEXT",
+              "type": "string",
+              "x-engine-injected": true,
+              "default": "",
+              "description": "Auto-generated workflow run UUID (injected by engine at run creation)"
+            },
+            "started_at": {
+              "x-input-type": "INTEGER",
+              "type": "integer",
+              "x-engine-injected": true,
+              "default": 0,
+              "description": "Auto-generated epoch ms timestamp (injected by engine at run creation)"
+            },
+            "file_id": {
+              "x-input-type": "FILE",
+              "type": "integer",
+              "format": "cds-file-id",
+              "x-accept": [
+                ".las",
+                ".laz",
+                ".ply"
+              ],
+              "x-file-kinds": [
+                "point-cloud"
+              ],
+              "title": "Scan file",
+              "description": "CDS file ID of the point cloud scan to assess (.las, .laz or .ply)."
+            },
+            "report_id": {
+              "x-input-type": "INTEGER",
+              "type": "integer",
+              "description": "CDS report ID"
+            },
+            "project_id": {
+              "x-input-type": "INTEGER",
+              "type": "integer",
+              "description": "CDS project ID"
+            },
+            "surfaces": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "vertices"
+                ],
+                "properties": {
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "vertices": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 1000,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "x",
+                        "y",
+                        "z"
+                      ],
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "z": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "title": "Surfaces",
+              "description": "One or more surfaces to measure the scan against. Each surface has an optional name and 3 to 1000 vertices ({x, y, z} in metres in the scan coordinates), ordered anticlockwise as seen from the side that reads positive."
+            }
+          }
+        },
+        "result_file": {
+          "required": true,
+          "result_schema": "point_cloud_check.check",
+          "result_schema_version": "2.0.0"
+        }
+      },
+      "node_input_schemas": {
+        "start-1": {
+          "slug": "__start__"
+        },
+        "ff-1": {
+          "slug": "point-cloud-surface-absolute-deviation-lambda",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "pcd_path",
+              "surfaces",
+              "scan_file_id"
+            ],
+            "properties": {
+              "pcd_path": {
+                "type": "string",
+                "format": "file"
+              },
+              "surfaces": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "vertices"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 255
+                    },
+                    "vertices": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 1000,
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "x",
+                          "y",
+                          "z"
+                        ],
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "z": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "scan_file_id": {
+                "x-input-type": "FILE",
+                "type": "integer",
+                "format": "cds-file-id",
+                "minimum": 1
+              },
+              "max_search_distance_mm": {
+                "x-input-type": "NUMBER",
+                "x-allowed": {
+                  "GT": 0
+                },
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "default": 200
+              },
+              "result_body_version": {
+                "x-input-type": "CHOICE",
+                "x-allowed": {
+                  "IN": [
+                    "2.0.0"
+                  ]
+                },
+                "type": "string",
+                "enum": [
+                  "2.0.0"
+                ],
+                "default": "2.0.0"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "skip_generic_from_output",
+      "covers": [
+        "skip_generic_from_output"
+      ],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "output": {
+            "type": "number",
+            "description": "Passed to the node.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          },
+          "default": {
+            "type": "number",
+            "description": "Passed to the node.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          },
+          "literal:5": {
+            "type": "number",
+            "description": "Passed to the node.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          },
+          "nested.value": {
+            "type": "number",
+            "description": "Passed to the node.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          },
+          "limit": {
+            "type": "number",
+            "title": "Limit",
+            "description": "Smallest width the check accepts.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          }
+        }
+      },
+      "edges": [
+        {
+          "from_node": "start",
+          "from_output": "output",
+          "to_node": "strict",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "default",
+          "to_node": "strict",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "threshold"
+        }
+      ],
+      "expected": [
+        {
+          "code": "wired_input_mismatch",
+          "input": "limit",
+          "message": "Start input 'limit' differs from 'strict.threshold' in x-allowed, minimum."
+        }
+      ]
+    },
+    {
+      "name": "skip_generic_to_input",
+      "covers": [
+        "skip_generic_to_input"
+      ],
+      "node_input_schemas": {
+        "start": {
+          "slug": "__start__",
+          "input_schema": {
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "check": {
+          "slug": "width-check",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "description": "Node wording for the limit.",
+                "x-input-type": "NUMBER",
+                "minimum": 1,
+                "x-allowed": {
+                  "GTE": 1
+                }
+              },
+              "mode": {
+                "type": "string",
+                "description": "Node wording for the level.",
+                "x-input-type": "CHOICE",
+                "enum": [
+                  "low",
+                  "high"
+                ],
+                "x-allowed": {
+                  "IN": [
+                    "low",
+                    "high"
+                  ]
+                }
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "a",
+                    "b"
+                  ]
+                },
+                "description": "Node wording for the tags.",
+                "x-input-type": "TEXT_LIST",
+                "x-allowed": {
+                  "IN": [
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "strict": {
+          "slug": "strict-check",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "x-input-type": "NUMBER",
+                "minimum": 2,
+                "x-allowed": {
+                  "GTE": 2
+                }
+              },
+              "mode": {
+                "type": "string",
+                "x-input-type": "TEXT"
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "b",
+                    "c"
+                  ]
+                },
+                "x-input-type": "TEXT_LIST",
+                "x-allowed": {
+                  "IN": [
+                    "b",
+                    "c"
+                  ]
+                }
+              },
+              "input": {
+                "type": "number",
+                "x-input-type": "NUMBER",
+                "minimum": 2,
+                "x-allowed": {
+                  "GTE": 2
+                }
+              },
+              "default": {
+                "type": "number",
+                "x-input-type": "NUMBER",
+                "minimum": 2,
+                "x-allowed": {
+                  "GTE": 2
+                }
+              }
+            }
+          }
+        },
+        "end": {
+          "slug": "__end__",
+          "input_schema": {
+            "type": "object"
+          }
+        },
+        "other": {
+          "slug": "copy-value",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "x-input-type": "NUMBER",
+                "minimum": 2,
+                "x-allowed": {
+                  "GTE": 2
+                }
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        }
+      },
+      "edges": [
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "input"
+        },
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "default"
+        },
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "threshold"
+        }
+      ],
+      "expected": [
+        {
+          "code": "wired_input_mismatch",
+          "input": "limit",
+          "message": "Start input 'limit' differs from 'strict.threshold' in x-allowed, minimum."
+        }
+      ]
+    },
+    {
+      "name": "skip_literal_from_output_prefix",
+      "covers": [
+        "skip_literal_from_output"
+      ],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "output": {
+            "type": "number",
+            "description": "Passed to the node.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          },
+          "default": {
+            "type": "number",
+            "description": "Passed to the node.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          },
+          "literal:5": {
+            "type": "number",
+            "description": "Passed to the node.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          },
+          "nested.value": {
+            "type": "number",
+            "description": "Passed to the node.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          },
+          "limit": {
+            "type": "number",
+            "title": "Limit",
+            "description": "Smallest width the check accepts.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          }
+        }
+      },
+      "edges": [
+        {
+          "from_node": "start",
+          "from_output": "literal:5",
+          "to_node": "strict",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "threshold"
+        }
+      ],
+      "expected": [
+        {
+          "code": "wired_input_mismatch",
+          "input": "limit",
+          "message": "Start input 'limit' differs from 'strict.threshold' in x-allowed, minimum."
+        }
+      ]
+    },
+    {
+      "name": "skip_dotted_paths",
+      "covers": [
+        "skip_dotted_path"
+      ],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "output": {
+            "type": "number",
+            "description": "Passed to the node.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          },
+          "default": {
+            "type": "number",
+            "description": "Passed to the node.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          },
+          "literal:5": {
+            "type": "number",
+            "description": "Passed to the node.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          },
+          "nested.value": {
+            "type": "number",
+            "description": "Passed to the node.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          },
+          "limit": {
+            "type": "number",
+            "title": "Limit",
+            "description": "Smallest width the check accepts.",
+            "x-input-type": "NUMBER",
+            "minimum": 1,
+            "x-allowed": {
+              "GTE": 1
+            }
+          }
+        }
+      },
+      "node_input_schemas": {
+        "start": {
+          "slug": "__start__",
+          "input_schema": {
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "check": {
+          "slug": "width-check",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "description": "Node wording for the limit.",
+                "x-input-type": "NUMBER",
+                "minimum": 1,
+                "x-allowed": {
+                  "GTE": 1
+                }
+              },
+              "mode": {
+                "type": "string",
+                "description": "Node wording for the level.",
+                "x-input-type": "CHOICE",
+                "enum": [
+                  "low",
+                  "high"
+                ],
+                "x-allowed": {
+                  "IN": [
+                    "low",
+                    "high"
+                  ]
+                }
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "a",
+                    "b"
+                  ]
+                },
+                "description": "Node wording for the tags.",
+                "x-input-type": "TEXT_LIST",
+                "x-allowed": {
+                  "IN": [
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "strict": {
+          "slug": "strict-check",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "x-input-type": "NUMBER",
+                "minimum": 2,
+                "x-allowed": {
+                  "GTE": 2
+                }
+              },
+              "mode": {
+                "type": "string",
+                "x-input-type": "TEXT"
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "b",
+                    "c"
+                  ]
+                },
+                "x-input-type": "TEXT_LIST",
+                "x-allowed": {
+                  "IN": [
+                    "b",
+                    "c"
+                  ]
+                }
+              },
+              "target.path": {
+                "type": "number",
+                "x-input-type": "NUMBER",
+                "minimum": 2,
+                "x-allowed": {
+                  "GTE": 2
+                }
+              }
+            }
+          }
+        },
+        "end": {
+          "slug": "__end__",
+          "input_schema": {
+            "type": "object"
+          }
+        },
+        "other": {
+          "slug": "copy-value",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "x-input-type": "NUMBER",
+                "minimum": 2,
+                "x-allowed": {
+                  "GTE": 2
+                }
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        }
+      },
+      "edges": [
+        {
+          "from_node": "start",
+          "from_output": "nested.value",
+          "to_node": "strict",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "target.path"
+        },
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "threshold"
+        }
+      ],
+      "expected": [
+        {
+          "code": "wired_input_mismatch",
+          "input": "limit",
+          "message": "Start input 'limit' differs from 'strict.threshold' in x-allowed, minimum."
+        }
+      ]
+    },
+    {
+      "name": "skip_failure_edge",
+      "covers": [
+        "skip_failure_edge"
+      ],
+      "edges": [
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "threshold",
+          "edge_type": "failure"
+        },
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "threshold",
+          "edge_type": "success"
+        }
+      ],
+      "expected": [
+        {
+          "code": "wired_input_mismatch",
+          "input": "limit",
+          "message": "Start input 'limit' differs from 'strict.threshold' in x-allowed, minimum."
+        }
+      ]
+    },
+    {
+      "name": "skip_edges_not_from_start",
+      "covers": [
+        "skip_edge_not_from_start"
+      ],
+      "node_input_schemas": {
+        "start": {
+          "slug": "__start__",
+          "input_schema": {
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "check": {
+          "slug": "width-check",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "description": "Node wording for the limit.",
+                "x-input-type": "NUMBER",
+                "minimum": 1,
+                "x-allowed": {
+                  "GTE": 1
+                }
+              },
+              "mode": {
+                "type": "string",
+                "description": "Node wording for the level.",
+                "x-input-type": "CHOICE",
+                "enum": [
+                  "low",
+                  "high"
+                ],
+                "x-allowed": {
+                  "IN": [
+                    "low",
+                    "high"
+                  ]
+                }
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "a",
+                    "b"
+                  ]
+                },
+                "description": "Node wording for the tags.",
+                "x-input-type": "TEXT_LIST",
+                "x-allowed": {
+                  "IN": [
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "strict": {
+          "slug": "strict-check",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "x-input-type": "NUMBER",
+                "minimum": 2,
+                "x-allowed": {
+                  "GTE": 2
+                }
+              },
+              "mode": {
+                "type": "string",
+                "x-input-type": "TEXT"
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "b",
+                    "c"
+                  ]
+                },
+                "x-input-type": "TEXT_LIST",
+                "x-allowed": {
+                  "IN": [
+                    "b",
+                    "c"
+                  ]
+                }
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "end": {
+          "slug": "__end__",
+          "input_schema": {
+            "type": "object"
+          }
+        },
+        "other": {
+          "slug": "copy-value",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "limit": {
+                "type": "number",
+                "description": "Passed to the node.",
+                "x-input-type": "NUMBER",
+                "minimum": 1,
+                "x-allowed": {
+                  "GTE": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "edges": [
+        {
+          "from_node": "other",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "threshold"
+        }
+      ],
+      "expected": [
+        {
+          "code": "wired_input_mismatch",
+          "input": "limit",
+          "message": "Start input 'limit' differs from 'strict.threshold' in x-allowed, minimum."
+        }
+      ]
+    },
+    {
+      "name": "skip_edges_into_end",
+      "covers": [
+        "skip_edge_into_end"
+      ],
+      "node_input_schemas": {
+        "start": {
+          "slug": "__start__",
+          "input_schema": {
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "check": {
+          "slug": "width-check",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "description": "Node wording for the limit.",
+                "x-input-type": "NUMBER",
+                "minimum": 1,
+                "x-allowed": {
+                  "GTE": 1
+                }
+              },
+              "mode": {
+                "type": "string",
+                "description": "Node wording for the level.",
+                "x-input-type": "CHOICE",
+                "enum": [
+                  "low",
+                  "high"
+                ],
+                "x-allowed": {
+                  "IN": [
+                    "low",
+                    "high"
+                  ]
+                }
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "a",
+                    "b"
+                  ]
+                },
+                "description": "Node wording for the tags.",
+                "x-input-type": "TEXT_LIST",
+                "x-allowed": {
+                  "IN": [
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "strict": {
+          "slug": "strict-check",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "x-input-type": "NUMBER",
+                "minimum": 2,
+                "x-allowed": {
+                  "GTE": 2
+                }
+              },
+              "mode": {
+                "type": "string",
+                "x-input-type": "TEXT"
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "b",
+                    "c"
+                  ]
+                },
+                "x-input-type": "TEXT_LIST",
+                "x-allowed": {
+                  "IN": [
+                    "b",
+                    "c"
+                  ]
+                }
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "end": {
+          "slug": "__end__",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "x-input-type": "NUMBER",
+                "minimum": 2,
+                "x-allowed": {
+                  "GTE": 2
+                }
+              }
+            }
+          }
+        },
+        "other": {
+          "slug": "copy-value",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "x-input-type": "NUMBER",
+                "minimum": 2,
+                "x-allowed": {
+                  "GTE": 2
+                }
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        }
+      },
+      "edges": [
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "end",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "threshold"
+        }
+      ],
+      "expected": [
+        {
+          "code": "wired_input_mismatch",
+          "input": "limit",
+          "message": "Start input 'limit' differs from 'strict.threshold' in x-allowed, minimum."
+        }
+      ]
+    },
+    {
+      "name": "mismatched_wired_inputs_report_in_edge_order",
+      "covers": [
+        "mismatched_wired_inputs",
+        "matching_wired_inputs"
+      ],
+      "edges": [
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "level",
+          "to_node": "check",
+          "to_input": "mode"
+        },
+        {
+          "from_node": "start",
+          "from_output": "level",
+          "to_node": "strict",
+          "to_input": "mode"
+        },
+        {
+          "from_node": "start",
+          "from_output": "tags",
+          "to_node": "strict",
+          "to_input": "labels"
+        },
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "check",
+          "to_input": "threshold"
+        }
+      ],
+      "expected": [
+        {
+          "code": "wired_input_mismatch",
+          "input": "limit",
+          "message": "Start input 'limit' differs from 'strict.threshold' in x-allowed, minimum."
+        },
+        {
+          "code": "wired_input_mismatch",
+          "input": "level",
+          "message": "Start input 'level' differs from 'strict.mode' in x-input-type."
+        },
+        {
+          "code": "wired_input_mismatch",
+          "input": "tags",
+          "message": "Start input 'tags' differs from 'strict.labels' in x-allowed, items.enum."
+        }
+      ]
+    },
+    {
+      "name": "missing_node_schemas_lints_start_only",
+      "covers": [
+        "missing_node_schemas",
+        "start_lint"
+      ],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "minimum": 2,
+            "x-allowed": {
+              "GTE": 1
+            }
+          },
+          "level": {
+            "type": "string",
+            "description": "Which level to check.",
+            "x-input-type": "CHOICE",
+            "enum": [
+              "low",
+              "high"
+            ],
+            "x-allowed": {
+              "IN": [
+                "low",
+                "high"
+              ]
+            }
+          }
+        },
+        "dependentRequired": {
+          "level": [
+            "datum"
+          ]
+        }
+      },
+      "node_input_schemas": null,
+      "edges": [
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "threshold"
+        }
+      ],
+      "expected": [
+        {
+          "code": "input_type_missing",
+          "input": "limit",
+          "message": "Input 'limit' has no x-input-type; NUMBER fits its schema."
+        },
+        {
+          "code": "allowed_disagrees",
+          "input": "limit",
+          "message": "Input 'limit' x-allowed GTE 1 disagrees with the schema: minimum is 2."
+        },
+        {
+          "code": "description_missing",
+          "input": "limit",
+          "message": "Input 'limit' has no description; every input needs one a user can read."
+        },
+        {
+          "code": "requirement_unknown_input",
+          "input": "datum",
+          "message": "dependentRequired[\"level\"]: unknown input \"datum\"."
+        }
+      ]
+    },
+    {
+      "name": "unresolved_node_skips_only_its_edges",
+      "covers": [
+        "missing_node_schemas",
+        "mismatched_wired_inputs"
+      ],
+      "node_input_schemas": {
+        "start": {
+          "slug": "__start__",
+          "input_schema": {
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "strict": null,
+        "second": {
+          "slug": "second-check",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "x-input-type": "NUMBER",
+                "minimum": 2,
+                "x-allowed": {
+                  "GTE": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "edges": [
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "second",
+          "to_input": "threshold"
+        }
+      ],
+      "expected": [
+        {
+          "code": "wired_input_mismatch",
+          "input": "limit",
+          "message": "Start input 'limit' differs from 'second.threshold' in x-allowed, minimum."
+        }
+      ]
+    },
+    {
+      "name": "node_without_input_schema_or_undeclared_input_skips_the_edge",
+      "covers": [
+        "missing_node_schemas",
+        "matching_wired_inputs"
+      ],
+      "node_input_schemas": {
+        "start": {
+          "slug": "__start__",
+          "input_schema": {
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "check": {
+          "slug": "width-check",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "description": "Node wording for the limit.",
+                "x-input-type": "NUMBER",
+                "minimum": 1,
+                "x-allowed": {
+                  "GTE": 1
+                }
+              },
+              "mode": {
+                "type": "string",
+                "description": "Node wording for the level.",
+                "x-input-type": "CHOICE",
+                "enum": [
+                  "low",
+                  "high"
+                ],
+                "x-allowed": {
+                  "IN": [
+                    "low",
+                    "high"
+                  ]
+                }
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "a",
+                    "b"
+                  ]
+                },
+                "description": "Node wording for the tags.",
+                "x-input-type": "TEXT_LIST",
+                "x-allowed": {
+                  "IN": [
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "strict": {
+          "slug": "strict-check",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "x-input-type": "NUMBER",
+                "minimum": 2,
+                "x-allowed": {
+                  "GTE": 2
+                }
+              },
+              "mode": {
+                "type": "string",
+                "x-input-type": "TEXT"
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "b",
+                    "c"
+                  ]
+                },
+                "x-input-type": "TEXT_LIST",
+                "x-allowed": {
+                  "IN": [
+                    "b",
+                    "c"
+                  ]
+                }
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "end": {
+          "slug": "__end__",
+          "input_schema": {
+            "type": "object"
+          }
+        },
+        "other": {
+          "slug": "copy-value",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "x-input-type": "NUMBER",
+                "minimum": 2,
+                "x-allowed": {
+                  "GTE": 2
+                }
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "bare": {
+          "slug": "bare-node"
+        },
+        "no_properties": {
+          "slug": "no-properties",
+          "input_schema": {
+            "type": "object"
+          }
+        },
+        "empty": {
+          "slug": "empty-node",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      },
+      "edges": [
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "bare",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "no_properties",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "empty",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "unknown_input",
+          "to_node": "check",
+          "to_input": "threshold"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "malformed_edges_are_skipped_and_later_edges_still_report",
+      "covers": [
+        "malformed_spec",
+        "mismatched_wired_inputs"
+      ],
+      "edges": [
+        "start.limit to strict.threshold",
+        5,
+        null,
+        {},
+        {
+          "from_node": "start",
+          "from_output": 1,
+          "to_node": "strict",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict"
+        },
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "threshold"
+        }
+      ],
+      "expected": [
+        {
+          "code": "wired_input_mismatch",
+          "input": "limit",
+          "message": "Start input 'limit' differs from 'strict.threshold' in x-allowed, minimum."
+        }
+      ]
+    },
+    {
+      "name": "node_entries_that_are_not_objects_are_skipped",
+      "covers": [
+        "malformed_spec"
+      ],
+      "node_input_schemas": {
+        "start": {
+          "slug": "__start__",
+          "input_schema": {
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "check": 5,
+        "strict": "strict-check",
+        "end": [],
+        "other": {
+          "slug": "copy-value",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "x-input-type": "NUMBER",
+                "minimum": 2,
+                "x-allowed": {
+                  "GTE": 2
+                }
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        }
+      },
+      "edges": [
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "level",
+          "to_node": "check",
+          "to_input": "mode"
+        },
+        {
+          "from_node": "start",
+          "from_output": "tags",
+          "to_node": "end",
+          "to_input": "input"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "edges_that_are_not_a_list_lint_start_only",
+      "covers": [
+        "malformed_spec"
+      ],
+      "edges": {
+        "from_node": "start",
+        "from_output": "limit"
+      },
+      "expected": []
+    },
+    {
+      "name": "spec_without_input_schema_returns_nothing",
+      "covers": [
+        "malformed_spec"
+      ],
+      "spec": {
+        "nodes": [
+          {
+            "id": "start",
+            "workflow_node_id": "start"
+          }
+        ],
+        "edges": [
+          {
+            "from_node": "start",
+            "from_output": "limit",
+            "to_node": "strict",
+            "to_input": "threshold"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "name": "spec_with_a_start_schema_that_is_not_an_object_returns_nothing",
+      "covers": [
+        "malformed_spec"
+      ],
+      "spec": {
+        "input_schema": "not a schema",
+        "edges": [
+          {
+            "from_node": "start",
+            "from_output": "limit",
+            "to_node": "strict",
+            "to_input": "threshold"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "name": "spec_that_is_text_returns_nothing",
+      "covers": [
+        "malformed_spec"
+      ],
+      "spec": "not a spec",
+      "expected": []
+    },
+    {
+      "name": "spec_that_is_null_returns_nothing",
+      "covers": [
+        "malformed_spec"
+      ],
+      "spec": null,
+      "expected": []
+    },
+    {
+      "name": "spec_that_is_a_list_returns_nothing",
+      "covers": [
+        "malformed_spec"
+      ],
+      "spec": [
+        {
+          "from_node": "start",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "threshold"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "node_id_named_constructor_is_looked_up_as_declared",
+      "covers": [
+        "mismatched_wired_inputs"
+      ],
+      "node_input_schemas": {
+        "constructor": {
+          "slug": "__start__",
+          "input_schema": {
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        },
+        "strict": {
+          "slug": "strict-check",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "number",
+                "x-input-type": "NUMBER",
+                "minimum": 2,
+                "x-allowed": {
+                  "GTE": 2
+                }
+              },
+              "mode": {
+                "type": "string",
+                "x-input-type": "TEXT"
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "b",
+                    "c"
+                  ]
+                },
+                "x-input-type": "TEXT_LIST",
+                "x-allowed": {
+                  "IN": [
+                    "b",
+                    "c"
+                  ]
+                }
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object"
+          }
+        }
+      },
+      "edges": [
+        {
+          "from_node": "constructor",
+          "from_output": "limit",
+          "to_node": "strict",
+          "to_input": "threshold"
+        }
+      ],
+      "expected": [
+        {
+          "code": "wired_input_mismatch",
+          "input": "limit",
+          "message": "Start input 'limit' differs from 'strict.threshold' in x-allowed, minimum."
+        }
+      ]
+    },
+    {
+      "name": "undeclared_start_inputs_named_like_object_members_are_skipped",
+      "covers": [
+        "missing_node_schemas"
+      ],
+      "edges": [
+        {
+          "from_node": "start",
+          "from_output": "__proto__",
+          "to_node": "strict",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "constructor",
+          "to_node": "strict",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "toString",
+          "to_node": "strict",
+          "to_input": "threshold"
+        },
+        {
+          "from_node": "start",
+          "from_output": "hasOwnProperty",
+          "to_node": "strict",
+          "to_input": "threshold"
+        }
+      ],
+      "expected": []
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 ---
 name: canvastekk-node-patterns
-description: Domain-specific patterns and code examples for CanvasTEKK workflow nodes — declaring inputs (WorkflowInputBuilder helpers, x-input-type, x-allowed operators, checked defaults), point cloud processing, segmentation, measurement, plane detection, inference with model loading, authentication, middleware, multi-node apps, webhook hooks, and contract serialization.
+description: Domain-specific patterns and code examples for CanvasTEKK workflow nodes — declaring inputs (WorkflowInputBuilder helpers, x-input-type, x-allowed operators, checked defaults, definition input warnings), point cloud processing, segmentation, measurement, plane detection, inference with model loading, authentication, middleware, multi-node apps, webhook hooks, and contract serialization.
 ---
 
 ## What I do
@@ -17,6 +17,7 @@ I provide ready-to-use code patterns for specific CanvasTEKK node types and adva
 - Webhook/callback handling for async operations
 - Format conversion and simple transform patterns
 - Declaring inputs with the workflow input contract (input types, allowed operators, checked defaults)
+- Linting a whole workflow definition's inputs (START lint, cross-input rules, wired inputs)
 - Testing patterns for file I/O mocking
 
 ## When to use me
@@ -160,6 +161,17 @@ schema to preserve other item metadata. Omitted keys stay in START.
 Run `python -m canvastekk_workflow_sdk survey <dir> [--json]` for counts and warning
 details across workflow definitions or exported manifests. The survey reports issues
 without failing on warnings.
+
+### Definition input warnings
+
+To lint a whole workflow definition in one call, use `workflow_definition_input_warnings(spec, node_input_schemas)` in
+Python or `workflowDefinitionInputWarnings(spec, nodeInputSchemas)` in TypeScript. It returns the START warnings,
+cross-input requirements included, and then one `wired_input_mismatch` per direct START-to-node edge whose
+declarations differ. `node_input_schemas` maps each spec node id to the node's `slug` and `input_schema`; a node
+the registry did not resolve maps to `None` (`null`) and its edges are skipped. Edges carrying a generic name
+(`output`, `default`, `input`), a `literal:` prefix, a dotted path or `edge_type: failure` are not compared. The
+function never raises. Use it wherever a definition's input warnings are shown or block a deploy, and never copy
+the engine's skip rules: this function is their one home.
 
 ## Pattern 1: Point Cloud Segmentation Node
 

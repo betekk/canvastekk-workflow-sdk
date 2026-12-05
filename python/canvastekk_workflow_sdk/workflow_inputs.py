@@ -11,6 +11,9 @@ module is the one place the SDK classifies those properties:
 - :func:`workflow_input_type_of`: the declared type, else the type inferred from the shape.
 - :func:`workflow_input_warnings`: every problem with an input's declaration. It never
   raises: SDK 1.x warns, it does not reject.
+- :func:`workflow_definition_input_warnings`: every input warning of a workflow definition,
+  which is the START lint with its cross-input requirements and then one warning per wired
+  START input that disagrees with the node input it feeds (#386).
 - :class:`WorkflowInputBuilder`: helpers that write the type, ``x-allowed`` and the
   standard keywords together, so they cannot disagree.
 
@@ -45,7 +48,7 @@ ALLOWED_MARK = "x-allowed"
 ENGINE_INJECTED_MARK = "x-engine-injected"
 """Input-schema extension marking an input the engine fills, not the user."""
 
-WORKFLOW_INPUT_TYPES_VERSION = "1.1.0"
+WORKFLOW_INPUT_TYPES_VERSION = "1.2.0"
 """Version of the shared workflow input contract this SDK reads."""
 
 _VERDICT_MARK = "x-verdict"
@@ -90,8 +93,9 @@ WorkflowInputWarningCode = Literal[
     "requirement_unknown_input",
     "requirement_non_user_input",
     "requirement_unsatisfiable",
+    "wired_input_mismatch",
 ]
-"""Stable identifiers of :func:`workflow_input_warnings` entries."""
+"""Stable identifiers of :func:`workflow_input_warnings` and :func:`workflow_definition_input_warnings` entries."""
 
 WORKFLOW_INPUT_WARNING_CODES: frozenset[str] = frozenset(get_args(WorkflowInputWarningCode))
 
@@ -838,6 +842,101 @@ def workflow_input_warnings(input_schema: Mapping[str, Any], *, start: bool = Fa
     return out
 
 
+# --- definition input warnings ------------------------------------------------------------------
+
+_START_NODE_SLUG = "__start__"
+_END_NODE_SLUG = "__end__"
+# Edges that carry no single START input into a single node input. These are the workflow
+# engine's own rules (its ``definition_input_warnings``), moved here unchanged (#386).
+_GENERIC_FROM_OUTPUTS: frozenset[str] = frozenset({"output", "default"})
+_GENERIC_TO_INPUTS: frozenset[str] = frozenset({"input", "default"})
+_LITERAL_FROM_OUTPUT_PREFIX = "literal:"
+
+
+def workflow_definition_input_warnings(
+    spec: Any,
+    node_input_schemas: Mapping[str, Mapping[str, Any] | None] | None = None,
+) -> list[WorkflowInputWarning]:
+    """Return every input warning of a workflow definition. Never raises.
+
+    The START input schema is linted first, with its cross-input requirements
+    (:func:`workflow_input_warnings` with ``start``). Then every direct edge from START into a
+    node that carries one START input into one node input is compared with
+    :func:`workflow_input_contract_differences`; declarations that differ give one
+    ``wired_input_mismatch`` per edge, in ``edges`` order. A wired warning names the START
+    input in ``input`` and both sides in its message.
+
+    An edge is skipped when its source node's slug is not ``__start__`` or its target node's
+    slug is ``__end__``; when ``from_output`` is ``output`` or ``default``; when ``to_input``
+    is ``input`` or ``default``; when ``from_output`` starts with ``literal:``; when either
+    name contains a dot; or when ``edge_type`` is ``failure``. It is skipped as well when a
+    node is missing from ``node_input_schemas`` or maps to None, when the node declares no
+    input schema, when either input is not declared, or when the edge lacks four string
+    endpoints. Edge structure is the caller's to validate; this check reports input contract
+    problems only.
+
+    Args:
+        spec: A workflow definition spec (``input_schema``, ``nodes``, ``edges``).
+        node_input_schemas: Each spec node id mapped to its node's ``slug`` and
+            ``input_schema`` as the registry resolved them, or None for a node that did not
+            resolve. Other keys are ignored. None lints the START schema alone.
+
+    Returns:
+        One entry per problem: the START warnings, then the wired mismatches.
+    """
+    if not isinstance(spec, Mapping):
+        return []
+    input_schema = spec.get("input_schema")
+    warnings = workflow_input_warnings(input_schema, start=True)
+    if not isinstance(node_input_schemas, Mapping) or not isinstance(input_schema, Mapping):
+        return warnings
+    start_properties = input_schema.get("properties")
+    edges = spec.get("edges")
+    if not isinstance(start_properties, Mapping) or not isinstance(edges, list):
+        return warnings
+    for edge in edges:
+        if not isinstance(edge, Mapping):
+            continue
+        from_node, to_node = edge.get("from_node"), edge.get("to_node")
+        start_input, node_input = edge.get("from_output"), edge.get("to_input")
+        if not all(isinstance(part, str) for part in (from_node, to_node, start_input, node_input)):
+            continue
+        source = node_input_schemas.get(from_node)
+        target = node_input_schemas.get(to_node)
+        if (
+            not isinstance(source, Mapping)
+            or source.get("slug") != _START_NODE_SLUG
+            or not isinstance(target, Mapping)
+            or target.get("slug") == _END_NODE_SLUG
+        ):
+            continue
+        if (
+            start_input in _GENERIC_FROM_OUTPUTS
+            or node_input in _GENERIC_TO_INPUTS
+            or start_input.startswith(_LITERAL_FROM_OUTPUT_PREFIX)
+            or "." in start_input
+            or "." in node_input
+            or edge.get("edge_type") == "failure"
+        ):
+            continue
+        target_schema = target.get("input_schema")
+        target_properties = target_schema.get("properties") if isinstance(target_schema, Mapping) else None
+        start_property = start_properties.get(start_input)
+        target_property = target_properties.get(node_input) if isinstance(target_properties, Mapping) else None
+        if not isinstance(start_property, Mapping) or not isinstance(target_property, Mapping):
+            continue
+        differing = workflow_input_contract_differences(start_property, target_property)
+        if differing:
+            warnings.append(
+                WorkflowInputWarning(
+                    "wired_input_mismatch",
+                    start_input,
+                    f"Start input '{start_input}' differs from '{to_node}.{node_input}' in {', '.join(differing)}.",
+                )
+            )
+    return warnings
+
+
 # --- START cross-input requirements ------------------------------------------------------------
 
 _RequirementKeyword = Literal["anyOf", "oneOf", "dependentRequired"]
@@ -1291,6 +1390,7 @@ __all__ = [
     "load_workflow_input_types",
     "read_workflow_input_requirements",
     "validate_workflow_input_requirements",
+    "workflow_definition_input_warnings",
     "workflow_input_contract_differences",
     "workflow_input_contract_to_copy",
     "workflow_input_type_of",

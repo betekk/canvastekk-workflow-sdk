@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 import canvastekk_workflow_sdk
-from canvastekk_workflow_sdk import TekkCheckOperatorEnum, check_verdict
+from canvastekk_workflow_sdk import TekkCheckOperatorEnum, check_verdict, workflow_inputs
 from canvastekk_workflow_sdk.check_verdict import _ALLOWED_OPERATORS
 from canvastekk_workflow_sdk.workflow_inputs import (
     _VERDICT_MARK,
@@ -31,6 +31,8 @@ from canvastekk_workflow_sdk.workflow_inputs import (
     load_workflow_input_types,
     read_workflow_input_requirements,
     validate_workflow_input_requirements,
+    workflow_definition_input_warnings,
+    workflow_input_contract_differences,
     workflow_input_type_of,
     workflow_input_verdict_type_of,
     workflow_input_warnings,
@@ -45,6 +47,8 @@ CONTRACT = _packaged(f"{WORKFLOW_INPUT_TYPES_VERSION}.json")
 VECTORS = _packaged("vectors", "1.0.0.json")["cases"]
 WIRING_VECTORS = _packaged("vectors", "1.0.0.json")["wiring"]
 REQUIREMENT_VECTORS = _packaged("vectors", "1.1.0.json")
+DEFINITION_VECTORS = _packaged("vectors", "1.2.0.json")
+DEFINITION_CASES = DEFINITION_VECTORS["cases"]
 OPERATORS = list(TekkCheckOperatorEnum)
 INPUT_TYPES = list(TekkWorkflowInputTypeEnum)
 
@@ -67,10 +71,22 @@ def test_contract_pins_the_code_constants() -> None:
 
 def test_requirement_contract_keeps_the_previous_tables() -> None:
     previous = _packaged("1.0.0.json")
-    assert REQUIREMENT_VECTORS["version"] == WORKFLOW_INPUT_TYPES_VERSION == "1.1.0"
+    assert REQUIREMENT_VECTORS["version"] == "1.1.0"
     assert set(CONTRACT["cross_input_requirements"]) == {"scope", "anyOf", "oneOf", "dependentRequired", "filled"}
     for key in previous.keys() - {"$id", "version"}:
         assert CONTRACT[key] == previous[key], key
+
+
+def test_definition_contract_keeps_the_previous_tables() -> None:
+    previous = _packaged("1.1.0.json")
+    assert CONTRACT["version"] == WORKFLOW_INPUT_TYPES_VERSION == "1.2.0"
+    assert set(CONTRACT) - set(previous) == {"definition_input_warnings"}
+    for key in previous.keys() - {"$id", "version"}:
+        assert CONTRACT[key] == previous[key], key
+    rule = CONTRACT["definition_input_warnings"]
+    assert (rule["code"], rule["start_node_slug"], rule["end_node_slug"]) == ("wired_input_mismatch", "__start__", "__end__")
+    assert DEFINITION_VECTORS["version"] == WORKFLOW_INPUT_TYPES_VERSION
+    assert "wired_input_mismatch" in WORKFLOW_INPUT_WARNING_CODES
 
 
 def test_operator_keyword_table_is_the_tickets() -> None:
@@ -178,6 +194,100 @@ def test_start_requirement_lint_rejects_non_string_python_mapping_keys() -> None
     assert warning.code == "requirement_invalid"
 
 
+def _definition_case(case: dict[str, Any]) -> tuple[Any, Any]:
+    """A definition vector's spec and node input schemas: its own when it brings a spec, else its edges over the shared ones."""
+    if "spec" in case:
+        return case["spec"], case.get("node_input_schemas")
+    spec = {"input_schema": case.get("input_schema", DEFINITION_VECTORS["input_schema"]), "edges": case["edges"]}
+    return spec, case.get("node_input_schemas", DEFINITION_VECTORS["node_input_schemas"])
+
+
+SKIP_RULE_CASES = [case["name"] for case in DEFINITION_CASES if case["name"].startswith("skip_")]
+
+
+def _check_definition_vector(case: dict) -> None:
+    spec, node_input_schemas = _definition_case(case)
+    warnings = [asdict(warning) for warning in workflow_definition_input_warnings(spec, node_input_schemas)]
+    assert json_text(warnings) == json_text(case["expected"]), case["name"]
+
+
+@pytest.mark.parametrize("case", DEFINITION_CASES, ids=lambda case: case["name"])
+def test_definition_input_warning_vectors(case: dict) -> None:
+    _check_definition_vector(case)
+
+
+@pytest.mark.parametrize(
+    ("name", "attribute", "mutant"),
+    [
+        ("skip_generic_from_output", "_GENERIC_FROM_OUTPUTS", frozenset()),
+        ("skip_generic_to_input", "_GENERIC_TO_INPUTS", frozenset()),
+        ("skip_literal_from_output_prefix", "_LITERAL_FROM_OUTPUT_PREFIX", "lit:"),
+        ("skip_edges_into_end", "_END_NODE_SLUG", "__finish__"),
+        ("skip_edges_not_from_start", "_START_NODE_SLUG", "__begin__"),
+    ],
+)
+def test_a_skip_rule_vector_fails_when_its_rule_stops_applying(
+    name: str, attribute: str, mutant: Any, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A rule's vector must go red once that rule no longer silences its edge.
+
+    An edge can be silenced by two rules at once (a generic name, a dot); such a vector
+    cannot tell its own rule from the other. The dotted-path and failure rules are inline
+    predicates: their vectors cover them because a lost rule adds a warning of its own.
+    """
+    case = next(case for case in DEFINITION_CASES if case["name"] == name)
+    _check_definition_vector(case)
+    monkeypatch.setattr(workflow_inputs, attribute, mutant)
+    with pytest.raises(AssertionError):
+        _check_definition_vector(case)
+
+
+@pytest.mark.parametrize("case", DEFINITION_CASES, ids=lambda case: case["name"])
+def test_definition_warnings_differ_from_the_engine_rule_only_by_cross_input_warnings(case: dict) -> None:
+    """The engine lints START without ``start=True``: the requirement codes are the only warnings it does not return."""
+    spec, _ = _definition_case(case)
+    input_schema = spec.get("input_schema") if isinstance(spec, dict) else None
+    engine_rule = [asdict(warning) for warning in workflow_input_warnings(input_schema)]
+    engine_rule += [warning for warning in case["expected"] if warning["code"] == "wired_input_mismatch"]
+    assert [warning for warning in case["expected"] if not warning["code"].startswith("requirement_")] == engine_rule, case["name"]
+
+
+@pytest.mark.parametrize("name", SKIP_RULE_CASES)
+def test_every_edge_a_skip_rule_silences_would_otherwise_report(name: str) -> None:
+    """Each edge a skip rule covers declares both sides with differing contracts, so a lost rule would surface."""
+    spec, node_input_schemas = _definition_case(next(case for case in DEFINITION_CASES if case["name"] == name))
+    start_properties = spec["input_schema"]["properties"]
+    compared = 0
+    for edge in spec["edges"]:
+        target_properties = (node_input_schemas.get(edge["to_node"]) or {}).get("input_schema", {}).get("properties", {})
+        if edge["from_output"] in start_properties and edge["to_input"] in target_properties:
+            compared += 1
+            assert workflow_input_contract_differences(start_properties[edge["from_output"]], target_properties[edge["to_input"]]), edge
+    assert compared == len(spec["edges"]), name
+
+
+def test_definition_vectors_cover_the_tickets_list() -> None:
+    cases = {case["name"]: case for case in DEFINITION_CASES}
+    for name in (
+        "cwe_one_sided_input_type", "cwe_different_allowed_values", "cwe_different_descriptions", "cwe_pcc_absolute_deviation_seed_is_clean",
+        "clean_definition", "start_lint_and_cross_input_warnings_precede_wired_mismatches",
+        "cross_input_requirement_warning_without_wired_mismatch", "mismatched_wired_inputs_report_in_edge_order",
+        "skip_generic_from_output", "skip_generic_to_input", "skip_literal_from_output_prefix", "skip_dotted_paths", "skip_failure_edge",
+        "skip_edges_not_from_start", "skip_edges_into_end", "missing_node_schemas_lints_start_only",
+        "unresolved_node_skips_only_its_edges", "malformed_edges_are_skipped_and_later_edges_still_report",
+    ):
+        assert name in cases, name
+    assert len(SKIP_RULE_CASES) == 7
+    for name in SKIP_RULE_CASES:
+        assert [(w["code"], w["input"]) for w in cases[name]["expected"]] == [("wired_input_mismatch", "limit")], name
+    covered = {tag for case in DEFINITION_CASES for tag in case["covers"]}
+    assert covered == {
+        "clean_spec", "start_lint", "cross_input_requirement_warnings", "cwe_case", "matching_wired_inputs",
+        "mismatched_wired_inputs", "missing_node_schemas", "malformed_spec", "skip_generic_from_output", "skip_generic_to_input",
+        "skip_literal_from_output", "skip_dotted_path", "skip_failure_edge", "skip_edge_not_from_start", "skip_edge_into_end",
+    }
+
+
 def test_vectors_cover_the_tickets_list() -> None:
     cases = {case["name"]: case for case in VECTORS}
     declared_valid = {case["input_type"] for case in cases.values() if case["name"].startswith("type_") and not case["warnings"]}
@@ -195,6 +305,7 @@ def test_vectors_cover_the_tickets_list() -> None:
         name for name in dir(WorkflowInputBuilder) if not name.startswith("_")
     }
     exercised = {w["code"] for case in [*VECTORS, *REQUIREMENT_VECTORS["cases"]] for w in case["warnings"]}
+    exercised |= {w["code"] for case in DEFINITION_CASES for w in case["expected"]}
     assert exercised == WORKFLOW_INPUT_WARNING_CODES - {"check_failed"}
 
 
@@ -360,6 +471,9 @@ def test_json_text_matches_javascript(value: Any, expected: str) -> None:
 
 
 def test_root_package_exports_the_contract() -> None:
-    for name in ("INPUT_TYPE_MARK", "ALLOWED_MARK", "TekkWorkflowInputTypeEnum", "WorkflowInputBuilder", "WorkflowInputWarning", "workflow_input_type_of", "workflow_input_warnings"):
+    for name in (
+        "INPUT_TYPE_MARK", "ALLOWED_MARK", "TekkWorkflowInputTypeEnum", "WorkflowInputBuilder", "WorkflowInputWarning",
+        "workflow_input_type_of", "workflow_input_warnings", "workflow_definition_input_warnings",
+    ):
         assert getattr(canvastekk_workflow_sdk, name) is getattr(importlib.import_module("canvastekk_workflow_sdk.workflow_inputs"), name)
         assert name in canvastekk_workflow_sdk.__all__

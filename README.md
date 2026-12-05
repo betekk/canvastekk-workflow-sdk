@@ -187,6 +187,40 @@ The SDK checks the supplied values: missing and null are empty, while `0`, `fals
 
 The Python functions are in `canvastekk_workflow_sdk.workflow_inputs`; TypeScript offers the same API on `@betekk/canvastekk-workflow-sdk/workflow-inputs` for browser use.
 
+#### Definition input warnings
+
+Since `workflow-input-types` 1.2.0, one call lints a whole workflow definition: `workflow_definition_input_warnings(spec, node_input_schemas)` in `canvastekk_workflow_sdk.workflow_inputs`, and `workflowDefinitionInputWarnings(spec, nodeInputSchemas)` on `@betekk/canvastekk-workflow-sdk/workflow-inputs`. It returns `workflow_input_warnings` entries in a fixed order:
+
+1. Every warning of the START input schema, linted with `start=True`, so cross-input requirement problems are included.
+2. One `wired_input_mismatch` per direct START-to-node edge whose START input and node input declare different limits or input types, by the `workflow_input_contract_differences` rules. Its `input` is the START input name; its message reads `Start input 'limit' differs from 'check.threshold' in x-allowed, minimum.`
+
+```python
+from canvastekk_workflow_sdk import workflow_definition_input_warnings
+
+warnings = workflow_definition_input_warnings(
+    spec,
+    {
+        "start": {"slug": "__start__"},
+        "check": {"slug": "width-check", "input_schema": node_input_schema},
+    },
+)
+```
+
+```ts
+import { workflowDefinitionInputWarnings } from "@betekk/canvastekk-workflow-sdk/workflow-inputs";
+
+const warnings = workflowDefinitionInputWarnings(spec, {
+  start: { slug: "__start__" },
+  check: { slug: "width-check", input_schema: nodeInputSchema },
+});
+```
+
+`spec` is the definition spec (`input_schema`, `nodes`, `edges`). `node_input_schemas` maps each spec node id to that node's `slug` and `input_schema` as the registry resolved them, or `None` (`null`) for a node that did not resolve; other keys are ignored. Pass no map to lint the START schema alone.
+
+An edge is not compared when its source node's slug is not `__start__` or its target node's slug is `__end__`; when `from_output` is `output` or `default`; when `to_input` is `input` or `default`; when `from_output` starts with `literal:`; when either name contains a dot; or when `edge_type` is `failure`. A node missing from the map, a node without an input schema and an input that either side does not declare skip their edge. The function never raises on a malformed spec or edge; edge structure stays with the engine's own validation. These are the workflow engine's skip rules, so call this function instead of copying them.
+
+`wired_input_mismatch` is part of `WORKFLOW_INPUT_WARNING_CODES`. `workflow_input_warnings` never emits it, so node manifests, the `validate` and `probe` reports and the survey command are unchanged. Contracts 1.1.0 and 1.0.0 stay in the package.
+
 ### Template Variable Substitution
 
 The workflow engine automatically resolves `{{variable}}` placeholders in string node inputs after edge resolution. Node authors receive fully resolved strings — no code changes needed.

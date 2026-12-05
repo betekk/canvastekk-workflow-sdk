@@ -176,6 +176,12 @@ keys from `workflow_input_contract_to_copy` / `workflowInputContractToCopy`, inc
 any description, and merge the nested `items` patch separately. Survey a registry
 directory with `python -m canvastekk_workflow_sdk survey <dir> [--json]`.
 
+**Definition input warnings** (contract 1.2.0): `workflow_definition_input_warnings(spec, node_input_schemas)` /
+`workflowDefinitionInputWarnings(spec, nodeInputSchemas)` returns a workflow definition's START warnings
+(cross-input requirements included) and one `wired_input_mismatch` per START-to-node edge whose declarations
+differ. It is the one home of the engine's edge skip rules: use it where warnings are listed or block a
+deploy, never a local copy. Details: `canvastekk-node-patterns`, "Definition input warnings".
+
 Domain examples (point clouds, measurement, inference, auth, middleware,
 webhooks) and test patterns: `canvastekk-node-patterns`. Deep mechanics (API
 reference, file templates, Dockerfile, engine registration): the SDK repository,

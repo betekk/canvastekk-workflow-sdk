@@ -249,6 +249,7 @@ export {
   jsonText,
   readWorkflowInputRequirements,
   validateWorkflowInputRequirements,
+  workflowDefinitionInputWarnings,
   workflowInputContractDifferences,
   workflowInputContractToCopy,
   workflowInputTypeOf,
@@ -258,6 +259,7 @@ export {
 export type {
   TekkWorkflowInputType,
   TekkWorkflowInputVerdictType,
+  WorkflowDefinitionNodeInputSchema,
   WorkflowOperatorSpec,
   WorkflowInputOptions,
   WorkflowInputRequirementField,

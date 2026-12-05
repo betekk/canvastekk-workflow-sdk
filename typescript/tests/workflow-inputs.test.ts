@@ -33,8 +33,10 @@ import {
   workflowInputTypeOf,
   workflowInputVerdictTypeOf,
   workflowInputWarnings,
+  workflowDefinitionInputWarnings,
 } from "../src/workflow-inputs.js";
 import contractJson from "../src/workflow-input-types.json" with { type: "json" };
+import definitionVectorsJson from "../src/workflow-input-definition-vectors.json" with { type: "json" };
 import requirementVectors from "../src/workflow-input-requirement-vectors.json" with { type: "json" };
 import vectorsJson from "../src/workflow-input-vectors.json" with { type: "json" };
 import { TekkCheckOperatorEnum as OperatorEnumFromCheckVerdict } from "../src/check-verdict.js";
@@ -60,6 +62,38 @@ const cases = (vectorsJson as { cases: VectorCase[] }).cases;
 const contract = contractJson as unknown as Record<string, unknown>;
 const inputTypes = Object.values(TekkWorkflowInputTypeEnum) as TekkWorkflowInputType[];
 const operators = Object.values(TekkCheckOperatorEnum);
+
+interface DefinitionVectorWarning extends VectorWarning {
+  input: string;
+}
+interface DefinitionVectorCase {
+  name: string;
+  covers: string[];
+  expected: DefinitionVectorWarning[];
+  /** Present alone (with `node_input_schemas`) when the case brings its own spec; otherwise `edges` over the shared schema. */
+  spec?: unknown;
+  edges?: unknown;
+  input_schema?: unknown;
+  node_input_schemas?: unknown;
+}
+const definition = definitionVectorsJson as unknown as {
+  version: string;
+  input_schema: unknown;
+  node_input_schemas: unknown;
+  cases: DefinitionVectorCase[];
+};
+type NodeInputSchemas = Parameters<typeof workflowDefinitionInputWarnings>[1];
+
+/** A definition vector's spec and node input schemas: its own when it brings a spec, else its edges over the shared ones. */
+function definitionCase(testCase: DefinitionVectorCase): { spec: unknown; nodeInputSchemas: unknown } {
+  if (Object.hasOwn(testCase, "spec")) return { spec: testCase.spec, nodeInputSchemas: testCase.node_input_schemas };
+  return {
+    spec: { input_schema: Object.hasOwn(testCase, "input_schema") ? testCase.input_schema : definition.input_schema, edges: testCase.edges },
+    nodeInputSchemas: Object.hasOwn(testCase, "node_input_schemas") ? testCase.node_input_schemas : definition.node_input_schemas,
+  };
+}
+
+const SKIP_RULE_CASES = definition.cases.filter((testCase) => testCase.name.startsWith("skip_"));
 
 type Helper = (description: string, options: WorkflowInputOptions & { choices?: readonly string[] }) => unknown;
 
@@ -100,10 +134,23 @@ describe("workflow input vectors (shared with the Python SDK)", () => {
 
 describe("byte-identical copies of the Python data files", () => {
   it("workflow-input-types.json equals the Python package's current contract", () => {
-    expect(WORKFLOW_INPUT_TYPES_VERSION).toBe("1.1.0");
+    expect(WORKFLOW_INPUT_TYPES_VERSION).toBe("1.2.0");
     const python = readFileSync(join(PY, `${WORKFLOW_INPUT_TYPES_VERSION}.json`));
     const copy = readFileSync(join(TS, "workflow-input-types.json"));
     expect(copy.equals(python)).toBe(true);
+  });
+
+  it("names the definition check since 1.2.0 and keeps every 1.1.0 table", () => {
+    expect(contract.definition_input_warnings).toMatchObject({
+      code: "wired_input_mismatch",
+      start_node_slug: "__start__",
+      end_node_slug: "__end__",
+    });
+    const previous = JSON.parse(readFileSync(join(PY, "1.1.0.json"), "utf8")) as Record<string, unknown>;
+    expect(Object.keys(contract).filter((key) => !(key in previous))).toEqual(["definition_input_warnings"]);
+    for (const key of Object.keys(previous).filter((name) => name !== "$id" && name !== "version")) {
+      expect(contract[key], key).toEqual(previous[key]);
+    }
   });
 
   it("workflow-input-vectors.json equals the Python package's vectors/1.0.0.json", () => {
@@ -116,6 +163,13 @@ describe("byte-identical copies of the Python data files", () => {
     const python = readFileSync(join(PY, "vectors", "1.1.0.json"));
     const copy = readFileSync(join(TS, "workflow-input-requirement-vectors.json"));
     expect(copy.equals(python)).toBe(true);
+  });
+
+  it("workflow-input-definition-vectors.json equals the Python package's vectors/1.2.0.json", () => {
+    const python = readFileSync(join(PY, "vectors", "1.2.0.json"));
+    const copy = readFileSync(join(TS, "workflow-input-definition-vectors.json"));
+    expect(copy.equals(python)).toBe(true);
+    expect(definition.version).toBe("1.2.0");
   });
 
   it("the module's tables are the Python file's tables", () => {
@@ -152,12 +206,94 @@ describe("workflow input wiring", () => {
   });
 });
 
+describe("workflow input definition vectors (shared with the Python SDK)", () => {
+  const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+  it("has the expected shape", () => {
+    const names = definition.cases.map((testCase) => testCase.name);
+    expect(names.length).toBeGreaterThanOrEqual(29);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("accepts registry entries typed as an interface without an index signature", () => {
+    interface RegistryEntry {
+      slug: string;
+      input_schema: Record<string, unknown>;
+      version: string;
+    }
+    const registry: Record<string, RegistryEntry> = {
+      start: { slug: "__start__", input_schema: {}, version: "1.0.0" },
+    };
+    expect(workflowDefinitionInputWarnings({}, registry)).toEqual([]);
+  });
+
+  for (const testCase of definition.cases) {
+    it(testCase.name, () => {
+      const { spec, nodeInputSchemas } = definitionCase(testCase);
+      expect(jsonText(workflowDefinitionInputWarnings(spec, nodeInputSchemas as NodeInputSchemas))).toBe(jsonText(testCase.expected));
+    });
+  }
+
+  it("differs from the engine's rule only by the cross-input warnings", () => {
+    // The engine lints START without `{ start: true }`: the requirement codes are the only warnings it does not return.
+    for (const testCase of definition.cases) {
+      const { spec } = definitionCase(testCase);
+      const engineRule = [
+        ...workflowInputWarnings(isObject(spec) ? spec.input_schema : undefined),
+        ...testCase.expected.filter((warning) => warning.code === "wired_input_mismatch"),
+      ];
+      expect(testCase.expected.filter((warning) => !warning.code.startsWith("requirement_")), testCase.name).toEqual(engineRule);
+    }
+  });
+
+  it("covers every rule the ticket lists, and every skip rule keeps a twin edge reporting", () => {
+    const byName = new Map(definition.cases.map((testCase) => [testCase.name, testCase]));
+    for (const name of [
+      "cwe_one_sided_input_type",
+      "cwe_different_allowed_values",
+      "cwe_different_descriptions",
+      "cwe_pcc_absolute_deviation_seed_is_clean",
+      "clean_definition",
+      "start_lint_and_cross_input_warnings_precede_wired_mismatches",
+      "cross_input_requirement_warning_without_wired_mismatch",
+      "mismatched_wired_inputs_report_in_edge_order",
+      "skip_generic_from_output",
+      "skip_generic_to_input",
+      "skip_literal_from_output_prefix",
+      "skip_dotted_paths",
+      "skip_failure_edge",
+      "skip_edges_not_from_start",
+      "skip_edges_into_end",
+      "missing_node_schemas_lints_start_only",
+      "unresolved_node_skips_only_its_edges",
+      "malformed_edges_are_skipped_and_later_edges_still_report",
+    ]) {
+      expect(byName.has(name), name).toBe(true);
+    }
+    expect(new Set(definition.cases.flatMap((testCase) => testCase.covers))).toEqual(
+      new Set([
+        "clean_spec", "start_lint", "cross_input_requirement_warnings", "cwe_case", "matching_wired_inputs",
+        "mismatched_wired_inputs", "missing_node_schemas", "malformed_spec", "skip_generic_from_output", "skip_generic_to_input",
+        "skip_literal_from_output", "skip_dotted_path", "skip_failure_edge", "skip_edge_not_from_start", "skip_edge_into_end",
+      ]),
+    );
+    expect(SKIP_RULE_CASES).toHaveLength(7);
+    for (const testCase of SKIP_RULE_CASES) {
+      expect(testCase.expected.map(({ code, input }) => [code, input]), testCase.name).toEqual([["wired_input_mismatch", "limit"]]);
+    }
+  });
+});
+
 describe("the contract", () => {
   it("names every input type and operator in the data's order", () => {
     expect(inputTypes).toEqual(Object.keys(contract.input_types as object));
     expect(operators).toEqual(Object.keys(contract.operators as object));
     expect(WORKFLOW_INPUT_WARNING_CODES).toContain("check_failed");
-    const exercised = [...cases, ...requirementVectors.cases].flatMap((c) => c.warnings.map((w) => w.code));
+    const exercised = [
+      ...cases.flatMap((c) => c.warnings.map((w) => w.code)),
+      ...requirementVectors.cases.flatMap((c) => c.warnings.map((w) => w.code)),
+      ...definition.cases.flatMap((c) => c.expected.map((w) => w.code)),
+    ];
     expect(new Set(exercised)).toEqual(new Set(WORKFLOW_INPUT_WARNING_CODES.filter((code) => code !== "check_failed")));
   });
 
@@ -262,6 +398,7 @@ describe("workflowInputWarnings", () => {
   it("is re-exported from the package root", () => {
     expect(sdk.workflowInputWarnings).toBe(workflowInputWarnings);
     expect(sdk.workflowInputTypeOf).toBe(workflowInputTypeOf);
+    expect(sdk.workflowDefinitionInputWarnings).toBe(workflowDefinitionInputWarnings);
     expect(sdk.TekkWorkflowInputTypeEnum).toBe(TekkWorkflowInputTypeEnum);
     expect(sdk.WorkflowInputBuilder).toBe(WorkflowInputBuilder);
   });
