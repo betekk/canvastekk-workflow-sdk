@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.22.0] - 2026-12-05
+
+### Features
+
+- **workflow-inputs**: Add definition input warnings (#386) (#391)
+- **workflow-inputs**: Classify the minimum START input bump (#387) (#392)
+- **federation**: Add the ifc.reconciliation schema and readers (#376) (#393)
+
+
 ## [1.21.0] - 2026-12-05
 
 ### Features
