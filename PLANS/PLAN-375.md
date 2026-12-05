@@ -53,14 +53,16 @@ The contract, copies, registrations and shared tests land together so the shippe
 
 ### Phase 2: Document and verify the hand-off
 
-- [ ] **2.1** Document the two artifacts beside the other federation contracts and list them in the SDK READMEs.
+- [x] **2.1** Document the two artifacts beside the other federation contracts and list them in the SDK READMEs.
     — **Why:** Service-app authors need to know which facts go into each unit, which measurements are rounded and how to resolve the two source references.
     — **Done when:** The federation reference explains the unit shapes, units of measure, geometry availability, source attribution and hard-only clash vocabulary; the SDK READMEs list both artifacts.
     — **Consumers affected:** Node authors and service-app #854.
-- [ ] **2.2** Verify the ticket exit gate and record the minor release handoff.
+    — **Done:** The federation reference describes both contracts, including source attribution, geometry availability and units. All three SDK READMEs list the labels; files: `schemas/federation/README.md`, `README.md`, `python/README.md`, `typescript/README.md`; fixes: none.
+- [x] **2.2** Verify the ticket exit gate and record the minor release handoff.
     — **Why:** Both consumers need releasable packages whose tests agree on the contracts.
     — **Done when:** The CI-equivalent Python and TypeScript commands pass in the worktree, including packaging and the skill mirror diff; the Trace records the full gate and `minor,release` handoff.
     — **Consumers affected:** SDK package users and release automation.
+    — **Done:** The locked Python 3.12 environment and Node 24 passed all applicable CI commands, including packaging and the skill-mirror diff. The pipeline owner applies `minor,release` for the SDK version bump after merge; files: `PLANS/PLAN-375.md`; fixes: none.
 
 ## Technical Notes
 
@@ -92,3 +94,5 @@ The contract, copies, registrations and shared tests land together so the shippe
 - LOG focused check fix: the index's open-volume `else` branch required an object even for `geometry: null`. Inherit the parent object-or-null type so the `properties` check applies only to objects. Both focused fixture suites pass after the correction.
 - Step 8: executed `PLANS/PLAN-375.md` in `plan-execution-skill --inline` mode. The loader denied `betekk-worktree-pipeline-skill`; read and applied its installed `SKILL.md` and phase references from disk.
 - Step 8 package proof: imported both schemas from the built wheel and validated both canonical artifacts. Mapped the across-clash element references through `header.files`; the resulting `model_check.check` 2.3.0 measurement validated with source file IDs 4101 and 4102.
+- GATE bc9b907 tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2683+ts 1671) e2e=n.a
+- LOG full gate (Phase 2): ticket exit gate. Browser E2E does not apply; the manifest stability job's file filter does not match the federation artifacts.
