@@ -759,7 +759,6 @@ export function workflowInputWarnings(inputSchema: unknown, { start = false } = 
 export interface WorkflowDefinitionNodeInputSchema {
   slug: string;
   input_schema?: unknown;
-  [key: string]: unknown;
 }
 
 const START_NODE_SLUG = "__start__";
@@ -799,9 +798,9 @@ function ownProperty(object: Schema, key: string): unknown {
  *   ignored. Omit it to lint the START schema alone.
  * @returns One entry per problem: the START warnings, then the wired mismatches.
  */
-export function workflowDefinitionInputWarnings(
+export function workflowDefinitionInputWarnings<NodeSchema extends WorkflowDefinitionNodeInputSchema>(
   spec: unknown,
-  nodeInputSchemas?: Readonly<Record<string, WorkflowDefinitionNodeInputSchema | null>> | null,
+  nodeInputSchemas?: Readonly<Record<string, NodeSchema | null>> | null,
 ): WorkflowInputWarning[] {
   if (!isRecord(spec)) return [];
   const inputSchema = spec.input_schema;
@@ -841,13 +840,10 @@ export function workflowDefinitionInputWarnings(
     if (!isRecord(startProperty) || !isRecord(targetProperty)) continue;
     const differing = workflowInputContractDifferences(startProperty, targetProperty);
     if (differing.length > 0) {
-      // The quoted target is built apart from the sentence. The guard on the shipped module
-      // reads the word "from" followed by a quote as an import specifier.
-      const target = `'${toNode}.${nodeInput}'`;
       warnings.push({
         code: "wired_input_mismatch",
         input: startInput,
-        message: `Start input '${startInput}' differs from ${target} in ${differing.join(", ")}.`,
+        message: `Start input '${startInput}' differs from '${toNode}.${nodeInput}' in ${differing.join(", ")}.`,
       });
     }
   }

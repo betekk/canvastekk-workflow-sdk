@@ -290,8 +290,7 @@ describe("the shipped build (when present)", () => {
   const dts = join(DIST, "workflow-inputs.d.ts");
 
   it.skipIf(!existsSync(js) || !existsSync(cjs) || !existsSync(dts))("imports only zod and carries no node: shim", () => {
-    const esm = readFileSync(js, "utf8");
-    const specifiers = [...esm.matchAll(/\bfrom\s*["']([^"']+)["']|\bimport\s*["']([^"']+)["']/g)].map((m) => m[1] ?? m[2]);
+    const specifiers = specifiersOf(js);
     expect(specifiers.length).toBeGreaterThan(0);
     expect([...new Set(specifiers)].sort()).toEqual([...ALLOWED_EXTERNALS]);
     const requires = [...readFileSync(cjs, "utf8").matchAll(/\brequire\s*\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]);

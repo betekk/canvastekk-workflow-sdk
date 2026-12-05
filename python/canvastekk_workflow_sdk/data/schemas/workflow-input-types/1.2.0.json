@@ -19,7 +19,7 @@
     "start": "The START input schema is linted first, with its cross-input requirements.",
     "edge": "One warning per direct START-to-node edge whose START input and node input declare different limits or input types. Descriptions are independent wording.",
     "skipped": "An edge is skipped when the source slug is not the START slug or the target slug is the END slug; when from_output is output or default; when to_input is input or default; when from_output starts with literal:; when from_output or to_input contains a dot; when edge_type is failure; when either node is missing from the node input schemas; or when either input is not declared.",
-    "message": "Start input '<from_output>' differs from the node input '<to_node>.<to_input>' in <differing keys>."
+    "message": "Start input '<from_output>' differs from '<to_node>.<to_input>' in <differing keys>."
   },
   "marks": {
     "input_type": "x-input-type",

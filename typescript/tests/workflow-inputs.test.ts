@@ -215,6 +215,18 @@ describe("workflow input definition vectors (shared with the Python SDK)", () =>
     expect(new Set(names).size).toBe(names.length);
   });
 
+  it("accepts registry entries typed as an interface without an index signature", () => {
+    interface RegistryEntry {
+      slug: string;
+      input_schema: Record<string, unknown>;
+      version: string;
+    }
+    const registry: Record<string, RegistryEntry> = {
+      start: { slug: "__start__", input_schema: {}, version: "1.0.0" },
+    };
+    expect(workflowDefinitionInputWarnings({}, registry)).toEqual([]);
+  });
+
   for (const testCase of definition.cases) {
     it(testCase.name, () => {
       const { spec, nodeInputSchemas } = definitionCase(testCase);
