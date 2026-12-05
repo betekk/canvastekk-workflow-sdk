@@ -1,0 +1,265 @@
+# PLAN: Federation schemas, shared header and canonical JSON writer (Python + TS)
+
+**Branch**: feat/372
+**Issue**: https://github.com/betekk/canvastekk-workflow-sdk/issues/372
+**Base**: dev (origin/dev 572b1ab)
+**Epic**: betekk/canvastekk-tracker#4429
+
+## Re-validation deltas (ticket vs origin/dev, 2026-12-05)
+
+1. **The blocker has landed.** `blocked-by: canvastekk-ifc-service-app#840` is still OPEN, but its PR
+   (#857, `docs(plans): IFC federation design and phased plan`) merged on 2026-12-05 and
+   `docs/ifc-federation.md` is on that repository's `origin/dev`. Work proceeds on the design as read
+   from there (§0.5, §4, §5.3-5.5, §8.2, §11.2, Appendix D).
+2. **Nothing exists yet.** No `ifc.*` federation schema, no canonical writer and no fixture runner is on
+   `origin/dev` (`grep` for the three labels and `canonical` finds only `workflow_inputs.json_text`).
+   No PLAN draft, BRD or SRS to adopt.
+3. **`init --only <skill>` is not in this ticket.** Design Appendix D bundles it with the schemas; the
+   filed ticket leaves it to #373, which is merged on `dev` (572b1ab). Nothing to do here.
+4. **This repository has no `AGENTS.md`.** The brief's repo rules and the bundled
+   `canvastekk-workflow-sdk-assistant` skill are the rules followed.
+5. **O18 holds by procedure, not by arithmetic.** Rounding to the nearest 0.1 mm can change a
+   comparison only when the unrounded value lies within half a step (0.05 mm) past the threshold on
+   the failing side (for `LTE 1 mm`: a value in (1.0, 1.05) fails unrounded and passes once written).
+   "Never flips" is therefore a property of the fixture corpus plus the rule that comparisons use the
+   unrounded value. AC2 is verified as: for every threshold comparison in the fixtures, the verdict
+   from the unrounded value, the verdict from the value as written and the expected verdict are all
+   equal; the runner fails on any marginal value added later.
+6. **The design fixes no header fields, sort order or tie rule.** This ticket defines them (Design
+   decisions D2-D6). They are a contract every language binding must reproduce, so changing them later
+   is breaking; #374, #375 and #376 extend the same header and writer additively.
+7. **The two runtimes differ where the writer must not.** JavaScript sorts strings by UTF-16 code
+   unit and prints numbers with its own exponent rules; Python sorts by code point and prints
+   `5.0`, `1e-07`. The writer defines JavaScript's behaviour as canonical and Python reproduces it
+   (the approach `workflow_inputs.json_text` already takes, #357).
+8. **TypeScript has no rounding twin to reuse.** The Python judge's private `_apply_resolution`
+   rounds the shortest decimal digits; `check-verdict.ts` has no equivalent. The writer implements
+   the rule in both languages and proves them equal on a shared corpus.
+9. **mypy is not a gate here** (no `[tool.mypy]`, not installed, absent from `ci-python.yml`), as in
+   PLAN-357. The Python gates are ruff and pytest.
+
+## Acceptance Criteria
+
+- [ ] AC1 The same document written by the Python (`canonical_json`) and the TypeScript
+      `canonicalJson` writers gives identical bytes: both reproduce the `expected` text of every case
+      in `schemas/federation/vectors/canonical.json` byte for byte (UTF-8, no trailing newline).
+- [ ] AC2 Rounding never changes a threshold comparison in the fixtures (O18): in both languages,
+      every case in `schemas/federation/vectors/thresholds.json` gives the expected verdict from the
+      unrounded value and the same verdict from the value as written; the writer never mutates its
+      input, so computation keeps float64.
+- [ ] AC3 Both runners pass the header fixtures for the three schemas: `python/tests/test_federation.py`
+      and `typescript/tests/federation.test.ts` run every case of
+      `schemas/federation/vectors/header.json` against `ifc.preflight`, `ifc.identity_matches` and
+      `ifc.merge_plan`, and agree on the outcome and the path named.
+- [ ] AC4 Python and TypeScript stay in parity for every public name (mirror pair rows in
+      `python/tests/test_parity.py`); the TypeScript JSON copies are byte-identical to the Python
+      package files.
+- [ ] AC5 Gates pass: Python ruff and pytest; TypeScript `tsc` (both configs), eslint, vitest, build
+      and `pack-test.sh`; schema files are valid draft-07 in both validators.
+
+## Dependency & Consumer Map
+
+| Node (file/module) | Depends on (must precede) | Consumers (who depends on this) | Change risk |
+|---|---|---|---|
+| `schemas/federation/header/1.0.0.json` (new) | — | embedded unchanged in every artifact schema; `federation.py`, `federation.ts`, both test suites; #374, #375, #376 embed it too | medium (shared contract) |
+| `schemas/federation/ifc.{preflight,identity_matches,merge_plan}/1.0.0.json` (new) | the header definitions | `federation.py`, `federation.ts`, the header vectors; CISA nodes #849, #850 | medium |
+| `schemas/federation/vectors/{header,canonical,thresholds}.json` (new) | the schemas | both test suites (the per-language runners) | low |
+| `python/canvastekk_workflow_sdk/data/schemas/federation/**` (new copy) | the canonical folder | `federation.py` loaders, the wheel | low |
+| `typescript/src/federation-*.json` (new copies) | the canonical folder | `federation.ts` | low |
+| `python/…/canonical_json.py` (new, stdlib leaf) | — | federation node bindings (CISA), tests, parity table | high (byte contract) |
+| `typescript/src/canonical-json.ts` (new, no dependencies) | — | the same | high (byte contract) |
+| `python/…/federation.py` (new) | the packaged schemas, `jsonschema` | CISA hand-off validation, tests, parity table | medium |
+| `typescript/src/federation.ts` (new) | the JSON copies, `ajv` | the same | medium |
+| `typescript/src/index.ts` | both new TS modules | every root importer | low (additive) |
+| `python/tests/test_parity.py` | both module pairs exist | CI `lint-and-test` | low |
+| `README.md`, `python/README.md`, `typescript/README.md`, `schemas/federation/README.md` | — | readers | low |
+
+No existing module changes behaviour. The Python package root `__init__.py` is not touched: schema
+modules are imported from their submodule (`surface_bundle`, `ifc_consolidation` precedent), which
+also keeps this branch clear of the `feat/371` export-list edits.
+
+## Design decisions (binding for every phase)
+
+- **D1 — one canonical folder, self-contained files.** `schemas/federation/<label>/<version>.json`
+  and `schemas/federation/header/<version>.json`. `$id` is `urn:canvastekk:federation:<label>:<version>`
+  (the `result-body` convention). Every artifact schema embeds the header file's `definitions`
+  (including `header`) **unchanged**, so each artifact file validates on its own with plain
+  `jsonschema` or Ajv and needs no registry. The header file is itself a valid schema (it accepts any
+  object whose `header` member is a valid header). Tests pin the embed by structural equality.
+- **D2 — the envelope.** Every artifact is `{"header": {...}, "units": [...]}`. The header carries
+  `schema`, `schema_version`, `files` (file ids and SHA-256 in priority order; `files[i].priority`
+  equals `i`) and `frame` (the run frame: `length_unit` `m`, `origin_m`, `crs`, and one alignment per
+  file in priority order: `unit_scale`, `crs`, `alignment` as a 3x3 `rotation` plus `translation_m`
+  or `null`, and `alignment_reason` from design §5.3). A unit record carries `unit_id` (the §4.2
+  grammar), `step` and `scope`, then the artifact's facts; which facts a scope carries follows
+  `if/then` (the `surface-bundle` precedent; `oneOf` gives unusable paths). `scope`-dependent shapes
+  and unit ids a schema cannot cross-check are validator rules.
+- **D3 — the writer owns the canonical form.** `canonical_json(document)`: object keys sorted by
+  UTF-16 code unit (JavaScript's order, as RFC 8785), every array named `units` sorted by `unit_id`
+  in the same order (stable), strings as JavaScript `JSON.stringify` writes them (`ensure_ascii=False`
+  plus escaped lone surrogates), no spaces, UTF-8, no trailing newline. Other arrays keep the
+  producer's order. The input is never mutated.
+- **D4 — rounding follows the key's unit suffix.** A number, or any number inside arrays at any
+  depth, under a key whose suffix is `mm`, `m`, `m2` or `m3` is rounded to the nearest step of
+  `UNIT_ROUNDING_STEPS` (`0.1`, `0.0001`, `1e-8`, `1e-12`): 0.1 mm and the matching area and volume
+  precision. Objects under such a key are not entered (their members have their own names); integers
+  and every other number are written unchanged. A test walks the federation schemas and fails on a
+  number property that has neither a unit suffix nor a documented unitless name.
+- **D5 — the rounding rule, to the digit.** Take the value's shortest round-trip decimal digits
+  (Python `repr`, JavaScript `String`), round them at the step, a tie goes away from zero, parse the
+  result back to float64 and print it. Rounding happens only inside the writer. Verified before the
+  plan was written: Python and JavaScript prototypes give identical text for 150,036 values x 5
+  outputs (edge cases and random 64-bit patterns included).
+- **D6 — numbers print as JavaScript prints them.** Python reproduces ECMA-262 `Number::toString`
+  (the #357 algorithm) from the same digits. A non-finite number, a non-string key, `undefined` or a
+  value that is not JSON raises `CanonicalJsonError` naming the path; nothing is coerced.
+- **D7 — readers are validators.** `validate_federation_header` checks the shared header and its
+  cross-field rules (priority order, unique file ids, one alignment per file, an alignment exactly
+  when the file is not excluded); `validate_federation_document` adds the artifact schema (the label
+  and version are pinned in-schema, so a mislabelled file is refused at `header/schema`) and the unit
+  rules (rising `unit_id`, `step`, `scope` and file indexes consistent with `unit_id` and the
+  header). `read_federation_document` parses a file and validates it (Python refuses `NaN` and
+  `Infinity`, which `json.loads` would accept). Errors carry the path; vectors pin the path in both
+  languages.
+- **D8 — one table, more schemas later.** `FEDERATION_SCHEMAS` maps each label to its shipped
+  versions; the runners iterate it. #374, #375 and #376 add a schema file, a base document in the
+  header vectors, a table entry and a JSON copy, and the runners cover them with no new test file.
+- **D9 — additive only; no version bump, no release, no CHANGELOG edit** (git-cliff generates it).
+- **D10 — the bodies follow the design's fact catalogues** (§5.5, §8.2) and stay modest. The CISA
+  nodes prove them and extend them by minor schema versions; changing the header, the envelope or
+  the canonical form would be breaking.
+
+## Implementation Phases
+
+### Phase 1: Canonical schemas, header fixtures and vectors (data only)
+
+- [ ] **1.1** Author `schemas/federation/header/1.0.0.json`: the header definition and the shared definitions it uses (`sha256`, `crs`, `file`, `rotation`, `alignment`, `frame`) plus the unit envelope members (`unit_id`, `step`, `scope`, `global_id`).
+    — **Why:** every artifact schema and both validators start from this one file (D1).
+    — **Done when:** `Draft7Validator.check_schema` and Ajv strict mode accept it with no warning; `properties.header` is `{"$ref": "#/definitions/header"}`.
+    — **Consumers affected:** the three artifact schemas, `federation.py`, `federation.ts`.
+- [ ] **1.2** Author `schemas/federation/ifc.preflight/1.0.0.json`, `ifc.identity_matches/1.0.0.json` and `ifc.merge_plan/1.0.0.json`, each embedding the header file's `definitions` unchanged and pinning its own label and version through `allOf`.
+    — **Why:** AC3 needs three real schemas that share one header; a self-contained file validates without a registry (D1, D2).
+    — **Done when:** each file is valid draft-07 in both validators; for each definition of the header file, `schema.definitions[name]` equals it; every object closes `additionalProperties`; no Ajv strict warning.
+    — **Consumers affected:** `federation.py`, `federation.ts`, the header vectors.
+- [ ] **1.3** Author `schemas/federation/vectors/header.json` (one base document per schema, cases applied to every base), `vectors/canonical.json` (documents with unsorted keys and units, every unit suffix, ties, number and string edge cases, UTF-16 key order) and `vectors/thresholds.json` (O18 comparisons around the 1 mm and a larger tolerance).
+    — **Why:** one fixture set drives both languages' runners and every acceptance criterion.
+    — **Done when:** the files parse; every vector name is unique; the three bases validate as shipped; no threshold case is within half a step of its threshold on the failing side.
+    — **Consumers affected:** both test suites.
+- [ ] **1.4** Copy the canonical folder to `python/canvastekk_workflow_sdk/data/schemas/federation/` and write `schemas/federation/README.md` (files, envelope, canonical form, the O18 rule, copies).
+    — **Why:** the wheel ships what the loaders read; the folder documents the contract where it lives.
+    — **Done when:** `diff -r` of the two trees is empty; the README names every file and the rounding and sort rules.
+    — **Consumers affected:** `federation.py` loaders, the wheel.
+
+### Phase 2: Python canonical writer (AC1 Python half, AC2)
+
+- [ ] **2.1** Add `python/canvastekk_workflow_sdk/canonical_json.py` as a stdlib leaf: `UNIT_ROUNDING_STEPS`, `CanonicalJsonError`, `canonical_json`, `canonical_json_bytes`, `write_canonical_json`.
+    — **Why:** the Python half of the byte contract; AC1 and AC2 have nothing to test without it.
+    — **Done when:** `import canvastekk_workflow_sdk.canonical_json` succeeds; the module imports no other SDK module and no third-party package; it imports nothing from `workflow_inputs` (the sibling-safe alternative to refactoring #357's leaf).
+    — **Consumers affected:** federation node bindings, tests, parity table.
+- [ ] **2.2** Add `python/tests/test_canonical_json.py`: every `canonical.json` case byte for byte, the input is not mutated, `write_canonical_json` writes exactly the canonical bytes, every refusal (`NaN`, infinity, a non-string key, a non-JSON value, a `units` item without `unit_id`), and the `thresholds.json` runner (AC2).
+    — **Why:** proves AC1 and AC2 in Python and pins the number text against the #357 copy so the two cannot drift.
+    — **Done when:** the new tests and the full suite pass; changing the rounding step, the tie rule, the key order or `ensure_ascii` fails a test.
+    — **Consumers affected:** CI `lint-and-test`.
+
+### Phase 3: TypeScript canonical writer (AC1 TypeScript half)
+
+- [ ] **3.1** Add `typescript/src/canonical-json.ts` with the same public names (D3-D6), importing only `node:fs` and `node:path` for the file helper.
+    — **Why:** AC1 is a two-writer claim.
+    — **Done when:** `npx tsc --noEmit` passes; the module imports no other SDK module; its rounding is the D5 algorithm with `BigInt`.
+    — **Consumers affected:** TypeScript federation bindings, `index.ts`.
+- [ ] **3.2** Add `typescript/tests/canonical-json.test.ts` (the same vectors, the same refusals, the AC2 runner) and re-export the module from `typescript/src/index.ts` in one block at the end of the file.
+    — **Why:** proves AC1 and AC2 in TypeScript; the package root re-exports every module. The block sits away from the manifest exports `feat/371` edits.
+    — **Done when:** vitest passes; a one-off strict `tsc` on the test file is clean; the root export is identity-equal.
+    — **Consumers affected:** CI `typecheck-test-build`, root importers.
+- [ ] **3.3** Record the cross-runtime check: run both writers over every `canonical.json` document and compare the bytes directly.
+    — **Why:** AC1 says the two writers agree; the golden proves each against the text, this proves them against each other.
+    — **Done when:** `cmp` reports no difference; the sha256 of the concatenated outputs is recorded in the Trace.
+    — **Consumers affected:** none (evidence).
+
+### Phase 4: Python federation module and header-fixtures runner (AC3 Python half)
+
+- [ ] **4.1** Add `python/canvastekk_workflow_sdk/federation.py`: the constants and `FEDERATION_SCHEMAS`, `FederationSchemaError`, `load_federation_header`, `load_federation_schema`, `validate_federation_header`, `validate_federation_document`, `read_federation_document`, with the D7 rules.
+    — **Why:** the reader half of the contract (design §11.2: "each SDK's reader and writer"); the runner needs a validator to exercise.
+    — **Done when:** the module imports only the standard library and `jsonschema`; an unknown label or version is refused; the D7 rules name their path.
+    — **Consumers affected:** CISA hand-off validation, tests, parity table.
+- [ ] **4.2** Add `python/tests/test_federation.py`: shipped copies equal the canonical folder, the embedded header pin (1.2), the unit-suffix naming rule (D4), every `header.json` case on all three schemas with outcome and path, each base refused under another label at `header/schema`, a document written by `canonical_json` reads back valid and byte-identical, the reader refuses `NaN`.
+    — **Why:** proves AC3 in Python and that the writer and the readers agree.
+    — **Done when:** the tests pass; flipping any `header.json` expectation fails the matching case.
+    — **Consumers affected:** CI `lint-and-test`.
+
+### Phase 5: TypeScript federation module and runner (AC3 TypeScript half, parity)
+
+- [ ] **5.1** Copy the four schema files byte for byte to `typescript/src/federation-header-1.0.0.json`, `federation-ifc.preflight-1.0.0.json`, `federation-ifc.identity_matches-1.0.0.json` and `federation-ifc.merge_plan-1.0.0.json`.
+    — **Why:** the TS module reads only its JSON copies (the `workflow-inputs` precedent); fixtures are read from the repository at test time (the `surface-bundle` precedent).
+    — **Done when:** `cmp` reports each pair identical (pinned by 5.3).
+    — **Consumers affected:** `federation.ts`.
+- [ ] **5.2** Add `typescript/src/federation.ts`: the constants, the embedded schema constants, `FederationSchemaError`, `validateFederationHeader`, `validateFederationDocument`, `readFederationDocument` and the document types; re-export it from `index.ts`.
+    — **Why:** AC3 is a two-runner claim and parity (AC4) needs every public name on both sides.
+    — **Done when:** `npx tsc --noEmit` passes; the D7 rules give the same paths as Python on the vectors.
+    — **Consumers affected:** TypeScript federation bindings, root importers.
+- [ ] **5.3** Add `typescript/tests/federation.test.ts`: byte identity of the JSON copies, the embedded header pin, every `header.json` case on all three schemas, the label mismatch, the canonical round trip, the root export.
+    — **Why:** proves AC3 and AC4 in TypeScript.
+    — **Done when:** vitest passes; a one-off strict `tsc` on the test file is clean.
+    — **Consumers affected:** CI `typecheck-test-build`.
+- [ ] **5.4** Add the `canonical_json.py ↔ canonical-json.ts` and `federation.py ↔ federation.ts` rows to `MIRROR_PAIRS` in `python/tests/test_parity.py`, with commented asymmetries (Python loaders and `number_text`; TypeScript embedded schema constants and type-only document shapes).
+    — **Why:** the repo's mirror-module parity rule (AC4); an unlisted new public name must fail.
+    — **Done when:** `test_parity.py` passes and would fail on an unlisted public name in either module.
+    — **Consumers affected:** both test suites.
+
+### Phase 6: Docs, review, exit gate
+
+- [ ] **6.1** Document the feature in `README.md` (one section with the Python, TypeScript and published-at columns), `python/README.md` and `typescript/README.md` (short sections with an executed snippet each).
+    — **Why:** repo rule: an SDK change sweeps the root README and both language READMEs in the same change.
+    — **Done when:** every snippet runs; `grep` for `canonical_json`, `canonicalJson`, `validate_federation_document` and `ifc.merge_plan` finds the three READMEs.
+    — **Consumers affected:** readers, node authors.
+- [ ] **6.2** Inline code review of `git diff origin/dev...feat/372`; fix every Major or worse (at most 2 rounds); re-run the full gate after any fix commit and append the `tier=full` memo.
+    — **Why:** pipeline Step 9 is the unconditional backstop; the final pushed SHA must carry a green full gate (AC5).
+    — **Done when:** review findings recorded in the Trace; the memo `GATE <sha> tier=full lint=t typecheck=t build=t unit=t e2e=n.a` names a real ancestor commit whose tree passed every AC5 gate.
+    — **Consumers affected:** all.
+- [ ] **6.3** One `chore(learnings)` commit with the run's LEARNINGS files (never `LEARNINGS/_index.md`); PLAN ticks and gate memos fold into it.
+    — **Why:** memory hygiene rule for pipeline runs.
+    — **Done when:** the commit is docs-only and the tree is clean.
+    — **Consumers affected:** future sessions.
+
+## Technical Notes
+
+- **Header members.** `schema` (`^ifc\.[a-z_]+$`), `schema_version` (semver), `files[]` (`priority`,
+  `file_id`: positive integer or non-empty string; `sha256`: 64 lowercase hex), `frame`
+  (`length_unit` `m`; `origin_m`: `[x, y, z]`; `crs`: string or null; `files[]`: `unit_scale`,
+  `crs`, `alignment` (`rotation` 3x3, `translation_m`) or null, `alignment_reason` in
+  `run_frame | georeferenced | shared_frame | transform_input | crs_mismatch`).
+- **Unit grammar.** `file:<i>` (scope `file`, step `i`); `step:<k>/within` (scope `within`, step
+  `k`); `step:<k>/across:<i>` with `i < k` (scope `across`, step `k`); an optional `/tile:<t>` on the
+  last two. Indexes are decimal without leading zeros and below the number of header files.
+- **Artifact bodies.** `ifc.preflight`: file units carry `file_header` (`schema`, `length_unit`,
+  `authoring_application`), `storeys[]` and `guid_inventory` (`global_id_count`, `repeats[]`); across
+  units carry `guid_overlap` (`shared_global_ids`, `overlap_ratio`) and `same_content`.
+  `ifc.identity_matches`: `guid_groups[]` (copies with `priority`, `ifc_class`, `step_id`,
+  `location_delta_mm`, `aabb_iou`) and `soft_duplicate[]` (`first`, `second`); across units add
+  `systematic_offset` (`translation_m`, `rotation_rad`). `ifc.merge_plan`: `decisions[]`
+  (`global_id`, `priority`, `step_id`, `action` in `keep | drop | rename | unify`, `reason`,
+  `new_global_id` when renamed, `kept_priority`, `also_held_by`); file units add `merge_blockers[]`
+  (`code`, `against`); an excluded file has no decision.
+- **Validator messages** are identical in both languages for the D7 rules; schema messages come from
+  each validator, so the vectors pin outcomes and paths only.
+- **TypeScript.** Schemas are imported as JSON (`with { type: "json" }`, the `surface-triangles`
+  precedent); Ajv compiles with `allErrors: true, strict: false` after `$id` is removed (the
+  `surface-bundle` precedent), and a test compiles them in strict mode with no warning.
+- **Python gates** run from the worktree's own `.venv` (`poetry install --no-interaction -E fastapi
+  --sync`, the `ci-python.yml` flags) with activation variables unset.
+
+## Risks & Mitigation
+
+| Risk | Mitigation |
+|---|---|
+| The two writers disagree on a number or a key order | One golden file, a direct cross-runtime `cmp` (3.3), and edge values in the vectors (astral keys, lone surrogates, `1e21`, `-0`, ties) |
+| Rounding flips a verdict in a later IFC fixture | The rule is stated (comparisons use the unrounded value); the `thresholds.json` runner is reusable and fails on a marginal value |
+| A schema names a length without a unit suffix, so the writer skips it | The naming-rule test walks the federation schemas (4.2) |
+| A later ticket edits an embedded header copy by hand | The embed pin compares every shared definition with the header file in both suites |
+| `feat/371` edits the same export lists and READMEs | New blocks only, at a distance from the manifest exports; Python root untouched |
+| A validator rule drifts between languages | The same `header.json` cases run in both suites with the same expected paths |
+| The bodies guess too much of the CISA nodes | Bodies follow the design's catalogues and are additive by minor version; the header and the envelope are the contract this ticket owns |
+
+## Trace
+
+- (gate memos are appended here; `GATE <short-sha> tier=full` must name a real ancestor commit)
