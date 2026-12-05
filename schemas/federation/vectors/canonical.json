@@ -1,0 +1,346 @@
+{
+  "schema": "canonical-json/v1",
+  "description": "Canonical JSON vectors (betekk/canvastekk-workflow-sdk#372). Each case is one document and the exact text the canonical writer must produce: the Python `canonical_json` and the TypeScript `canonicalJson` writers both return `expected` byte for byte (UTF-8, no spaces, no trailing newline), so the two writers give identical bytes for the same document. Documents are written with their keys and units out of order on purpose.",
+  "cases": [
+    {
+      "name": "identity_matches_as_a_node_builds_it",
+      "why": "A real artifact with keys in the order a node builds them and units out of order: keys and units are sorted, lengths are rounded and ratios are not.",
+      "document": {
+        "units": [
+          {
+            "scope": "across",
+            "step": 1,
+            "unit_id": "step:1/across:0",
+            "systematic_offset": {
+              "rotation_rad": 0.000123456789,
+              "translation_m": [
+                0.000123456789,
+                -2.5e-05,
+                0.0
+              ]
+            },
+            "soft_duplicate": [],
+            "guid_groups": [
+              {
+                "copies": [
+                  {
+                    "aabb_iou": 0.9876543210987654,
+                    "location_delta_mm": 0.123456789,
+                    "ifc_class": "IfcColumn",
+                    "step_id": 77,
+                    "priority": 1
+                  },
+                  {
+                    "aabb_iou": 1.0,
+                    "location_delta_mm": 0.0,
+                    "ifc_class": "IfcColumn",
+                    "step_id": 51,
+                    "priority": 0
+                  }
+                ],
+                "global_id": "0jmMqzNrr1HQyFIbXfWr5H"
+              }
+            ]
+          },
+          {
+            "unit_id": "step:0/within",
+            "step": 0,
+            "scope": "within",
+            "guid_groups": [],
+            "soft_duplicate": []
+          }
+        ],
+        "header": {
+          "frame": {
+            "files": [
+              {
+                "alignment_reason": "georeferenced",
+                "alignment": {
+                  "translation_m": [
+                    3.20000004,
+                    -1.75,
+                    0.0
+                  ],
+                  "rotation": [
+                    [
+                      0.0,
+                      -1.0,
+                      0.0
+                    ],
+                    [
+                      1.0,
+                      0.0,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      0.0,
+                      1.0
+                    ]
+                  ]
+                },
+                "crs": "EPSG:3416",
+                "unit_scale": 1.0
+              },
+              {
+                "alignment_reason": "run_frame",
+                "alignment": {
+                  "translation_m": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "rotation": [
+                    [
+                      1.0,
+                      0.0,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      1.0,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      0.0,
+                      1.0
+                    ]
+                  ]
+                },
+                "crs": "EPSG:3416",
+                "unit_scale": 0.001
+              }
+            ],
+            "crs": "EPSG:3416",
+            "origin_m": [
+              12.00004999,
+              -48.5,
+              0.0
+            ],
+            "length_unit": "m"
+          },
+          "files": [
+            {
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "file_id": 4102,
+              "priority": 1
+            },
+            {
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "file_id": 4101,
+              "priority": 0
+            }
+          ],
+          "schema_version": "1.0.0",
+          "schema": "ifc.identity_matches"
+        }
+      },
+      "expected": "{\"header\":{\"files\":[{\"file_id\":4102,\"priority\":1,\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},{\"file_id\":4101,\"priority\":0,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}],\"frame\":{\"crs\":\"EPSG:3416\",\"files\":[{\"alignment\":{\"rotation\":[[0,-1,0],[1,0,0],[0,0,1]],\"translation_m\":[3.2,-1.75,0]},\"alignment_reason\":\"georeferenced\",\"crs\":\"EPSG:3416\",\"unit_scale\":1},{\"alignment\":{\"rotation\":[[1,0,0],[0,1,0],[0,0,1]],\"translation_m\":[0,0,0]},\"alignment_reason\":\"run_frame\",\"crs\":\"EPSG:3416\",\"unit_scale\":0.001}],\"length_unit\":\"m\",\"origin_m\":[12,-48.5,0]},\"schema\":\"ifc.identity_matches\",\"schema_version\":\"1.0.0\"},\"units\":[{\"guid_groups\":[],\"scope\":\"within\",\"soft_duplicate\":[],\"step\":0,\"unit_id\":\"step:0/within\"},{\"guid_groups\":[{\"copies\":[{\"aabb_iou\":0.9876543210987654,\"ifc_class\":\"IfcColumn\",\"location_delta_mm\":0.1,\"priority\":1,\"step_id\":77},{\"aabb_iou\":1,\"ifc_class\":\"IfcColumn\",\"location_delta_mm\":0,\"priority\":0,\"step_id\":51}],\"global_id\":\"0jmMqzNrr1HQyFIbXfWr5H\"}],\"scope\":\"across\",\"soft_duplicate\":[],\"step\":1,\"systematic_offset\":{\"rotation_rad\":0.000123456789,\"translation_m\":[0.0001,0,0]},\"unit_id\":\"step:1/across:0\"}]}"
+    },
+    {
+      "name": "every_unit_suffix_and_its_boundaries",
+      "why": "Each unit suffix rounds to its own step, at any array depth; a tie goes away from zero; a value below half a step becomes 0; integers, text, booleans and null under such a key are left alone; an object under such a key keeps its members' own rules.",
+      "document": {
+        "z_mm": 1.2345678,
+        "tie_mm": 0.15,
+        "negative_tie_mm": -0.15,
+        "half_step_under_mm": 0.049999,
+        "below_half_step_mm": 1e-07,
+        "at_the_step_mm": 3.0,
+        "negative_zero_mm": -0.0,
+        "large_mm": 123456789012.34567,
+        "y_m": 1.23456789,
+        "tiny_m": 1e-07,
+        "tie_m": 0.00015,
+        "negative_m": -0.00025,
+        "x_m2": 0.123456789,
+        "tie_m2": 1.5e-08,
+        "w_m3": 1.23456789,
+        "negative_m3": -2.5e-12,
+        "origin_m": [
+          1.23456789,
+          -4.999e-05,
+          3.0
+        ],
+        "nested_m": [
+          [
+            1.111111,
+            2.222222
+          ],
+          [
+            3.333333
+          ],
+          []
+        ],
+        "box_m": {
+          "x": 1.2345678,
+          "dx_mm": 1.2345678
+        },
+        "mixed_mm": [
+          1,
+          2.55,
+          "2.55",
+          null,
+          true,
+          [
+            3.14159
+          ],
+          {
+            "kept": 1.234567
+          }
+        ],
+        "count_mm": 3,
+        "flag_mm": false,
+        "text_mm": "1.234567",
+        "aabb_iou": 0.3333333333333333,
+        "unit_scale": 0.001,
+        "rotation": [
+          [
+            0.7071067811865476,
+            -0.7071067811865475
+          ],
+          [
+            0.7071067811865475,
+            0.7071067811865476
+          ]
+        ],
+        "rotation_rad": 0.000123456789,
+        "mm": 1.234567,
+        "not_a_unit_suffix": 1.234567
+      },
+      "expected": "{\"aabb_iou\":0.3333333333333333,\"at_the_step_mm\":3,\"below_half_step_mm\":0,\"box_m\":{\"dx_mm\":1.2,\"x\":1.2345678},\"count_mm\":3,\"flag_mm\":false,\"half_step_under_mm\":0,\"large_mm\":123456789012.3,\"mixed_mm\":[1,2.6,\"2.55\",null,true,[3.1],{\"kept\":1.234567}],\"mm\":1.234567,\"negative_m\":-0.0003,\"negative_m3\":-3e-12,\"negative_tie_mm\":-0.2,\"negative_zero_mm\":0,\"nested_m\":[[1.1111,2.2222],[3.3333],[]],\"not_a_unit_suffix\":1.234567,\"origin_m\":[1.2346,0,3],\"rotation\":[[0.7071067811865476,-0.7071067811865475],[0.7071067811865475,0.7071067811865476]],\"rotation_rad\":0.000123456789,\"text_mm\":\"1.234567\",\"tie_m\":0.0002,\"tie_m2\":2e-8,\"tie_mm\":0.2,\"tiny_m\":0,\"unit_scale\":0.001,\"w_m3\":1.23456789,\"x_m2\":0.12345679,\"y_m\":1.2346,\"z_mm\":1.2}"
+    },
+    {
+      "name": "number_text_edge_cases",
+      "why": "Numbers print as JavaScript prints them: whole floats without a fraction, the shortest round-trip digits, and the exponent exactly where JavaScript switches to one.",
+      "document": {
+        "n01": 1e-07,
+        "n02": 1e-06,
+        "n03": 1e-06,
+        "n04": 1e-07,
+        "n05": 0.0001,
+        "n06": 1e+20,
+        "n07": 1e+21,
+        "n08": 1e+22,
+        "n09": 9.999999999999999e+20,
+        "n10": 1.2345678901234568e+20,
+        "n11": 1.5e+21,
+        "n12": 9007199254740992.0,
+        "n13": 9007199254740991,
+        "n14": 5.0,
+        "n15": -5.0,
+        "n16": 100.0,
+        "n17": -0.0,
+        "n18": 0.3,
+        "n19": 0.1,
+        "n20": 0.3333333333333333,
+        "n21": 1e+16,
+        "n22": 123456789012.3456,
+        "n23": 5e-324,
+        "n24": 1.7976931348623157e+308,
+        "n25": -1.2345678901234568e+20,
+        "n26": 2.5e-05,
+        "n27": 0.1875,
+        "n28": 1234.5678901234567
+      },
+      "expected": "{\"n01\":1e-7,\"n02\":0.000001,\"n03\":0.000001,\"n04\":1e-7,\"n05\":0.0001,\"n06\":100000000000000000000,\"n07\":1e+21,\"n08\":1e+22,\"n09\":999999999999999900000,\"n10\":123456789012345680000,\"n11\":1.5e+21,\"n12\":9007199254740992,\"n13\":9007199254740991,\"n14\":5,\"n15\":-5,\"n16\":100,\"n17\":0,\"n18\":0.3,\"n19\":0.1,\"n20\":0.3333333333333333,\"n21\":10000000000000000,\"n22\":123456789012.3456,\"n23\":5e-324,\"n24\":1.7976931348623157e+308,\"n25\":-123456789012345680000,\"n26\":0.000025,\"n27\":0.1875,\"n28\":1234.5678901234567}"
+    },
+    {
+      "name": "key_order_and_strings",
+      "why": "Keys sort by UTF-16 code unit, not by code point: an astral character (high surrogate 0xD83D) comes before U+FFFF, \"10\" comes before \"2\" and the empty key first; strings escape as JavaScript does, non-ASCII stays literal, and a lone surrogate is escaped.",
+      "document": {
+        "z": "last by code unit",
+        "a": "first by letter",
+        "\u00e9": "e acute",
+        "\u00e4": "a umlaut",
+        "\uffff": "U+FFFF, the last BMP character",
+        "\ud83d\ude00": "U+1F600, an astral character: by code point after U+FFFF, by UTF-16 code unit before it",
+        "Z": "upper case after lower case",
+        "_": "underscore",
+        "0": "zero",
+        "10": "ten before two",
+        "2": "two",
+        "": "the empty key first",
+        "a b": "space sorts before letters",
+        "quote\"backslash\\": "quote\" and backslash\\",
+        "controls": "tab\tnewline\nreturn\rcr\bformfeed\f\u0001\u001f",
+        "line_separators": "\u2028\u2029",
+        "caf\u00e9": "na\u00efve r\u00e9sum\u00e9",
+        "emoji": "\ud83d\ude00",
+        "lone_surrogate": "a\ud800pair"
+      },
+      "expected": "{\"\":\"the empty key first\",\"0\":\"zero\",\"10\":\"ten before two\",\"2\":\"two\",\"Z\":\"upper case after lower case\",\"_\":\"underscore\",\"a\":\"first by letter\",\"a b\":\"space sorts before letters\",\"caf\u00e9\":\"na\u00efve r\u00e9sum\u00e9\",\"controls\":\"tab\\tnewline\\nreturn\\rcr\\bformfeed\\f\\u0001\\u001f\",\"emoji\":\"\ud83d\ude00\",\"line_separators\":\"\u2028\u2029\",\"lone_surrogate\":\"a\\ud800pair\",\"quote\\\"backslash\\\\\":\"quote\\\" and backslash\\\\\",\"z\":\"last by code unit\",\"\u00e4\":\"a umlaut\",\"\u00e9\":\"e acute\",\"\ud83d\ude00\":\"U+1F600, an astral character: by code point after U+FFFF, by UTF-16 code unit before it\",\"\uffff\":\"U+FFFF, the last BMP character\"}"
+    },
+    {
+      "name": "units_sorted_by_id_at_any_depth",
+      "why": "Every array named units is sorted by unit_id in JavaScript's string order, wherever it sits; the other arrays keep their order.",
+      "document": {
+        "units": [
+          {
+            "unit_id": "step:2/within",
+            "n": 1
+          },
+          {
+            "unit_id": "file:10",
+            "n": 2
+          },
+          {
+            "unit_id": "file:2",
+            "n": 3
+          },
+          {
+            "unit_id": "step:10/across:0",
+            "n": 4
+          },
+          {
+            "unit_id": "file:0",
+            "n": 5
+          }
+        ],
+        "wrapper": {
+          "units": [
+            {
+              "unit_id": "step:1/across:0/tile:3",
+              "n": 6
+            },
+            {
+              "unit_id": "step:1/across:0/tile:12",
+              "n": 7
+            },
+            {
+              "unit_id": "file:1",
+              "n": 8
+            }
+          ],
+          "kept": [
+            3,
+            1,
+            2
+          ]
+        },
+        "not_units": [
+          {
+            "unit_id": "file:9"
+          },
+          {
+            "unit_id": "file:1"
+          }
+        ]
+      },
+      "expected": "{\"not_units\":[{\"unit_id\":\"file:9\"},{\"unit_id\":\"file:1\"}],\"units\":[{\"n\":5,\"unit_id\":\"file:0\"},{\"n\":2,\"unit_id\":\"file:10\"},{\"n\":3,\"unit_id\":\"file:2\"},{\"n\":4,\"unit_id\":\"step:10/across:0\"},{\"n\":1,\"unit_id\":\"step:2/within\"}],\"wrapper\":{\"kept\":[3,1,2],\"units\":[{\"n\":8,\"unit_id\":\"file:1\"},{\"n\":7,\"unit_id\":\"step:1/across:0/tile:12\"},{\"n\":6,\"unit_id\":\"step:1/across:0/tile:3\"}]}}"
+    },
+    {
+      "name": "empty_containers_null_and_booleans",
+      "why": "Empty arrays and objects, null and both booleans print as JavaScript prints them, with no spaces.",
+      "document": {
+        "e": false,
+        "b": {},
+        "d": true,
+        "c": null,
+        "a": []
+      },
+      "expected": "{\"a\":[],\"b\":{},\"c\":null,\"d\":true,\"e\":false}"
+    }
+  ]
+}

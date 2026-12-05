@@ -9,6 +9,7 @@ Canonical, published JSON Schema (draft-07) for the files IFC federation nodes h
 | `ifc.identity_matches/1.0.0.json` | Identity facts: every GlobalId that two or more copies share, the coincident pairs with different GlobalIds, and the offset left between two files after alignment |
 | `ifc.merge_plan/1.0.0.json` | The merge plan: which element copies enter the merged model, which are left out as identical, which get a new GlobalId and which files are kept out of the merge and why |
 | `vectors/header.json` | Header fixtures: one valid document per schema and the cases both language runners must judge alike, down to the path named |
+| `vectors/canonical.json` | Canonical JSON vectors: documents with their keys and units out of order, and the exact text both writers must produce |
 | `vectors/thresholds.json` | Threshold comparisons around the smallest tolerance; rounding to 0.1 mm must not change any verdict (O18) |
 
 ## The envelope

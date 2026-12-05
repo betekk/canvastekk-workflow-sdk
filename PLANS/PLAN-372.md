@@ -158,14 +158,16 @@ also keeps this branch clear of the `feat/371` export-list edits.
 
 ### Phase 2: Python canonical writer (AC1 Python half, AC2)
 
-- [ ] **2.1** Add `python/canvastekk_workflow_sdk/canonical_json.py` as a stdlib leaf: `UNIT_ROUNDING_STEPS`, `CanonicalJsonError`, `canonical_json`, `write_canonical_json`.
+- [x] **2.1** Add `python/canvastekk_workflow_sdk/canonical_json.py` as a stdlib leaf: `UNIT_ROUNDING_STEPS`, `CanonicalJsonError`, `canonical_json`, `write_canonical_json`.
     — **Why:** the Python half of the byte contract; AC1 and AC2 have nothing to test without it.
     — **Done when:** `import canvastekk_workflow_sdk.canonical_json` succeeds; the module imports no other SDK module and no third-party package; it imports nothing from `workflow_inputs` (the sibling-safe alternative to refactoring #357's leaf; the duplicated number-text routine is pinned by 2.2).
     — **Consumers affected:** federation node bindings, tests, parity table.
-- [ ] **2.2** Author `schemas/federation/vectors/canonical.json` (documents with unsorted keys and units, every unit suffix, ties, number and string edge cases, UTF-16 key order) with `expected` set to the Python writer's text, and add `python/tests/test_canonical_json.py`: every case byte for byte, the input is not mutated, `write_canonical_json` writes exactly the canonical bytes, every refusal (`NaN`, infinity, a non-string key, a non-JSON value, a `units` item without `unit_id`), and the `thresholds.json` runner (AC2).
+    — **Done:** added `canonical_json.py` as a standard-library leaf (`UNIT_ROUNDING_STEPS`, `UNITS_KEY`, `UNIT_ID_KEY`, `CanonicalJsonError`, `canonical_json`, `write_canonical_json`): keys by UTF-16 code unit, `units` sorted by `unit_id`, rounding by unit suffix on the shortest decimal digits with a tie away from zero, JavaScript number and string text; its number text and rounding equal the cross-verified prototypes on 150,036 values; files: python/canvastekk_workflow_sdk/canonical_json.py; fixes: a root-level member or element was named with a leading slash (`/1`); the step table now accepts an integer step, which a mutation check found crashing at import
+- [x] **2.2** Author `schemas/federation/vectors/canonical.json` (documents with unsorted keys and units, every unit suffix, ties, number and string edge cases, UTF-16 key order) with `expected` set to the Python writer's text, and add `python/tests/test_canonical_json.py`: every case byte for byte, the input is not mutated, `write_canonical_json` writes exactly the canonical bytes, every refusal (`NaN`, infinity, a non-string key, a non-JSON value, a `units` item without `unit_id`), and the `thresholds.json` runner (AC2).
     — **Why:** proves AC1 and AC2 in Python and pins the number text against the #357 copy so the two cannot drift.
     — **Done when:** the new tests and the full suite pass; changing the rounding step, the tie rule, the key order or `ensure_ascii` fails a test; changing the step to 1 mm fails the thresholds runner (the runner is not vacuous).
     — **Consumers affected:** CI `lint-and-test`.
+    — **Done:** authored `vectors/canonical.json` (six documents; the expected text is the writer's, every value checked by hand against JavaScript's rules), copied it to the package data and named it in the README; added `test_canonical_json.py` (44 tests: the vectors byte for byte, the rules as literals, no mutation, the file writer and nothing written on refusal, 15 refusals with their path, the number-text pin against `workflow_inputs`, the leaf rule, the thresholds runner and its non-vacuity check: a 1 mm step flips six cases); a mutation check on a throwaway copy of the package kills all eleven mutations; files: schemas/federation/vectors/canonical.json, python/canvastekk_workflow_sdk/data/schemas/federation/vectors/canonical.json, schemas/federation/README.md, python/tests/test_canonical_json.py; fixes: none
 
 ### Phase 3: TypeScript canonical writer (AC1 TypeScript half)
 
@@ -304,3 +306,5 @@ cannot be inspected here.
 - (gate memos are appended here; `GATE <short-sha> tier=full` must name a real ancestor commit)
 - LOG full gate (Phase 1): anchor — the schema files under `schemas/federation/` and their packaged copy (a critical-area anchor).
 - LOG sequencing (Phase 1): `vectors/canonical.json` is authored in 2.2 instead of 1.3, because its `expected` text is the Python writer's output; nothing is skipped.
+- GATE 707a412 tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 1998+ts 1030) e2e=n.a
+- LOG rebase (Phase 1): `origin/dev` moved to 484a822 (#371 merged). `feat/372` rebased with no conflict; the full gate was re-run on the rebased tree before the `--force-with-lease` push.
