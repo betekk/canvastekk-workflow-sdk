@@ -40,21 +40,21 @@
 
 ## Acceptance Criteria
 
-- [ ] AC1 The same document written by the Python (`canonical_json`) and the TypeScript
+- [x] AC1 The same document written by the Python (`canonical_json`) and the TypeScript
       `canonicalJson` writers gives identical bytes: both reproduce the `expected` text of every case
       in `schemas/federation/vectors/canonical.json` byte for byte (UTF-8, no trailing newline).
-- [ ] AC2 Rounding never changes a threshold comparison in the fixtures (O18): in both languages,
+- [x] AC2 Rounding never changes a threshold comparison in the fixtures (O18): in both languages,
       every case in `schemas/federation/vectors/thresholds.json` gives the expected verdict from the
       unrounded value and the same verdict from the value as written; the writer never mutates its
       input, so computation keeps float64.
-- [ ] AC3 Both runners pass the header fixtures for the three schemas: `python/tests/test_federation.py`
+- [x] AC3 Both runners pass the header fixtures for the three schemas: `python/tests/test_federation.py`
       and `typescript/tests/federation.test.ts` run every case of
       `schemas/federation/vectors/header.json` against `ifc.preflight`, `ifc.identity_matches` and
       `ifc.merge_plan`, and agree on the outcome and the path named.
-- [ ] AC4 Python and TypeScript stay in parity for every public name (mirror pair rows in
+- [x] AC4 Python and TypeScript stay in parity for every public name (mirror pair rows in
       `python/tests/test_parity.py`); the TypeScript JSON copies are byte-identical to the Python
       package files.
-- [ ] AC5 Gates pass: Python ruff and pytest; TypeScript `tsc` (both configs), eslint, vitest, build
+- [x] AC5 Gates pass: Python ruff and pytest; TypeScript `tsc` (both configs), eslint, vitest, build
       and `pack-test.sh`; schema files are valid draft-07 in both validators.
 
 ## Dependency & Consumer Map
@@ -230,14 +230,16 @@ also keeps this branch clear of the `feat/371` export-list edits.
     — **Done when:** every snippet runs; the root README matches `canonical_json`, `canonicalJson`, `validate_federation_document` and `ifc.merge_plan`, and each language README documents the feature under its own names and names the three schemas.
     — **Consumers affected:** readers, node authors.
     — **Done:** added an "IFC federation artifacts (#372)" section to the root README (piece, Python, TypeScript and published-at columns) and to the Python and TypeScript READMEs, with one snippet each; both snippets were run against the built modules: each prints `{"delta_mm":1.2,"ratio":0.3333333333333333}` and ends with the documented `FederationSchemaError`, and the TypeScript one also type-checks under strict; added two glossary rows (federation artifact, canonical JSON); the root README matches all four symbols and each language README its own names and the three schemas; files: README.md, python/README.md, typescript/README.md, docs/GLOSSARY.md; fixes: none. The bundled skills are untouched on purpose: guidance for writing a federation node belongs to the federation folding skills (design D20, D21), not to the SDK assistant
-- [ ] **6.2** Inline code review of `git diff origin/dev...feat/372`; fix every Major or worse (at most 2 rounds); re-run the full gate after any fix commit and append the `tier=full` memo.
+- [x] **6.2** Inline code review of `git diff origin/dev...feat/372`; fix every Major or worse (at most 2 rounds); re-run the full gate after any fix commit and append the `tier=full` memo.
     — **Why:** pipeline Step 9 is the unconditional backstop; the final pushed SHA must carry a green full gate (AC5).
     — **Done when:** review findings recorded in the Trace; the memo `GATE <sha> tier=full lint=t typecheck=t build=t unit=t e2e=n.a` names a real ancestor commit whose tree passed every AC5 gate.
     — **Consumers affected:** all.
-- [ ] **6.3** One `chore(learnings)` commit with the run's LEARNINGS files (never `LEARNINGS/_index.md`); PLAN ticks and gate memos fold into it.
+    — **Done:** inline review of `origin/dev...feat/372` (35 files, 8,297 insertions, nothing deleted; deep on the four source modules, `index.ts` and the two scripts, standard on the tests, surface scan on schemas, copies and docs): 2 Major, 5 Minor, no Critical. Direct callers are complete because the seven pre-existing files changed additively, so no existing symbol changed. Fixed in 8528783. Major: the TypeScript validator named a document-level problem `""` where Python names it `"(root)"`. Major: the TypeScript writer stepped over the holes of a sparse array and wrote it short, even malformed. Minor: a helper defined twice and a stale comment in `federation.py`, an unguarded escaped dollar in the pattern check, a duplicated trailing-zero loop in `canonical_json.py`. Formatting only in 98f659b: the Python syntax tree and the TypeScript tokens are unchanged. Re-review, iteration 1 of 2: 11 of 11 writer mutations and 18 of 19 validator mutations are killed, the two writers give identical bytes on 4,006 documents (the same sha256 as before), and both validators agree on all 146 fixture runs; no new Major-or-worse finding. Full gate re-run on 98f659b; files: python/canvastekk_workflow_sdk/canonical_json.py, python/canvastekk_workflow_sdk/federation.py, python/tests/test_federation.py, typescript/src/canonical-json.ts, typescript/src/federation.ts, typescript/tests/canonical-json.test.ts, typescript/tests/federation.test.ts; fixes: 7, as listed
+- [x] **6.3** One `chore(learnings)` commit with the run's LEARNINGS files (never `LEARNINGS/_index.md`); PLAN ticks and gate memos fold into it.
     — **Why:** memory hygiene rule for pipeline runs.
     — **Done when:** the commit is docs-only and the tree is clean.
     — **Consumers affected:** future sessions.
+    — **Done:** four LEARNINGS entries written (two solutions: the `jsonschema` `$` newline gap, and `unknown` for JSON writers in TypeScript; two patterns: the mutation check and the fixtures dry run) and one corrected (the tsup dts entry, whose "`node:fs` works" held for value imports only); `LEARNINGS/_index.md` is not touched; the PLAN ticks and the gate memo for 98f659b ride this commit; files: LEARNINGS/solutions/jsonschema-dollar-sign-matches-trailing-newline-ajv-does-not.md, LEARNINGS/solutions/ts-json-writers-take-unknown.md, LEARNINGS/patterns/mutation-check-before-trusting-a-green-suite.md, LEARNINGS/patterns/dry-run-fixtures-through-both-validators-first.md, LEARNINGS/solutions/tsup-dts-node-prefix-builtin-import-fails.md, PLANS/PLAN-372.md; fixes: none
 
 ## Plan review (Step 7, 2026-12-05)
 
@@ -327,3 +329,6 @@ cannot be inspected here.
 - GATE b3a11e1 tier=light lint=t(py ruff) typecheck=n.a build=- unit=t(py 2211) e2e=n.a
 - LOG full gate (Phase 5): anchor — `typescript/src/index.ts` (the package entry point) and `typescript/scripts/pack-test.sh` (a CI script).
 - GATE bb1b3cf tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2213+ts 1246) e2e=n.a
+- LOG review (Phase 6, Step 9): iteration 0 found 2 Major and 5 Minor, no Critical. Fixes in 8528783 (logic and tests); formatting only in 98f659b. The re-review used one of its two rounds and found nothing Major or worse.
+- LOG review exit gate: tier=full, unconditional, on 98f659b. Python: ruff clean, pytest 2214 passed (1998 on the rebased base, plus 216). TypeScript: `npm ci` was run at the baseline and the lockfile has not changed since; `tsc --noEmit`, `tsc -p tsconfig.tests.json`, eslint, vitest 1249 passed (1030 on the rebased base, plus 219), the three tsup runs, `pack-test.sh` with the federation smoke. Extra: skill mirror diff empty; a one-off strict `tsc` on each new test file; cross-runtime bytes identical on 4,006 documents; both validators agree on 146 fixture runs. Not run locally: Python 3.13 (only 3.12 is installed); CI runs it. PLAN atomicity was checked at Steps 6 and 7 and not again in the code review.
+- GATE 98f659b tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2214+ts 1249) e2e=n.a
