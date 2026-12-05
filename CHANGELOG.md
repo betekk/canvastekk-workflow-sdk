@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.23.0] - 2026-12-05
+
+### Features
+
+- **federation**: Add IFC element index and clash schemas (#375) (#394)
+
+
 ## [1.22.0] - 2026-12-05
 
 ### Features
