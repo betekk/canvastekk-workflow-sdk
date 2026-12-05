@@ -7,7 +7,7 @@
 ## Acceptance Criteria
 
 - [ ] Python and TypeScript return byte-identical results on shared vectors covering: a clean spec, START lint, cross-input requirement warnings, each skip rule, mismatched and matching wired inputs, and missing node schemas.
-- [ ] The vectors include CWE's existing `definition_input_warnings` cases (`tests/test_system_governance.py::test_save_commits_and_returns_input_warnings`, CWE `origin/dev` `f09ad45cf`), with identical output apart from the added `start=True` warnings.
+- [ ] The vectors include every CWE test that asserts on `definition_input_warnings`: the three `test_save_commits_and_returns_input_warnings` cases and the PCC seed of `TestCheckNodeInputs::test_start_edges_match_the_node_input_contract` (`tests/test_system_governance.py`, `tests/test_pcc_absolute_deviation_3_0_0.py`, CWE `origin/dev` `f09ad45cf`), with identical output apart from the added `start=True` warnings.
 - [ ] The function is exported from the TypeScript browser subpath and passes the browser `vm` test.
 - [ ] `wired_input_mismatch` is in the contract and the warning code list; the previous contract version stays available.
 - [ ] README and bundled skills document the function.
@@ -39,7 +39,7 @@ Cross-module nodes: the two package entry points (`__init__.py`, `index.ts`) and
     — **Why:** One shared check replaces CWE's private copy so the editor, deploy and CWE cannot drift, and the SDK copy adds the cross-input warnings that CWE's save response lacks today.
     — **Done when:** `poetry run pytest tests/test_parity.py -k "workflow_inputs"` passes with `"workflow_definition_input_warnings": "workflowDefinitionInputWarnings"` in `MIRROR_PAIRS`; `python -c "import canvastekk_workflow_sdk as s; s.workflow_definition_input_warnings"` exits 0; `rg -n 'workflowDefinitionInputWarnings' typescript/src/index.ts typescript/src/workflow-inputs.ts` finds both.
     — **Consumers affected:** root-package importers; `./workflow-inputs` consumers (FE follow-up F1); CWE follow-up C1.
-- [ ] **1.3** Add shared vectors `vectors/1.2.0.json` (TypeScript copy `workflow-input-definition-vectors.json`): CWE's three governance cases with CWE's asserted output, a clean definition, START lint, cross-input requirement warnings, each skip rule, matching and mismatched wiring, missing node schemas and malformed specs; run every case byte-for-byte in pytest, Vitest and the browser `vm` test, and call the export from the installed tarball in `pack-test.sh`.
+- [ ] **1.3** Add shared vectors `vectors/1.2.0.json` (TypeScript copy `workflow-input-definition-vectors.json`): CWE's four cases (its three governance cases with its asserted output, and the PCC seed it asserts is clean), a clean definition, START lint, cross-input requirement warnings, each skip rule, matching and mismatched wiring, missing node schemas and malformed specs; run every case byte-for-byte in pytest, Vitest and the browser `vm` test, and call the export from the installed tarball in `pack-test.sh`.
     — **Why:** Byte-identity across two runtimes and the browser bundle is the acceptance bar, and expectations taken from CWE's asserted output keep the vectors honest instead of mirroring whichever implementation ran first.
     — **Done when:** `rg -n 'test_definition_input_warning_vectors' python/tests/test_workflow_inputs.py`, `rg -n 'workflow input definition vectors' typescript/tests/workflow-inputs.test.ts`, `rg -n 'workflowDefinitionInputWarnings' typescript/tests/workflow-inputs-browser.test.ts typescript/scripts/pack-test.sh` all find their targets; a test asserts each required case name is present; the "every warning code is exercised" assertions pass with `wired_input_mismatch` included.
     — **Consumers affected:** CI suites; authors who rely on the documented skip rules.
@@ -57,6 +57,7 @@ Cross-module nodes: the two package entry points (`__init__.py`, `index.ts`) and
 - `node_input_schemas` maps each spec node id to `{ slug, input_schema }` from the node manifest. Extra manifest keys are ignored. An id that is absent or maps to `None`/`null`, a node whose `input_schema` or its `properties` is missing, and a name that is not declared on either side all skip that edge; the START warnings are still returned.
 - Skipped edges, unchanged from CWE (`workflow_definition_service.py:319-327` at `f09ad45cf`): the edge's source slug is not `__start__`; the target slug is `__end__`; `from_output` is `output` or `default`; `to_input` is `input` or `default`; `from_output` starts with `literal:`; either side contains a dot; `edge_type` is `failure`.
 - One deliberate difference from CWE: an edge that is not an object, or whose `from_node`, `to_node`, `from_output` and `to_input` are not all strings, is skipped. CWE reaches this code only after `validate_spec_integrity`; an SDK linter must not raise on what a caller hands it. A spec that is not an object returns no warnings.
+- The `cwe_pcc_absolute_deviation_seed_is_clean` vector copies the `pcc-absolute-deviation-v1` seed spec and the check node's input schema verbatim from CWE (`fastapi_app/registry/workflow-definitions/`, `tests/pcc_node_manifests.py` at `f09ad45cf`). Only `start-1` and `ff-1` are in its node map, so it also shows that edges into unmapped nodes are skipped.
 - `wired_input_mismatch` is appended last in both warning code lists: it is a definition-level code, never emitted by `workflow_input_warnings`, so `WorkflowNodeManifest.input_warnings`, the `validate`/`probe` reports and the survey CLI are unchanged.
 - The new contract member documents the rule; the three skip constants stay in code on both sides, as `_VERDICT_LIMIT_ROLES` does, and are pinned by the shared vectors.
 - Steps 1.2 and 1.3 share one commit: both suites assert that the vectors exercise every warning code, so a commit that adds the code without its vector would be red.
@@ -69,8 +70,12 @@ Cross-module nodes: the two package entry points (`__init__.py`, `index.ts`) and
 
 ## Risks & Mitigation
 
-- **CWE and the SDK disagree after C1 replaces CWE's copy.** Mitigation: the three governance vectors carry CWE's asserted output, and C1 keeps CWE's test as its own guard.
+- **CWE and the SDK disagree after C1 replaces CWE's copy.** Mitigation: the four CWE vectors carry CWE's asserted output (both CWE call sites that assert on the function), and C1 keeps CWE's tests as its own guard.
 - **A skip rule is copied wrongly.** Mitigation: one vector per rule, each with a twin edge that must still report, so a rule that skips too much or too little fails.
 - **The contract bump breaks a consumer pinned to 1.1.0.** Mitigation: 1.1.0 and 1.0.0 stay in the package; the new member is additive and the TypeScript `ContractSchema` ignores unknown members.
 
 ## Trace
+
+- Revalidated against `dev` `a1fcf2b2`. Baseline on the untouched tree: Ruff clean, 2367 pytest passed, `tsc` (both configs), ESLint, Vitest, build and pack smoke all green.
+- Requirements detection gate: skip. Five ACs with pass/fail predicates, no conflicts, one reviewer selected. The optional classifier timed out; the call rests on reading.
+- Plan review (architecture, inline): no Critical or Major finding. One Minor applied: the vector set for AC2 was narrowed to one of CWE's two asserting call sites; the PCC seed case is added. Capture candidates: 0.
