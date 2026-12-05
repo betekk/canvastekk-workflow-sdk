@@ -39,7 +39,7 @@ and never "fixed". In docs, check each renamed symbol against its own
 definition; renames are symbol-scoped, not vocabulary-scoped. For an
 environment variable, credential or flag that an installed tool reads, sweep
 the tool's own source as well: zero references in the consuming repositories
-proves the callers, not the pinned tool (DA-3003, DA-3005, #271, #272, #382,
+proves the callers, not the pinned tool (DA-3003, DA-3005, #271, #272, #373,
 tracker#3788).
 
 ### R2. Docs move with behaviour
@@ -57,9 +57,9 @@ report's `probes` list (#144, #3499, #3515).
 
 ### R3. Manifest and wire changes have coupled sites
 
-A new, widened, narrowed or renamed manifest or wire field has more sites than
-the one being edited. List them in the PLAN's Dependency & Consumer Map and
-move them together. Sites that reviews have caught missing:
+A new or widened manifest or wire field has more sites than the one being
+edited. List them in the PLAN's Dependency & Consumer Map and move them
+together. Sites that reviews have caught missing:
 
 - `build_workflow_node_registry_payload` (omit a field the engine's
   `extra="forbid"` request rejects, and pin the omission with a negative
@@ -90,8 +90,9 @@ change to a public TypeScript type ships a type fixture listed in
 `tsconfig.tests.json`, and an interface member stays method syntax when its
 parameter widens additively (DA-3314, #371). A test never pins a version
 literal a release will reach: assert the stamped version against the imported
-`VERSION` constant, and give an "unknown version" fixture a literal no roadmap
-reaches (#303, #3498).
+`VERSION` constant (a string injected as a constructor argument is exempt),
+and give an "unknown version" fixture a literal no roadmap reaches
+(#303, #3498).
 
 ### R5. tsup's `dts` pass and `node:` imports
 

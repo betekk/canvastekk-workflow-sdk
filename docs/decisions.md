@@ -68,7 +68,7 @@ Created: 2026-12-01
 Created: 2026-11-29
 **Decision:** every leg of `release-verify/` reports where its SDK module was loaded from in the boot handshake, and the runner fails the leg unless that location is inside the isolated install.
 **Why:** for `python -` and `python -c` the current directory (or `''`) sits ahead of `PYTHONPATH` on `sys.path`, so a smoke run started from the package directory imports the checkout. In #303 a wheel smoke that set `PYTHONPATH` to the unzipped wheel from `python/` resolved `canvastekk_workflow_sdk` under the worktree: every assertion would have passed against the source tree and proven nothing about the artifact, the one thing that check exists to catch (the stale-wheel class, DA-1302).
-**Alternatives:** trusting `PYTHONPATH` (rejected: the import path decides, not the variable); asserting the module path by hand once (rejected: it has to hold on every leg, so the runner enforces it).
+**Rule for any other smoke:** run it from a neutral directory with the artifact on `PYTHONPATH`, and make the first assertion `Path(module.__file__).is_relative_to(<artifact dir>)`; fail on it before anything else is checked.
 
 ## An SDK-side output limit applies only when the engine states one
 Created: 2026-11-29
