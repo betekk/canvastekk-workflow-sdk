@@ -1,0 +1,1004 @@
+{
+  "schema": "federation-header/v1",
+  "description": "Header fixtures for every federation schema (betekk/canvastekk-workflow-sdk#372). `bases` holds one valid document per schema. Each case changes a deep copy of a base and runs the schema's validator: a case without `valid` or `path` must be accepted; a case with `path` must be refused and name that path. A case runs against every base unless `bases` names the ones it belongs to. `set` writes a value at a slash path (an index equal to an array's length appends), `remove` deletes members, `reverse` reverses an array and `copy_to_end` appends a deep copy of one member of its array. In a `units` path, @first and @last are the first and last unit and @across the first unit with scope across, resolved in each base before the case is applied; a path in `path` resolves the same way. Both language runners must agree on every outcome and path, including the cases that end a string in a newline: a pattern ending in `$` must not match one, as ECMA-262 and Ajv read it.",
+  "bases": {
+    "ifc.preflight": {
+      "header": {
+        "schema": "ifc.preflight",
+        "schema_version": "1.0.0",
+        "files": [
+          {
+            "priority": 0,
+            "file_id": 4101,
+            "sha256": "de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e"
+          },
+          {
+            "priority": 1,
+            "file_id": 4102,
+            "sha256": "b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a"
+          }
+        ],
+        "frame": {
+          "length_unit": "m",
+          "origin_m": [
+            12.0,
+            -48.5,
+            0.0
+          ],
+          "crs": "EPSG:3416",
+          "files": [
+            {
+              "unit_scale": 0.001,
+              "crs": "EPSG:3416",
+              "alignment": {
+                "rotation": [
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation_m": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "alignment_reason": "run_frame"
+            },
+            {
+              "unit_scale": 1.0,
+              "crs": "EPSG:3416",
+              "alignment": {
+                "rotation": [
+                  [
+                    0.0,
+                    -1.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation_m": [
+                  3.2,
+                  -1.75,
+                  0.0
+                ]
+              },
+              "alignment_reason": "georeferenced"
+            }
+          ]
+        }
+      },
+      "units": [
+        {
+          "unit_id": "file:0",
+          "step": 0,
+          "scope": "file",
+          "file_header": {
+            "schema": "IFC4",
+            "length_unit": "MILLI METRE",
+            "authoring_application": "Revit 2026"
+          },
+          "storeys": [
+            {
+              "global_id": "1TSir9MO6sNdgUJ97T0vU2",
+              "name": "Level 0",
+              "elevation_m": 0.0
+            },
+            {
+              "global_id": "10wOC8CqwoWU$pY9UpECRi",
+              "name": "Level 1",
+              "elevation_m": 3.5
+            }
+          ],
+          "guid_inventory": {
+            "global_id_count": 1204,
+            "repeats": []
+          }
+        },
+        {
+          "unit_id": "file:1",
+          "step": 1,
+          "scope": "file",
+          "file_header": {
+            "schema": "IFC4",
+            "length_unit": "MILLI METRE",
+            "authoring_application": "Archicad 28"
+          },
+          "storeys": [
+            {
+              "global_id": "24IVa0pBbFv03NCVeFs2xA",
+              "name": "Level 0",
+              "elevation_m": 0.0
+            }
+          ],
+          "guid_inventory": {
+            "global_id_count": 987,
+            "repeats": [
+              {
+                "global_id": "02r0Ku$AZRUQldKpFLzeh9",
+                "count": 2,
+                "step_ids": [
+                  412,
+                  977
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "unit_id": "step:1/across:0",
+          "step": 1,
+          "scope": "across",
+          "guid_overlap": {
+            "shared_global_ids": 96,
+            "overlap_ratio": 0.09726342719918864
+          },
+          "same_content": false
+        }
+      ]
+    },
+    "ifc.identity_matches": {
+      "header": {
+        "schema": "ifc.identity_matches",
+        "schema_version": "1.0.0",
+        "files": [
+          {
+            "priority": 0,
+            "file_id": 4101,
+            "sha256": "de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e"
+          },
+          {
+            "priority": 1,
+            "file_id": 4102,
+            "sha256": "b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a"
+          }
+        ],
+        "frame": {
+          "length_unit": "m",
+          "origin_m": [
+            12.0,
+            -48.5,
+            0.0
+          ],
+          "crs": "EPSG:3416",
+          "files": [
+            {
+              "unit_scale": 0.001,
+              "crs": "EPSG:3416",
+              "alignment": {
+                "rotation": [
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation_m": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "alignment_reason": "run_frame"
+            },
+            {
+              "unit_scale": 1.0,
+              "crs": "EPSG:3416",
+              "alignment": {
+                "rotation": [
+                  [
+                    0.0,
+                    -1.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation_m": [
+                  3.2,
+                  -1.75,
+                  0.0
+                ]
+              },
+              "alignment_reason": "georeferenced"
+            }
+          ]
+        }
+      },
+      "units": [
+        {
+          "unit_id": "step:0/within",
+          "step": 0,
+          "scope": "within",
+          "guid_groups": [
+            {
+              "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+              "copies": [
+                {
+                  "priority": 0,
+                  "step_id": 412,
+                  "ifc_class": "IfcWall",
+                  "location_delta_mm": 0.0,
+                  "aabb_iou": 1.0
+                },
+                {
+                  "priority": 0,
+                  "step_id": 977,
+                  "ifc_class": "IfcWall",
+                  "location_delta_mm": 0.4,
+                  "aabb_iou": 0.93
+                }
+              ]
+            }
+          ],
+          "soft_duplicate": []
+        },
+        {
+          "unit_id": "step:1/across:0",
+          "step": 1,
+          "scope": "across",
+          "guid_groups": [
+            {
+              "global_id": "0cv$1KFIE5ibG_ogsL3$0n",
+              "copies": [
+                {
+                  "priority": 0,
+                  "step_id": 51,
+                  "ifc_class": "IfcColumn",
+                  "location_delta_mm": 0.0,
+                  "aabb_iou": 1.0
+                },
+                {
+                  "priority": 1,
+                  "step_id": 77,
+                  "ifc_class": "IfcColumn",
+                  "location_delta_mm": 0.0,
+                  "aabb_iou": 1.0
+                }
+              ]
+            }
+          ],
+          "soft_duplicate": [],
+          "systematic_offset": {
+            "translation_m": null,
+            "rotation_rad": null
+          }
+        },
+        {
+          "unit_id": "step:1/within",
+          "step": 1,
+          "scope": "within",
+          "guid_groups": [],
+          "soft_duplicate": [
+            {
+              "first": {
+                "global_id": "3zwfgA4SEsUgJfQBpN5ipt",
+                "priority": 1,
+                "step_id": 55,
+                "ifc_class": "IfcColumn"
+              },
+              "second": {
+                "global_id": "1lg3GYMnO0u1LRRFNMMN_e",
+                "priority": 1,
+                "step_id": 9031,
+                "ifc_class": "IfcColumn"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "ifc.merge_plan": {
+      "header": {
+        "schema": "ifc.merge_plan",
+        "schema_version": "1.0.0",
+        "files": [
+          {
+            "priority": 0,
+            "file_id": 4101,
+            "sha256": "de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e"
+          },
+          {
+            "priority": 1,
+            "file_id": 4102,
+            "sha256": "b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a"
+          }
+        ],
+        "frame": {
+          "length_unit": "m",
+          "origin_m": [
+            12.0,
+            -48.5,
+            0.0
+          ],
+          "crs": "EPSG:3416",
+          "files": [
+            {
+              "unit_scale": 0.001,
+              "crs": "EPSG:3416",
+              "alignment": {
+                "rotation": [
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation_m": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "alignment_reason": "run_frame"
+            },
+            {
+              "unit_scale": 1.0,
+              "crs": "EPSG:3416",
+              "alignment": {
+                "rotation": [
+                  [
+                    0.0,
+                    -1.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation_m": [
+                  3.2,
+                  -1.75,
+                  0.0
+                ]
+              },
+              "alignment_reason": "georeferenced"
+            }
+          ]
+        }
+      },
+      "units": [
+        {
+          "unit_id": "file:0",
+          "step": 0,
+          "scope": "file",
+          "decisions": [
+            {
+              "global_id": "3S1w52o6yaCizPjUg44o0x",
+              "priority": 0,
+              "step_id": 412,
+              "action": "keep",
+              "reason": "only_copy"
+            }
+          ],
+          "merge_blockers": []
+        },
+        {
+          "unit_id": "file:1",
+          "step": 1,
+          "scope": "file",
+          "decisions": [],
+          "merge_blockers": []
+        },
+        {
+          "unit_id": "step:1/across:0",
+          "step": 1,
+          "scope": "across",
+          "decisions": [
+            {
+              "global_id": "04NKKpwhYhb7WslX4vzR8k",
+              "priority": 1,
+              "step_id": 77,
+              "action": "drop",
+              "reason": "identical",
+              "kept_priority": 0
+            },
+            {
+              "global_id": "1njK_VQJ$0eF0pFXTCLGur",
+              "priority": 1,
+              "step_id": 78,
+              "action": "rename",
+              "reason": "class_mismatch",
+              "kept_priority": 0,
+              "new_global_id": "0WNn1wHpjxN3cl6U7ivD5y"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "as_shipped"
+    },
+    {
+      "name": "string_file_id",
+      "set": {
+        "header/files/1/file_id": "arc-model-42"
+      }
+    },
+    {
+      "name": "a_third_file",
+      "set": {
+        "header/files/2": {
+          "priority": 2,
+          "file_id": 4103,
+          "sha256": "5daaae40624ba1cda97663dac619f4b6e76cb1da090542b5c4fc33aff7c4f7f0"
+        },
+        "header/frame/files/2": {
+          "unit_scale": 1.0,
+          "crs": null,
+          "alignment": {
+            "rotation": [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "translation_m": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "alignment_reason": "shared_frame"
+        }
+      }
+    },
+    {
+      "name": "transform_input_alignment",
+      "set": {
+        "header/frame/files/1/alignment_reason": "transform_input"
+      }
+    },
+    {
+      "name": "tile_suffix_on_an_across_unit",
+      "set": {
+        "units/@across/unit_id": "step:1/across:0/tile:3"
+      }
+    },
+    {
+      "name": "excluded_file_has_no_alignment",
+      "bases": [
+        "ifc.preflight",
+        "ifc.identity_matches"
+      ],
+      "set": {
+        "header/frame/files/1/alignment": null,
+        "header/frame/files/1/alignment_reason": "crs_mismatch"
+      }
+    },
+    {
+      "name": "excluded_file_with_no_decision",
+      "bases": [
+        "ifc.merge_plan"
+      ],
+      "set": {
+        "header/frame/files/1/alignment": null,
+        "header/frame/files/1/alignment_reason": "crs_mismatch",
+        "units/1/merge_blockers": [
+          {
+            "code": "same_file_twice",
+            "against": 0
+          }
+        ],
+        "units/@across/decisions": []
+      }
+    },
+    {
+      "name": "header_missing",
+      "remove": [
+        "header"
+      ],
+      "path": "header"
+    },
+    {
+      "name": "label_is_another_schema",
+      "set": {
+        "header/schema": "ifc.other"
+      },
+      "path": "header/schema"
+    },
+    {
+      "name": "label_not_an_ifc_schema",
+      "set": {
+        "header/schema": "model_check.check"
+      },
+      "path": "header/schema"
+    },
+    {
+      "name": "version_not_shipped",
+      "set": {
+        "header/schema_version": "1.1.0"
+      },
+      "path": "header/schema_version"
+    },
+    {
+      "name": "version_not_semver",
+      "set": {
+        "header/schema_version": "1.0"
+      },
+      "path": "header/schema_version"
+    },
+    {
+      "name": "unknown_header_member",
+      "set": {
+        "header/producer": "ifc-preflight"
+      },
+      "path": "header/producer"
+    },
+    {
+      "name": "unknown_document_member",
+      "set": {
+        "extra": 1
+      },
+      "path": "extra"
+    },
+    {
+      "name": "no_files",
+      "set": {
+        "header/files": []
+      },
+      "path": "header/files"
+    },
+    {
+      "name": "files_missing",
+      "remove": [
+        "header/files"
+      ],
+      "path": "header/files"
+    },
+    {
+      "name": "file_missing_sha256",
+      "remove": [
+        "header/files/0/sha256"
+      ],
+      "path": "header/files/0/sha256"
+    },
+    {
+      "name": "sha256_too_short",
+      "set": {
+        "header/files/0/sha256": "abc"
+      },
+      "path": "header/files/0/sha256"
+    },
+    {
+      "name": "sha256_uppercase",
+      "set": {
+        "header/files/0/sha256": "DE585B034B53D138F5ECB470A2AF8E1EEF832C71EADFA97E3A74BA58F274103E"
+      },
+      "path": "header/files/0/sha256"
+    },
+    {
+      "name": "sha256_with_a_trailing_newline",
+      "set": {
+        "header/files/0/sha256": "de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e\n"
+      },
+      "path": "header/files/0/sha256"
+    },
+    {
+      "name": "file_id_zero",
+      "set": {
+        "header/files/0/file_id": 0
+      },
+      "path": "header/files/0/file_id"
+    },
+    {
+      "name": "file_id_empty",
+      "set": {
+        "header/files/0/file_id": ""
+      },
+      "path": "header/files/0/file_id"
+    },
+    {
+      "name": "priority_out_of_order",
+      "set": {
+        "header/files/1/priority": 0
+      },
+      "path": "header/files/1/priority"
+    },
+    {
+      "name": "file_id_listed_twice",
+      "set": {
+        "header/files/1/file_id": 4101
+      },
+      "path": "header/files/1/file_id"
+    },
+    {
+      "name": "frame_missing",
+      "remove": [
+        "header/frame"
+      ],
+      "path": "header/frame"
+    },
+    {
+      "name": "frame_unit_not_metres",
+      "set": {
+        "header/frame/length_unit": "mm"
+      },
+      "path": "header/frame/length_unit"
+    },
+    {
+      "name": "frame_origin_not_three_numbers",
+      "set": {
+        "header/frame/origin_m": [
+          1.0,
+          2.0
+        ]
+      },
+      "path": "header/frame/origin_m"
+    },
+    {
+      "name": "frame_crs_empty",
+      "set": {
+        "header/frame/crs": ""
+      },
+      "path": "header/frame/crs"
+    },
+    {
+      "name": "frame_alignments_not_parallel_to_files",
+      "set": {
+        "header/frame/files/2": {
+          "unit_scale": 1.0,
+          "crs": null,
+          "alignment": {
+            "rotation": [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "translation_m": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "alignment_reason": "shared_frame"
+        }
+      },
+      "path": "header/frame/files"
+    },
+    {
+      "name": "excluded_file_keeps_its_alignment",
+      "set": {
+        "header/frame/files/1/alignment_reason": "crs_mismatch"
+      },
+      "path": "header/frame/files/1/alignment"
+    },
+    {
+      "name": "aligned_file_has_no_alignment",
+      "set": {
+        "header/frame/files/1/alignment": null
+      },
+      "path": "header/frame/files/1/alignment"
+    },
+    {
+      "name": "alignment_reason_unknown",
+      "set": {
+        "header/frame/files/1/alignment_reason": "guessed"
+      },
+      "path": "header/frame/files/1/alignment_reason"
+    },
+    {
+      "name": "alignment_missing_translation",
+      "remove": [
+        "header/frame/files/1/alignment/translation_m"
+      ],
+      "path": "header/frame/files/1/alignment/translation_m"
+    },
+    {
+      "name": "rotation_not_three_by_three",
+      "set": {
+        "header/frame/files/1/alignment/rotation": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ]
+        ]
+      },
+      "path": "header/frame/files/1/alignment/rotation"
+    },
+    {
+      "name": "unit_scale_zero",
+      "set": {
+        "header/frame/files/1/unit_scale": 0
+      },
+      "path": "header/frame/files/1/unit_scale"
+    },
+    {
+      "name": "units_missing",
+      "remove": [
+        "units"
+      ],
+      "path": "units"
+    },
+    {
+      "name": "units_not_in_rising_order",
+      "reverse": [
+        "units"
+      ],
+      "path": "units/1/unit_id"
+    },
+    {
+      "name": "unit_listed_twice",
+      "copy_to_end": "units/0",
+      "path": "units/3/unit_id"
+    },
+    {
+      "name": "unit_id_not_a_unit",
+      "set": {
+        "units/@across/unit_id": "level:1"
+      },
+      "path": "units/@across/unit_id"
+    },
+    {
+      "name": "unit_id_leading_zero",
+      "set": {
+        "units/@across/unit_id": "step:01/across:0"
+      },
+      "path": "units/@across/unit_id"
+    },
+    {
+      "name": "unit_id_with_a_trailing_newline",
+      "set": {
+        "units/@across/unit_id": "step:1/across:0\n"
+      },
+      "path": "units/@across/unit_id"
+    },
+    {
+      "name": "unit_names_a_file_beyond_the_header",
+      "remove": [
+        "header/files/1",
+        "header/frame/files/1"
+      ],
+      "path": "units/1/unit_id"
+    },
+    {
+      "name": "unit_step_disagrees_with_unit_id",
+      "set": {
+        "units/@last/step": 9
+      },
+      "path": "units/@last/step"
+    },
+    {
+      "name": "unit_step_missing",
+      "remove": [
+        "units/@last/step"
+      ],
+      "path": "units/@last/step"
+    },
+    {
+      "name": "within_scope_in_an_artifact_without_within_units",
+      "bases": [
+        "ifc.preflight",
+        "ifc.merge_plan"
+      ],
+      "set": {
+        "units/@across/scope": "within"
+      },
+      "path": "units/@across/scope"
+    },
+    {
+      "name": "file_scope_in_an_artifact_without_file_units",
+      "bases": [
+        "ifc.identity_matches"
+      ],
+      "set": {
+        "units/@across/scope": "file"
+      },
+      "path": "units/@across/scope"
+    },
+    {
+      "name": "across_unit_names_a_file_not_earlier",
+      "set": {
+        "units/@across/unit_id": "step:1/across:1"
+      },
+      "path": "units/@across/unit_id"
+    },
+    {
+      "name": "across_unit_without_its_pair_facts",
+      "bases": [
+        "ifc.preflight"
+      ],
+      "remove": [
+        "units/@across/guid_overlap"
+      ],
+      "path": "units/@across/guid_overlap"
+    },
+    {
+      "name": "file_unit_carrying_pair_facts",
+      "bases": [
+        "ifc.preflight"
+      ],
+      "set": {
+        "units/@first/guid_overlap": {
+          "shared_global_ids": 0,
+          "overlap_ratio": 0.0
+        }
+      },
+      "path": "units/@first/guid_overlap"
+    },
+    {
+      "name": "global_id_with_a_trailing_newline",
+      "bases": [
+        "ifc.identity_matches"
+      ],
+      "set": {
+        "units/@first/guid_groups/0/global_id": "2BD2G4daFN_YHeZA5WsQJZ\n"
+      },
+      "path": "units/@first/guid_groups/0/global_id"
+    },
+    {
+      "name": "across_unit_without_its_offset",
+      "bases": [
+        "ifc.identity_matches"
+      ],
+      "remove": [
+        "units/@across/systematic_offset"
+      ],
+      "path": "units/@across/systematic_offset"
+    },
+    {
+      "name": "within_unit_carrying_an_offset",
+      "bases": [
+        "ifc.identity_matches"
+      ],
+      "set": {
+        "units/@last/systematic_offset": {
+          "translation_m": null,
+          "rotation_rad": null
+        }
+      },
+      "path": "units/@last/systematic_offset"
+    },
+    {
+      "name": "file_unit_without_merge_blockers",
+      "bases": [
+        "ifc.merge_plan"
+      ],
+      "remove": [
+        "units/@first/merge_blockers"
+      ],
+      "path": "units/@first/merge_blockers"
+    },
+    {
+      "name": "across_unit_carrying_merge_blockers",
+      "bases": [
+        "ifc.merge_plan"
+      ],
+      "set": {
+        "units/@across/merge_blockers": []
+      },
+      "path": "units/@across/merge_blockers"
+    },
+    {
+      "name": "decision_reason_unknown",
+      "bases": [
+        "ifc.merge_plan"
+      ],
+      "set": {
+        "units/@across/decisions/0/reason": "because"
+      },
+      "path": "units/@across/decisions/0/reason"
+    },
+    {
+      "name": "renamed_copy_without_a_new_global_id",
+      "bases": [
+        "ifc.merge_plan"
+      ],
+      "set": {
+        "units/@across/decisions/0/action": "rename"
+      },
+      "path": "units/@across/decisions/0/new_global_id"
+    },
+    {
+      "name": "new_global_id_on_a_copy_that_is_not_renamed",
+      "bases": [
+        "ifc.merge_plan"
+      ],
+      "set": {
+        "units/@across/decisions/1/action": "keep"
+      },
+      "path": "units/@across/decisions/1/new_global_id"
+    },
+    {
+      "name": "excluded_file_with_a_decision",
+      "bases": [
+        "ifc.merge_plan"
+      ],
+      "set": {
+        "units/1/merge_blockers": [
+          {
+            "code": "same_file_twice",
+            "against": 0
+          }
+        ]
+      },
+      "path": "units/@across/decisions/0/priority"
+    }
+  ]
+}

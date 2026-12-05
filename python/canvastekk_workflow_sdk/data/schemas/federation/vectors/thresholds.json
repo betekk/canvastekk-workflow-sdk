@@ -1,0 +1,104 @@
+{
+  "schema": "federation-thresholds/v1",
+  "description": "Threshold comparisons for O18 (betekk/canvastekk-workflow-sdk#372). Each case compares a length in millimetres with a threshold through an x-verdict operator. `holds` is the verdict from the unrounded float64 value, which is the verdict that counts. The value as written by the canonical writer (rounded to 0.1 mm) must give the same verdict, so rounding never changes a threshold comparison in these fixtures. No case lies within half a step of its threshold on the failing side: for LTE 1 mm that is a value in (1.0, 1.05), which fails unrounded and would pass once written. A later fixture with such a value fails this runner and must be decided on its unrounded value. The smallest tolerance of the federation checks is 1 mm.",
+  "cases": [
+    {
+      "name": "smallest_tolerance_equal",
+      "value_mm": 1.0,
+      "operator": "LTE",
+      "threshold_mm": 1.0,
+      "holds": true
+    },
+    {
+      "name": "smallest_tolerance_just_under_rounds_up_to_it",
+      "value_mm": 0.9999,
+      "operator": "LTE",
+      "threshold_mm": 1.0,
+      "holds": true
+    },
+    {
+      "name": "smallest_tolerance_half_step_under",
+      "value_mm": 0.95,
+      "operator": "LTE",
+      "threshold_mm": 1.0,
+      "holds": true
+    },
+    {
+      "name": "smallest_tolerance_half_step_over_rounds_away",
+      "value_mm": 1.05,
+      "operator": "LTE",
+      "threshold_mm": 1.0,
+      "holds": false
+    },
+    {
+      "name": "smallest_tolerance_over",
+      "value_mm": 1.1,
+      "operator": "LTE",
+      "threshold_mm": 1.0,
+      "holds": false
+    },
+    {
+      "name": "smallest_tolerance_clearly_over",
+      "value_mm": 1.3,
+      "operator": "LTE",
+      "threshold_mm": 1.0,
+      "holds": false
+    },
+    {
+      "name": "strictly_under",
+      "value_mm": 0.94,
+      "operator": "LT",
+      "threshold_mm": 1.0,
+      "holds": true
+    },
+    {
+      "name": "strictly_under_at_the_threshold",
+      "value_mm": 1.0,
+      "operator": "LT",
+      "threshold_mm": 1.0,
+      "holds": false
+    },
+    {
+      "name": "clearance_reached",
+      "value_mm": 20.0001,
+      "operator": "GTE",
+      "threshold_mm": 20.0,
+      "holds": true
+    },
+    {
+      "name": "clearance_missed",
+      "value_mm": 19.9499,
+      "operator": "GTE",
+      "threshold_mm": 20.0,
+      "holds": false
+    },
+    {
+      "name": "clearance_missed_by_a_value_rounding_changes",
+      "value_mm": 12.34,
+      "operator": "GTE",
+      "threshold_mm": 20.0,
+      "holds": false
+    },
+    {
+      "name": "strictly_over",
+      "value_mm": 20.05,
+      "operator": "GT",
+      "threshold_mm": 20.0,
+      "holds": true
+    },
+    {
+      "name": "strictly_over_at_the_threshold",
+      "value_mm": 20.0,
+      "operator": "GT",
+      "threshold_mm": 20.0,
+      "holds": false
+    },
+    {
+      "name": "zero",
+      "value_mm": 0.0,
+      "operator": "LTE",
+      "threshold_mm": 1.0,
+      "holds": true
+    }
+  ]
+}

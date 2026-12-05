@@ -121,6 +121,31 @@ MIRROR_PAIRS: dict[tuple[str, str], dict[str, str]] = {
         "workflow_input_verdict_type_of": "workflowInputVerdictTypeOf",
         "workflow_input_warnings": "workflowInputWarnings",
     },
+    # #372 canonical JSON: the two writers must give identical bytes for the same document.
+    ("canonical_json.py", "canonical-json.ts"): {
+        "UNIT_ROUNDING_STEPS": "UNIT_ROUNDING_STEPS",
+        "UNITS_KEY": "UNITS_KEY",
+        "UNIT_ID_KEY": "UNIT_ID_KEY",
+        "CanonicalJsonError": "CanonicalJsonError",
+        "canonical_json": "canonicalJson",
+        "write_canonical_json": "writeCanonicalJson",
+    },
+    # #372 federation artifacts: the two validators must refuse the same files at the same paths.
+    ("federation.py", "federation.ts"): {
+        "EXCLUDED_ALIGNMENT_REASON": "EXCLUDED_ALIGNMENT_REASON",
+        "FEDERATION_HEADER_VERSION": "FEDERATION_HEADER_VERSION",
+        "FEDERATION_HEADER_VERSIONS": "FEDERATION_HEADER_VERSIONS",
+        "FEDERATION_SCHEMAS": "FEDERATION_SCHEMAS",
+        "FEDERATION_SCHEMA_VERSION": "FEDERATION_SCHEMA_VERSION",
+        "IFC_IDENTITY_MATCHES_SCHEMA": "IFC_IDENTITY_MATCHES_SCHEMA",
+        "IFC_MERGE_PLAN_SCHEMA": "IFC_MERGE_PLAN_SCHEMA",
+        "IFC_PREFLIGHT_SCHEMA": "IFC_PREFLIGHT_SCHEMA",
+        "RENAME_ACTION": "RENAME_ACTION",
+        "FederationSchemaError": "FederationSchemaError",
+        "read_federation_document": "readFederationDocument",
+        "validate_federation_document": "validateFederationDocument",
+        "validate_federation_header": "validateFederationHeader",
+    },
 }
 
 # Documented asymmetries inside the mirror modules. Adding an entry here
@@ -153,6 +178,10 @@ PY_ONLY = {
     "WorkflowInputRequirementRead",
     "WorkflowInputRequirementRule",
     "WorkflowInputRequirementValidation",
+    # #372: py reads the packaged schema files on demand; ts imports byte-identical JSON copies
+    # (the embedded constants are in TS_ONLY below).
+    "load_federation_header",
+    "load_federation_schema",
 }
 TS_ONLY = {
     # exported by #237 for the probe wiring; py keeps _version_tuple private (visibility asymmetry, accepted).
@@ -176,6 +205,11 @@ TS_ONLY = {
     "SURFACE_BUNDLE_SCHEMA_1_0_0",
     # #353 shared split vectors as a runtime export for frontend preview tests (py reads the packaged file).
     "SURFACE_TRIANGLE_TEST_VECTORS",
+    # #372 embedded federation schema constants (py keeps the JSON files as the source and loads them).
+    "FEDERATION_HEADER_SCHEMA_1_0_0",
+    "IFC_PREFLIGHT_SCHEMA_1_0_0",
+    "IFC_IDENTITY_MATCHES_SCHEMA_1_0_0",
+    "IFC_MERGE_PLAN_SCHEMA_1_0_0",
 }
 
 

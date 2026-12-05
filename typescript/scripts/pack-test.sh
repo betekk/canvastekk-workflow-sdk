@@ -91,6 +91,31 @@ doesNotMatch(readFileSync(require.resolve(specifier), 'utf8'), /node:/);
 console.log('./surface-triangles ESM, CommonJS and declarations OK (no node: imports)');
 ")
 
+# The federation schemas ship as bundled JSON (#372): from the installed tarball, validate an artifact
+# and write canonical JSON, reading no file at run time.
+(cd "$WORK" && node --input-type=module -e "
+const root = await import('$PKG/dist/index.js');
+const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+const frame = {
+  length_unit: 'm', origin_m: [0, 0, 0], crs: null,
+  files: [{ unit_scale: 1, crs: null, alignment: { rotation: identity, translation_m: [0, 0, 0] }, alignment_reason: 'run_frame' }],
+};
+const document = {
+  header: { schema: root.IFC_MERGE_PLAN_SCHEMA, schema_version: '1.0.0', files: [{ priority: 0, file_id: 7, sha256: 'a'.repeat(64) }], frame },
+  units: [{ unit_id: 'file:0', step: 0, scope: 'file', decisions: [], merge_blockers: [] }],
+};
+root.validateFederationDocument(document, root.IFC_MERGE_PLAN_SCHEMA);
+if (root.canonicalJson({ b: 1, a: 2.5, c_mm: 1.25 }) !== '{\"a\":2.5,\"b\":1,\"c_mm\":1.3}') { throw new Error('canonicalJson is off in the installed tarball'); }
+document.header.files[0].sha256 = 'short';
+try {
+  root.validateFederationDocument(document, root.IFC_MERGE_PLAN_SCHEMA);
+  throw new Error('a short sha256 was accepted');
+} catch (error) {
+  if (!(error instanceof root.FederationSchemaError) || error.path !== 'header/files/0/sha256') throw error;
+}
+console.log('federation schemas validate and canonical JSON writes from the installed tarball');
+")
+
 # Resolve the public subpath from the installed package with a browser bundler.
 ESBUILD="$PWD/node_modules/.bin/esbuild"
 (cd "$WORK" && "$ESBUILD" --bundle --platform=browser --target=es2022 --format=esm \
