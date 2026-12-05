@@ -153,10 +153,11 @@ Consumers inspected (2026-12-05, read-only):
     — **Consumers affected:** none
 
 ### Phase 6: Documentation
-- [ ] **6.1** Document the field where its readers look: `CANVASTEKK_APP_VERSION` in the deployer table of `examples/deployment/README.md`; the variable and the supplied body beside the health response in `python/README.md` and `typescript/README.md`; a short "Deployed app version in health" note in `docs/EXTERNAL-AUTHOR-GUIDE.md`; one pointer sentence in the root `README.md` beside "Cutting a release" naming the in-repo tagger decision
+- [x] **6.1** Document the field where its readers look: `CANVASTEKK_APP_VERSION` in the deployer table of `examples/deployment/README.md`; the variable and the supplied body beside the health response in `python/README.md` and `typescript/README.md`; a short "Deployed app version in health" note in `docs/EXTERNAL-AUTHOR-GUIDE.md`; one pointer sentence in the root `README.md` beside "Cutting a release" naming the in-repo tagger decision
     — **Why:** a host cannot supply a value it cannot find, and the root README is swept in the same change by repo convention
     — **Done when:** every name and snippet in the new text exists in both SDKs (the snippets run); the grep over the five files finds each entry
     — **Consumers affected:** node authors; deployers
+    — **Done:** Added the deployer row to examples/deployment/README.md; a "Deployed App Version in Health" section with a runnable snippet in python/README.md and typescript/README.md (plus the environment-table row there); "Report the deployed version" in docs/EXTERNAL-AUTHOR-GUIDE.md; one sentence under "Kubernetes Health Probes" and two paragraphs under "Cutting a release" ("Exact tag and SHA", "One tagger, in this repository") in README.md; both snippets were run against the quickstart node over real HTTP (uvicorn on 8001, node on 8000 through `createWorkflowNodeApp`) and the served body equals the documented line; files: README.md, python/README.md, typescript/README.md, examples/deployment/README.md, docs/EXTERNAL-AUTHOR-GUIDE.md; fixes: the TypeScript snippet was rewritten onto `createWorkflowNodeApp` after the first draft did not start (the README's own quickstart calls the async `createApp()` and exports a Promise; pre-existing, not changed here)
 - [ ] **6.2** Commit Phase 6 as `docs(health): document CANVASTEKK_APP_VERSION`
     — **Why:** docs ride their own commit so they can be dropped or cherry-picked alone
     — **Done when:** `git show --stat HEAD` lists the five documentation files and this PLAN only

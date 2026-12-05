@@ -30,6 +30,7 @@ These are deployment-level env vars that the **deployer** sets — node authors 
 |----------|-------------|
 | `CANVASTEKK_OUTPUT_DIR` | Base directory for node output files. SDK creates `{CANVASTEKK_OUTPUT_DIR}/{run_id}/{node_id}/`. Override in production to use a persistent volume. Defaults to `/tmp`. |
 | `CANVASTEKK_NODE_ENV` | Node environment mode (`dev`/`uat`/`production`). |
+| `CANVASTEKK_APP_VERSION` | Version of the deployed application (the release tag or build stamp). Served as `app_version` by each node's `GET /health` when set; omitted when unset or blank. |
 | `CANVASTEKK_LOG_LEVEL` | SDK log level (`DEBUG`/`INFO`/`WARNING`/`ERROR`/`CRITICAL`). |
 | `CANVASTEKK_LOG_FORMAT` | Log format (`json` for production, `text` for local dev). |
 
