@@ -49,10 +49,11 @@ No cross-module node: nothing outside `__main__.py` imports the `init` path.
     — **Done when:** the Wheel users block shows an `init --only canvastekk-workflow-sdk-assistant` example that was run by hand in a scratch directory, and the sentence about unknown names matches the CLI's exit code and output
     — **Consumers affected:** wheel users reading the README
     — **Done:** README § AI Agent Setup gained two `init --only` examples (single name; comma list with `--agents-md`) and one sentence on the default, the comma list, exit 2 before any write, and the flags that combine with it; all five `init` snippets of the section run with exit 0 in a scratch directory; files: README.md; fixes: none
-- [ ] **2.2** Correct the bundled-skill list in the same README section: it still names `canvastekk-node-builder`, removed from the SDK in #151, so the documented names must match the list `--only` validates against; commit on its own as `docs(readme): drop the removed canvastekk-node-builder from the bundled-skill list`
+- [x] **2.2** Correct the bundled-skill list in the same README section: it still names `canvastekk-node-builder`, removed from the SDK in #151, so the documented names must match the list `--only` validates against; commit on its own as `docs(readme): drop the removed canvastekk-node-builder from the bundled-skill list`
     — **Why:** `--only` turns the bundled list into a CLI contract (the error prints it); a README that names a third, non-existent skill contradicts that error; separate commit so the correction can be dropped or cherry-picked on its own
     — **Done when:** `grep -n node-builder README.md` returns only the line 319 prose reference (a dangling pointer in § Deployment that names no bundled section; reported as a follow-up, not touched here), and the § AI Agent Setup table lists exactly the two directories under `python/canvastekk_workflow_sdk/data/skills/`
     — **Consumers affected:** README readers
+    — **Done:** Removed `canvastekk-node-builder` from the tree, the table (now "Two bundled skills"), the "How it works" sentence and the Global setup block of README § AI Agent Setup; the table now lists the two directories under `data/skills/`; `grep -n node-builder README.md` returns line 319 only; files: README.md; fixes: none
 
 ### Phase 3: Verification and handoff
 - [ ] **3.1** Differential check: rerun the 13-scenario `init` snapshot on the changed tree and diff it against the `origin/dev` snapshot
@@ -103,3 +104,4 @@ No cross-module node: nothing outside `__main__.py` imports the `init` path.
 - Snapshot after step 1.1, against `origin/dev`: differences only in `--help` and the two scenarios that pass `--only` (`init --only` is now a usage error instead of copying everything; `init --only=x` copies only `x`). Scenarios s01 to s11 (bare, `--agents-md`, `--force`, existing files skipped and overwritten, foreign and marked AGENTS.md, rerun, unknown flag) match in exit code, stdout, stderr and file hashes.
 - `GATE b917993 tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 1977+ts 1011) e2e=n.a` (Phase 1; the memo rides the next PLAN-touching commit so it cites a real commit).
 - Phase 2 docs check: each `python -m canvastekk_workflow_sdk init …` snippet of README § AI Agent Setup was run exactly as written in a scratch directory; all exit 0 and create the files the section describes.
+- `GATE b546461 tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a` (step 2.1, docs only).
