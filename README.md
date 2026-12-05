@@ -597,9 +597,15 @@ python -m canvastekk_workflow_sdk init --agents-md
 # Copy skills only (skip AGENTS.md)
 python -m canvastekk_workflow_sdk init
 
+# Copy only the named skill(s), comma-separated
+python -m canvastekk_workflow_sdk init --only canvastekk-workflow-sdk-assistant
+python -m canvastekk_workflow_sdk init --only canvastekk-workflow-sdk-assistant,canvastekk-node-patterns --agents-md
+
 # Overwrite existing files
 python -m canvastekk_workflow_sdk init --agents-md --force
 ```
+
+`init` without `--only` copies every bundled skill. `--only <skill>[,<skill>]` copies just the named ones; an unknown name exits 2 before anything is written and prints the bundled list. `--agents-md` and `--force` combine with either form.
 
 This creates:
 
