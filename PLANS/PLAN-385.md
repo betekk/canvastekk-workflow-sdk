@@ -64,10 +64,11 @@ No code edge crosses the deletion: nothing parses the directory, and the one str
 
 ### Phase 1: Promote the recurring rules
 
-- [ ] **1.1** Create `AGENTS.md` at the repository root with the six rules R1 to R6 (Technical Notes, "Promoted rules") and the pointer at the two memory docs.
+- [x] **1.1** Create `AGENTS.md` at the repository root with the six rules R1 to R6 (Technical Notes, "Promoted rules") and the pointer at the two memory docs.
     — **Why:** 27 entries carry the same six corrections, given between two and nine times each (R1 seven times, R3 nine). The memory skill's capture rule sends a rule with no owning gate to the repository's `AGENTS.md`; the bundled skills are excluded because they ship in the wheel.
     — **Done when:** `AGENTS.md` exists with the headings `R1` to `R6` and `## Memory`; `git grep -n 'LEARNINGS' -- AGENTS.md` prints nothing, and so does a search of the file for the ticket's three write tokens; every code identifier named in the file (function, class, test class, file, flag) resolves in the tree under that name (`git grep -w` each), because a source entry can carry a name that a later rename removed; every clause of every rule has a row in Technical Notes, "Promoted rules and their evidence"; `diff -r .agents/skills python/canvastekk_workflow_sdk/data/skills` is empty.
     — **Consumers affected:** every agent session in this repository; nothing packaged.
+    — **Done:** `AGENTS.md` created at the repository root (115 lines): a Memory section pointing at the two docs and six rules, R1 to R6; no mention of the directory and no write token; every backticked token resolves in the tree or is notation (a YAML key path, a glob, a dict-key notation) or a deliberate counter-example (`node:async_hooks`), and one shorthand path was corrected to `python/canvastekk_workflow_sdk/data/templates/` before the commit; mirror `diff -r` empty; no test enumerates the repository root; files: AGENTS.md, PLANS/PLAN-385.md; fixes: none
 
 ### Phase 2: Land the survivors in the two docs
 
