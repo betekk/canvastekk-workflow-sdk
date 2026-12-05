@@ -71,10 +71,11 @@ One commit, documentation only.
 
 ### Phase 3: Verify
 
-- [ ] **3.1** Verify the CI-equivalent full gate and the release routing.
+- [x] **3.1** Verify the CI-equivalent full gate and the release routing.
     — **Why:** The SDK release must ship a contract both languages validate alike, at a minor version.
     — **Done when:** Every applicable local CI command passes in the worktree's own environments (Ruff, pytest with the CI extra on Python 3.12, `npm ci --legacy-peer-deps`, ESLint, both `tsc` runs, Vitest, the tsup build, `scripts/pack-test.sh` and the skill-mirror diff) and the Trace records the `tier=full` memo and the `minor,release` handoff.
     — **Consumers affected:** SDK package consumers and release automation.
+    — **Done:** Every applicable local CI command passed on the rebased tree `f5d5bfb` (memo below); browser E2E does not apply (no frontend code) and the manifest-stability filter names files this branch does not touch; the `minor,release` label is the main session's to apply, so no version or changelog changed here; files: `PLANS/PLAN-376.md`; fixes: none.
 
 ## Technical Notes
 
@@ -117,3 +118,11 @@ One commit, documentation only.
 - LOG fix-on-fail (Phase 1 gate, attempt 1): the first full gate on `1c3deaa` was red on one axis, Vitest `tests/output-size.test.ts:89` (`Test timed out in 5000ms`; 1446 of 1447 passed); every other axis was green. It is the host, not the tree, as `docs/runbooks.md` records for that same test: load average 75 to 101 on 24 cores, no diff under that test's paths, and the test passes alone in 570 ms. Nothing was changed; the unchanged gate was re-run and passed.
 - GATE 1c3deaa tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2430+ts 1447) e2e=n.a
 - Step 8 (Phase 2): documentation only; the exit gate below runs full on the same tree, so no light memo is recorded for it.
+
+- Step 9: `code-review-inline-skill` reviewed `origin/dev...feat/376` (19 files; PLAN atomicity is not checked there, Step 7 covered it). Direct callers of every changed symbol were inspected: in this repo `python/tests/test_federation.py`, `python/tests/test_parity.py`, `typescript/tests/federation.test.ts`, `typescript/src/index.ts` and `typescript/scripts/pack-test.sh`; in canvastekk-ifc-service-app `apps/python/libs/ifc_federation/handoff.py` and `header.py`, which pass a label through. No Critical or Major finding and no requirements gap. Three Minor findings, fixed by judgment: 686bb9f (the `reissued` reason read as if the merge plan decided it, and an annotation next to the forbidding form was redundant) and f5d5bfb (an unread member on the TypeScript reader type; a Python test named for what it checks). The re-review found nothing further.
+- LOG rebase: `origin/dev` moved to `215a7b7` (#386 and #387 merged). `feat/376` rebased with no conflict, and the full gate was re-run on the rebased tree before the `--force-with-lease` push. Commits above this line keep their names from before the rebase; they are now 3d95ebc → 24e90e0, 7550715 → c34c331, 1c3deaa → b39e15f, 27ee476 → 75347d0, 36139d2 → 686bb9f and f370420 → f5d5bfb.
+- LOG Python 3.13 (the CI matrix's second interpreter), on the pre-rebase tree `f370420`: in the worktree's own in-project environment Ruff was clean and 2,430 pytest tests passed, and the environment was restored to 3.12. Not repeated after the rebase: the rebased tree's Python lane ran on 3.12 (below) and the pull request's CI runs 3.13 on it.
+- LOG exit gate, Vitest axis (on `f5d5bfb`): the full run was green on every other axis and 1,541 of 1,542 Vitest tests passed; `tests/output-size.test.ts:89` timed out (`Test timed out in 5000ms`), the host-overload incident `docs/runbooks.md` records. One-minute load average 59 to 63 on 24 cores with CPU pressure near 50%, no diff under that test's paths, and the test passes alone on the same tree (15 of 15). One more run of the unchanged command under the same load timed out the same way, and so did a run with `--no-file-parallelism` added; nothing in the tree was changed and the test's timeout was not raised.
+- LOG exit gate, Vitest axis, re-run: after a 20-second wait for the one-minute load to fall below 50, the unchanged `npx vitest run --coverage` passed on the unchanged tree: 46 files, 1,542 tests. Every axis of the memo below is green on `f5d5bfb`; the nine non-Vitest axes come from the full run, Vitest from this re-run.
+- LOG correction to the Phase 2 note above: the exit gate did not run on the Phase 2 tree. The review fixes landed first (686bb9f, f5d5bfb), then the rebase, and the exit gate ran on `f5d5bfb`.
+- GATE f5d5bfb tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2558+ts 1542) e2e=n.a
