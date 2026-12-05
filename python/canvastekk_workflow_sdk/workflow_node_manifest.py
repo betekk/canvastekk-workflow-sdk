@@ -11,7 +11,7 @@ import enum
 import json
 import re
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field, PrivateAttr, computed_field, field_valida
 from canvastekk_workflow_sdk._version import __version__ as _sdk_version_stamp
 from canvastekk_workflow_sdk.check_verdict import CheckSpec, marked_inputs, verdict_mark_errors
 from canvastekk_workflow_sdk.exceptions import WorkflowNodeManifestValidationError
-from canvastekk_workflow_sdk.result_file import result_file_declaration_errors
+from canvastekk_workflow_sdk.result_file import RESULT_FILE_OUTPUT_FIELD, result_file_declaration_errors
 from canvastekk_workflow_sdk.workflow_inputs import WorkflowInputWarning, workflow_input_warnings
 
 
@@ -66,6 +66,14 @@ nodes within the same category, in which case use ``-light`` or ``-dark``.
 """
 # fmt: on
 
+WorkflowNodeProfile = Literal["check", "analysis", "merge", "advisory", "transform", "transfer"]
+"""What kind of building block a node is (#371), declared as the manifest's optional ``profile``.
+
+Separate from :class:`WorkflowNodeRole` (the graph role), from ``category`` (a display
+grouping) and from result-schema labels. The same vocabulary in the TypeScript SDK is
+``WorkflowNodeProfileSchema``.
+"""
+
 
 def _is_file_schema(schema: dict[str, Any]) -> bool:
     if schema.get("format") == "file":
@@ -75,6 +83,46 @@ def _is_file_schema(schema: dict[str, Any]) -> bool:
         and isinstance(schema.get("items"), dict)
         and schema["items"].get("format") == "file"
     )
+
+
+def _node_profile_problems(
+    profile: str,
+    input_schema: Mapping[str, Any],
+    output_schema: Mapping[str, Any],
+    checks: Mapping[str, Any] | None,
+) -> list[str]:
+    """Return the rules a declared node profile breaks (empty = fine; #371, design §10.1).
+
+    Only what a manifest can show is checked. Running alone from user-level
+    inputs, self-describing outputs and the other behaviour rules of the design
+    are proven by the node repository, not here.
+
+    Args:
+        profile: The declared profile.
+        input_schema: The node's input JSON Schema.
+        output_schema: The node's output JSON Schema.
+        checks: The manifest ``checks`` map, or None.
+
+    Returns:
+        Human-readable problems.
+    """
+    output_properties = output_schema.get("properties")
+    writes_result_file = isinstance(output_properties, Mapping) and RESULT_FILE_OUTPUT_FIELD in output_properties
+    marked = bool(marked_inputs(input_schema))
+    problems: list[str] = []
+    if profile in ("check", "advisory") and not writes_result_file:
+        problems.append("needs a 'result_file' output")
+    if profile == "check" and not checks:
+        problems.append("needs a non-empty 'checks' map")
+    if profile == "analysis" and marked:
+        problems.append("must not carry x-verdict marks")
+    if profile == "analysis" and writes_result_file:
+        problems.append("must not declare a 'result_file' output")
+    if profile in ("merge", "advisory"):
+        judging = [name for name, present in (("x-verdict marks", marked), ("a 'checks' map", bool(checks))) if present]
+        if judging:
+            problems.append(f"must not judge (found {' and '.join(judging)})")
+    return problems
 
 
 class WorkflowNodeStyles(BaseModel):
@@ -409,6 +457,12 @@ class WorkflowNodeManifest(BaseModel):
         "dialect. Advisory until the engine gate probes the live node. "
         "Omitted entirely when unset (legacy-identical serialization).",
     )
+    profile: WorkflowNodeProfile | None = Field(
+        default=None,
+        description="What kind of building block the node is (#371): check, analysis, merge, advisory, "
+        "transform or transfer. Its must and must-not rules are validated when the manifest is built. "
+        "Omitted entirely when unset (legacy-identical serialization).",
+    )
 
     @model_serializer(mode="wrap")
     def _drop_optional_when_none(self, handler: Callable[[WorkflowNodeManifest], dict[str, Any]]) -> dict[str, Any]:
@@ -428,6 +482,7 @@ class WorkflowNodeManifest(BaseModel):
             "changelog_url",
             "contract",
             "checks",
+            "profile",
         ):
             if data.get(optional_key) is None:
                 data.pop(optional_key, None)
@@ -626,6 +681,25 @@ class WorkflowNodeManifest(BaseModel):
             if problems:
                 raise ValueError(" ".join(problems))
 
+        return self
+
+    @model_validator(mode="after")
+    def _validate_profile(self) -> WorkflowNodeManifest:
+        """Enforce the declared ``profile``'s must and must-not rules (#371).
+
+        Fires only when a profile is declared, so every existing manifest
+        validates exactly as before. Runs before the verdict-mark validator so
+        a marked input on an ``analysis`` node is reported as the profile
+        problem it is.
+
+        Raises:
+            ValueError: One message naming the profile and every broken rule.
+        """
+        if self.profile is None:
+            return self
+        problems = _node_profile_problems(self.profile, self.input_schema, self.output_schema, self.checks)
+        if problems:
+            raise ValueError(f"Node profile '{self.profile}' is invalid: " + "; ".join(problems))
         return self
 
     @model_validator(mode="after")

@@ -112,7 +112,8 @@ class TestInputWarningsStaysOffTheWire:
         assert type(WorkflowNodeManifest.__dict__["input_warnings"]) is property
 
     def test_no_manifest_field_was_added(self) -> None:
-        assert set(WorkflowNodeManifest.model_fields) == FIELDS_BEFORE_1357
+        # #371 adds the optional node profile; every other field is the 1.14 set.
+        assert set(WorkflowNodeManifest.model_fields) == FIELDS_BEFORE_1357 | {"profile"}
 
     def test_registration_payload_shape_is_unchanged_by_the_keys(self) -> None:
         with_keys = build_workflow_node_registry_payload(_manifest(_helper_inputs()))

@@ -155,6 +155,12 @@ class WorkflowNodeBase(ABC):
                 f"{cls.__name__} marks inputs with {VERDICT_MARK} but does not subclass CheckNodeBase; "
                 "check nodes implement measure() and let the SDK judge (docs/CHECK-VERDICT.md)."
             )
+        # #371: the check profile is the SDK verdict step; a manifest cannot see its node class.
+        if getattr(manifest, "profile", None) == "check" and not getattr(cls, "_is_check_node", False):
+            raise TypeError(
+                f"{cls.__name__} declares profile='check' but does not subclass CheckNodeBase; "
+                "check nodes implement measure() and let the SDK judge (docs/CHECK-VERDICT.md)."
+            )
 
 
     @abstractmethod

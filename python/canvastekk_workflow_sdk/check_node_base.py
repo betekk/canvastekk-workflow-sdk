@@ -182,8 +182,9 @@ class CheckNodeBase(WorkflowNodeBase, ABC):
 def check_node_conformance_errors(node_cls: type) -> list[str]:
     """Return verdict-standard problems with a node class (empty = conforms).
 
-    Rule: a node whose manifest marks an input with ``x-verdict`` must be a
-    :class:`CheckNodeBase` subclass, and a check node must declare ``checks``.
+    Rules: a node whose manifest marks an input with ``x-verdict`` must be a
+    :class:`CheckNodeBase` subclass, a check node must declare ``checks``, and a
+    node with profile ``check`` (#371) must be a :class:`CheckNodeBase` subclass.
 
     Args:
         node_cls: A node class.
@@ -200,6 +201,8 @@ def check_node_conformance_errors(node_cls: type) -> list[str]:
         problems.append(f"{node_cls.__name__} marks inputs with x-verdict but does not subclass CheckNodeBase")
     if is_check and not getattr(manifest, "checks", None):
         problems.append(f"{node_cls.__name__} is a CheckNodeBase without a 'checks' map")
+    if getattr(manifest, "profile", None) == "check" and not is_check:
+        problems.append(f"{node_cls.__name__} declares profile 'check' but does not subclass CheckNodeBase")
     return problems
 
 

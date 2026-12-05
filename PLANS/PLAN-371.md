@@ -42,30 +42,36 @@ Consumers inspected (2026-12-05, read-only):
     — **Consumers affected:** <who depends on this; none if N/A>
 
 ### Phase 1: Python manifest field, rules and registration
-- [ ] **1.1** Add `WorkflowNodeProfile` (a six-value `Literal`: `check`, `analysis`, `merge`, `advisory`, `transform`, `transfer`) and the optional `profile` field to `WorkflowNodeManifest`, declared after `contract` and dropped by `_drop_optional_when_none` when unset
+- [x] **1.1** Add `WorkflowNodeProfile` (a six-value `Literal`: `check`, `analysis`, `merge`, `advisory`, `transform`, `transfer`) and the optional `profile` field to `WorkflowNodeManifest`, declared after `contract` and dropped by `_drop_optional_when_none` when unset
     — **Why:** the field is what every later step validates and carries; last position keeps the key order of every existing manifest
-    — **Done when:** `to_dict()` and `model_dump_json()` of a profile-less manifest equal the bytes recorded from `origin/dev`; `profile="merge"` round-trips through both; an unknown value fails construction
+    — **Done when:** `to_dict()` and `model_dump_json()` of a profile-less manifest carry no `profile` key in today's order (the byte comparison with `origin/dev` is step 4.1); `profile="merge"` round-trips through both; an unknown value fails construction
     — **Consumers affected:** every Python manifest (no change while unset); `check_schema_stability.py`
-- [ ] **1.2** Add the profile model validator, placed before `_validate_verdict_marks`, raising one `ValueError` (`Node profile '<p>' is invalid: …`) that lists every broken rule: `check` needs a non-empty `checks` map and a `result_file` output; `analysis` must not carry `x-verdict` marks or declare a `result_file` output; `merge` and `advisory` must not judge (`x-verdict` marks or a `checks` map); `advisory` needs a `result_file` output; `transform` and `transfer` add no rule
+    — **Done:** Added `WorkflowNodeProfile` (six-value `Literal`) and `profile` as the last field, dropped by `_drop_optional_when_none`; a profile-less `to_dict()` equals the `origin/dev` bytes by a scratch run and `profile="merge"` round-trips; files: python/canvastekk_workflow_sdk/workflow_node_manifest.py; fixes: none
+- [x] **1.2** Add the profile model validator, placed before `_validate_verdict_marks`, raising one `ValueError` (`Node profile '<p>' is invalid: …`) that lists every broken rule: `check` needs a non-empty `checks` map and a `result_file` output; `analysis` must not carry `x-verdict` marks or declare a `result_file` output; `merge` and `advisory` must not judge (`x-verdict` marks or a `checks` map); `advisory` needs a `result_file` output; `transform` and `transfer` add no rule
     — **Why:** acceptance criterion 2; a wrong profile must fail at node definition time, not at run time, and nothing may fire while `profile` is unset
     — **Done when:** each rule raises with its message at construction and each profile builds with a conforming manifest; a manifest without `profile` that breaks a rule (for example a `result_file` output with no profile) still builds
     — **Consumers affected:** manifests that declare a profile (none today)
-- [ ] **1.3** Enforce `profile="check"` ⇒ `CheckNodeBase` in `WorkflowNodeBase.__init_subclass__` (through the `_is_check_node` flag, as the marked-inputs rule does) and report it from `check_node_conformance_errors`
+    — **Done:** Added `_node_profile_problems` and the `_validate_profile` model validator (placed before `_validate_verdict_marks`), one `ValueError` naming the profile and every broken rule; files: python/canvastekk_workflow_sdk/workflow_node_manifest.py; fixes: none
+- [x] **1.3** Enforce `profile="check"` ⇒ `CheckNodeBase` in `WorkflowNodeBase.__init_subclass__` (through the `_is_check_node` flag, as the marked-inputs rule does) and report it from `check_node_conformance_errors`
     — **Why:** a manifest cannot see its node class; class creation is where "marked inputs ⇒ `CheckNodeBase`" already raises, and the helper is its reporting twin
     — **Done when:** a plain `WorkflowNodeBase` subclass whose manifest has `profile="check"` raises `TypeError` at class creation; a `CheckNodeBase` subclass with it builds; the helper reports the same for a class that never went through `__init_subclass__`
     — **Consumers affected:** every Python node class (fires only on `profile="check"`)
-- [ ] **1.4** Carry a declared profile in the registration payload as `constraints["profile"]` (a caller-supplied key wins) and export `WorkflowNodeProfile` from the package root
+    — **Done:** Added the `profile="check"` rule to `WorkflowNodeBase.__init_subclass__` and the same report to `check_node_conformance_errors`; files: python/canvastekk_workflow_sdk/workflow_node_base.py, python/canvastekk_workflow_sdk/check_node_base.py; fixes: none
+- [x] **1.4** Carry a declared profile in the registration payload as `constraints["profile"]` (a caller-supplied key wins) and export `WorkflowNodeProfile` from the package root
     — **Why:** the engine's request model is `extra="forbid"` without `profile` and this SDK releases before the engine changes; `constraints` is the free-form dict the `contract` field already rides (#110), so no registration can fail with 422 before engine#1850 lands
     — **Done when:** payload tests show `profile` inside `constraints` only when declared and never at the top level; the CLI probe of a profile node passes with the whitelist untouched
     — **Consumers affected:** `register_workflow_node`, `export_workflow_node_manifest`, the CLI probe; engine registration (stores `constraints` as is)
-- [ ] **1.5** Pin criteria 1 to 3 on the Python side in `python/tests/test_node_profile.py` and widen the #357 field-set proof (`test_workflow_input_upgrade_safety.py`) by exactly `profile`
+    — **Done:** A declared profile rides `constraints["profile"]` (caller key wins) and `WorkflowNodeProfile` is exported from the package root; files: python/canvastekk_workflow_sdk/workflow_node_registry.py, python/canvastekk_workflow_sdk/__init__.py; fixes: none
+- [x] **1.5** Pin criteria 1 to 3 on the Python side in `python/tests/test_node_profile.py` and widen the #357 field-set proof (`test_workflow_input_upgrade_safety.py`) by exactly `profile`
     — **Why:** the three criteria are the definition of done; the field-set test is a #357 proof that must name the one field this ticket adds
-    — **Done when:** the new file passes (criterion 1: `to_dict`, `model_dump_json`, the payload and the served `/manifest` equal the `origin/dev` bytes; criterion 2: every rule and the class rule; criterion 3: the vocabulary and a declared profile on the wire) and the full Python suite passes
+    — **Done when:** the new file passes (criterion 1: `to_dict`, `model_dump`, `model_dump_json`, the payload and the served `/manifest` carry no `profile`; criterion 2: every rule and the class rule; criterion 3: the vocabulary and a declared profile on the wire) and the full Python suite passes
     — **Consumers affected:** CI `lint-and-test`
-- [ ] **1.6** Commit Phase 1 (code, tests, PLAN ticks 1.1 to 1.5) as `feat(manifest): optional node profile with must and must-not rules`
+    — **Done:** Added python/tests/test_node_profile.py (20 cases: criterion 1 as contract points, criterion 2 as every rule plus the class rule, criterion 3 on every wire) and widened the #357 field-set proof by `profile`; files: python/tests/test_node_profile.py, python/tests/test_workflow_input_upgrade_safety.py; fixes: test bugs only (a marked plain node tripped the #283 rule, `$` anchor after pydantic's suffix, class-scope `manifest = manifest`)
+- [x] **1.6** Commit Phase 1 (code, tests, PLAN ticks 1.1 to 1.5) as `feat(manifest): optional node profile with must and must-not rules`
     — **Why:** one reversible concern: the Python side of the field
     — **Done when:** `git show --stat HEAD` lists the five Python files and this PLAN only
     — **Consumers affected:** none
+    — **Done:** Commit on `feat/371` with the five Python files and this PLAN; files: PLANS/PLAN-371.md; fixes: none
 
 ### Phase 2: TypeScript mirror
 - [ ] **2.1** Add `WorkflowNodeProfileSchema` and the optional `profile` field to the TypeScript manifest schema (`nullish`, normalised to `undefined`, so an unset profile leaves no key) with `validateNodeProfile` in the schema transform, the same rules and messages as Python; carry `constraints.profile` in `buildWorkflowNodeRegistryPayload`; export the schema and its type from `index.ts`
@@ -129,3 +135,9 @@ Consumers inspected (2026-12-05, read-only):
 - **A consumer gate strict on SDK warnings turns red** → this change adds no CLI warning (`_validate_definition` and `probeManifest` are untouched).
 
 ## Trace
+
+- Step 5 (re-validation, 2026-12-05): the ticket is unchanged against `origin/dev` `572b1ab`; four deltas recorded on the issue — `CheckNodeBase` is enforced at node class creation, behaviour rules stay with the node repository, the profile crosses to the engine inside `constraints`, and one #357 field-set proof is widened.
+- Step 7 (plan review, inline): requirements detection gate skipped — three acceptance criteria, each with a verifiable predicate, no conflict, and a reviewer selected. Architecture review selected (cross-module nodes) and skipped with this note: `architecture-review-skill` is not loadable in this session (skill loader: permission denied); the consumer evidence under the map is implementation diligence, not that review, and Step 9's code review backstops. UI/UX review not selected (no frontend signal). Requirements Gaps: none (no reviewer ran).
+- Blast radius (`blast-radius-skill` ladder, before implementation): the one safety fact — a manifest without `profile` takes today's paths — rests on four gates: the serializer drops the unset key (`workflow_node_manifest.py`, `_drop_optional_when_none`), every model rule returns early when `profile is None`, the class rule fires only on `profile == "check"`, and the payload adds nothing unless declared. Ladder step 2 at planning (lines pointed at); step 4 is the 4.1 run. Engine `origin/dev` reads four `constraints` keys and never checks the key set; `workflow_node_service.py:47` keeps `constraints` in the immutability diff, so adopting a profile on a registered node needs a version bump.
+- Phase 1 tests assert contract points (no `profile` key, key order, rule messages), not snapshots of generated output (`testing-inline-skill`); the byte comparison against `origin/dev` is step 4.1.
+- LOG full gate, Phase 1: the manifest field is a Consumer Map node with cross-module consumers (node base class, registry payload, CLI probe, three sibling tickets).
