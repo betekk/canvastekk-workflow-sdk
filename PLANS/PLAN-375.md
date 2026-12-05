@@ -98,4 +98,7 @@ The contract, copies, registrations and shared tests land together so the shippe
 - LOG full gate (Phase 2): ticket exit gate. Browser E2E does not apply; the manifest stability job's file filter does not match the federation artifacts.
 - GATE e09ddce tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2683+ts 1671) e2e=n.a
 - Step 9: reviewed `origin/dev...feat/375` inline across 22 files. Inspected both runtime readers, exports and test callers, and the service-app label-driven consumers. No Critical or Major findings or requirements gaps. One Minor finding fixed: pass the pack smoke's checkout fixture path as a Node argument so a quote in the checkout path cannot change the JavaScript. PLAN atomicity was checked in Step 7.
+- Step 9 re-review: shell syntax passed, and Node loaded both fixtures through the smoke test argument from a path containing an apostrophe. No remaining findings.
+- LOG Python 3.13: the second CI interpreter passed Ruff and all 2,683 tests with the locked FastAPI extra. Restored the worktree environment to Python 3.12 before the full re-gate. The review fix changed only the TypeScript pack smoke and this PLAN.
 - LOG full gate (Step 9): rerun the exit gate after the pack smoke review fix.
+- GATE 258f861 tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2683+ts 1671) e2e=n.a
