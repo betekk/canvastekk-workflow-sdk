@@ -70,6 +70,12 @@ for (const api of [inputs, inputsCjs]) {
       wired.message !== 'Start input \'limit\' differs from \'check.threshold\' in x-allowed, minimum.') {
     throw new Error('./workflow-inputs definition warnings are off: ' + JSON.stringify(definition));
   }
+  const previous = { properties: { level: { type: 'number' } } };
+  const following = { ...previous, required: ['level'] };
+  const minimum = api.workflowDefinitionMinimumBump(previous, following);
+  if (minimum.bump !== 'major' || minimum.reasons[0]?.input !== 'level') {
+    throw new Error('./workflow-inputs minimum bump export is off');
+  }
 }
 if (inputs.workflowInputTypeOf({ type: 'number' }) !== 'NUMBER') { throw new Error('./workflow-inputs cannot classify a number'); }
 if (typeof inputs.WorkflowInputBuilder.number !== 'function') { throw new Error('./workflow-inputs missing WorkflowInputBuilder.number'); }

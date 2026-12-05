@@ -115,6 +115,7 @@ MIRROR_PAIRS: dict[tuple[str, str], dict[str, str]] = {
         "json_equal": "jsonEqual",
         "read_workflow_input_requirements": "readWorkflowInputRequirements",
         "validate_workflow_input_requirements": "validateWorkflowInputRequirements",
+        "workflow_definition_minimum_bump": "workflowDefinitionMinimumBump",
         "workflow_input_contract_differences": "workflowInputContractDifferences",
         "workflow_input_contract_to_copy": "workflowInputContractToCopy",
         "workflow_input_type_of": "workflowInputTypeOf",
@@ -182,6 +183,9 @@ PY_ONLY = {
     "WorkflowInputRequirementRead",
     "WorkflowInputRequirementRule",
     "WorkflowInputRequirementValidation",
+    # #387: Python TypedDict shapes mirror TypeScript's type-only interfaces.
+    "WorkflowInputBumpReason",
+    "WorkflowInputMinimumBump",
     # #372: py reads the packaged schema files on demand; ts imports byte-identical JSON copies
     # (the embedded constants are in TS_ONLY below).
     "load_federation_header",

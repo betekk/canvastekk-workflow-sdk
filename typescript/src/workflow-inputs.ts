@@ -968,6 +968,13 @@ function rejectsPresence(property: unknown, filled: boolean): boolean {
     || Array.isArray(property.enum) && !property.enum.some(matches);
 }
 
+function requirementClosure(seed: Iterable<string>, dependencies: ReadonlyMap<string, string[]>): Set<string> {
+  const filled = new Set(seed);
+  // A Set iterator visits appended names; each name expands once, even in cycles.
+  for (const name of filled) for (const dependency of dependencies.get(name) ?? []) filled.add(dependency);
+  return filled;
+}
+
 function satisfiabilityWarnings(schema: Schema, properties: Schema, rules: RequirementRule[]): WorkflowInputWarning[] {
   const any = rules.find((rule) => rule.keyword === "anyOf")?.groups ?? [[]];
   const one = rules.find((rule) => rule.keyword === "oneOf")?.groups;
@@ -986,12 +993,6 @@ function satisfiabilityWarnings(schema: Schema, properties: Schema, rules: Requi
     : [];
   const impossible = new Set([...mentioned].filter((name) => rejectsPresence(propertyOf(name), true)));
   const meets = (group: string[], filled: Set<string>): boolean => group.every((name) => filled.has(name));
-  const close = (seed: Iterable<string>): Set<string> => {
-    const filled = new Set(seed);
-    // A Set iterator visits names added during traversal; each name expands once, even in cycles.
-    for (const name of filled) for (const dependency of dependencies.get(name) ?? []) filled.add(dependency);
-    return filled;
-  };
   const viable = (filled: Set<string>): boolean =>
     ![...filled].some((name) => impossible.has(name)) &&
     (one === undefined || one.filter((group) => meets(group, filled)).length === 1);
@@ -1001,7 +1002,7 @@ function satisfiabilityWarnings(schema: Schema, properties: Schema, rules: Requi
   const witnesses: Set<string>[] = [];
   for (const alternative of any) {
     for (const exclusive of one ?? [[]]) {
-      const filled = close([...required, ...alternative, ...exclusive]);
+      const filled = requirementClosure([...required, ...alternative, ...exclusive], dependencies);
       if (viable(filled)) witnesses.push(filled);
     }
   }
@@ -1012,7 +1013,7 @@ function satisfiabilityWarnings(schema: Schema, properties: Schema, rules: Requi
   for (const rule of rules) {
     if (rule.trigger !== null) {
       const trigger = rule.trigger;
-      const activated = close([trigger]);
+      const activated = requirementClosure([trigger], dependencies);
       if (!witnesses.some((filled) => viable(new Set([...filled, ...activated])))) {
         warnings.push(requirementWarning("requirement_unsatisfiable", `dependentRequired[${jsonText(trigger)}]`, "the trigger cannot be filled while satisfying all rules.", trigger));
       }
@@ -1064,6 +1065,315 @@ export function validateWorkflowInputRequirements(inputSchema: unknown, values: 
   const { rules, warnings } = readWorkflowInputRequirements(inputSchema, values);
   const unmet = rules.filter(({ status }) => status === "missing" || status === "conflict");
   return { valid: warnings.length === 0 && unmet.length === 0, unmet, warnings };
+}
+
+// --- START input versioning ---------------------------------------------------------------------
+
+export type WorkflowInputBump = "none" | "patch" | "minor" | "major";
+
+/** An input change that determines the minimum bump. */
+export interface WorkflowInputBumpReason {
+  code: string;
+  input: string;
+  message: string;
+}
+
+/** The minimum bump and its reasons, in stable input order. */
+export interface WorkflowInputMinimumBump {
+  bump: WorkflowInputBump;
+  reasons: WorkflowInputBumpReason[];
+}
+
+const BUMP_DISPLAY = ["title", "description", "examples", "$comment", "deprecated", "readOnly", "writeOnly"];
+const BUMP_BEHAVIOR = ["default", INPUT_TYPE_MARK, ENGINE_INJECTED_MARK, VERDICT_MARK];
+const BUMP_ANNOTATIONS = new Set([...BUMP_DISPLAY, ...BUMP_BEHAVIOR, ALLOWED_MARK, "$schema", "$id"]);
+const BUMP_TYPE_ATOMS = new Set(["null", "integer", "fractional", "string", "boolean", "array", "object"]);
+const BUMP_REQUIREMENTS = ["anyOf", "oneOf", "dependentRequired"];
+const BUMP_SCALAR_KEYWORDS = new Set([
+  "type", "enum", "const", "not", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
+  "multipleOf", "minLength", "maxLength",
+]);
+
+function bumpSchema(value: unknown): Schema {
+  if (isRecord(value)) return value;
+  return value === false ? { type: [] } : {};
+}
+
+function bumpNullableBranch(schema: Schema): Schema {
+  const branches = schema.anyOf;
+  if (!Array.isArray(branches) || branches.length !== 2 ||
+      Object.keys(schema).some((key) => key !== "anyOf" && !BUMP_ANNOTATIONS.has(key))) return schema;
+  for (const index of [0, 1]) {
+    const nullBranch: unknown = branches[index];
+    const other: unknown = branches[1 - index];
+    if ((!jsonEqual(nullBranch, { type: "null" }) && !jsonEqual(nullBranch, { type: ["null"] })) || !isRecord(other)) continue;
+    const declared = other.type;
+    if (typeof declared !== "string" || declared === "null" || declared === "fractional" ||
+        (!BUMP_TYPE_ATOMS.has(declared) && declared !== "number")) continue;
+    const extra = new Set(["pattern", "items", "minItems", "maxItems", "uniqueItems", "minProperties", "maxProperties"]);
+    if (Object.keys(other).some((key) => !BUMP_ANNOTATIONS.has(key) && !BUMP_SCALAR_KEYWORDS.has(key) && !extra.has(key))) continue;
+    const { anyOf: _branches, ...annotations } = schema;
+    const flattened: Schema = { ...other, ...annotations, type: [declared, "null"] };
+    // The null branch is valid independently of the other branch's choices.
+    if (Array.isArray(other.enum)) flattened.enum = [...other.enum, null];
+    if (Object.hasOwn(other, "const")) {
+      flattened.enum = [...(bumpChoices(other) ?? []), null];
+      delete flattened.const;
+    }
+    if (Object.hasOwn(other, "not")) {
+      const forbidden = forbiddenChoices(other);
+      if (forbidden === null) return schema;
+      flattened.not = { enum: forbidden.filter((choice) => choice !== null) };
+    }
+    return flattened;
+  }
+  return schema;
+}
+
+function bumpTypes(schema: Schema): Set<string> {
+  if (!Object.hasOwn(schema, "type")) return new Set(BUMP_TYPE_ATOMS);
+  const parts: unknown[] = Array.isArray(schema.type) ? schema.type : [schema.type];
+  const atoms = new Set(parts.filter((part): part is string => typeof part === "string"));
+  if (atoms.delete("number")) {
+    atoms.add("integer");
+    atoms.add("fractional");
+  }
+  return atoms;
+}
+
+function bumpBound(schema: Schema, lower: boolean, integer: boolean): [number, boolean] {
+  const inclusive = schema[lower ? "minimum" : "maximum"];
+  const exclusive = schema[lower ? "exclusiveMinimum" : "exclusiveMaximum"];
+  const sign = lower ? 1 : -1;
+  const included = isNumber(inclusive) ? sign * inclusive : -Infinity;
+  const excluded = isNumber(exclusive) ? sign * exclusive : -Infinity;
+  const bound = Math.max(included, excluded);
+  const strict = excluded >= included && Number.isFinite(excluded);
+  return integer && Number.isFinite(bound) ? [strict ? Math.floor(bound) + 1 : Math.ceil(bound), false] : [bound, strict];
+}
+
+function bumpChoices(schema: Schema): unknown[] | null {
+  const options: unknown[] | null = Array.isArray(schema.enum) ? schema.enum : null;
+  if (!Object.hasOwn(schema, "const")) return options;
+  const choice = schema.const;
+  return options === null || options.some((item) => jsonEqual(item, choice)) ? [choice] : [];
+}
+
+function forbiddenChoices(schema: Schema): unknown[] | null {
+  if (!Object.hasOwn(schema, "not")) return [];
+  const rule = schema.not;
+  if (!isRecord(rule)) return null;
+  const keys = Object.keys(rule);
+  return keys.length && keys.every((key) => key === "const" || key === "enum") ? bumpChoices(rule) : null;
+}
+
+function choiceLoss(previous: unknown[], following: unknown[]): boolean {
+  return previous.some((value) => !following.some((other) => jsonEqual(value, other)));
+}
+
+function bumpAnnotationChanged(previous: Schema, following: Schema, keys: readonly string[]): boolean {
+  return keys.some((key) => !jsonEqual(previous[key], following[key]))
+    || (Object.hasOwn(previous, "items") && Object.hasOwn(following, "items")
+      && bumpAnnotationChanged(bumpSchema(previous.items), bumpSchema(following.items), keys));
+}
+
+function allowsMultiple(previous: unknown, following: unknown): boolean {
+  if (!isNumber(following) || following <= 0) return true;
+  if (!isNumber(previous) || previous < 0) return false;
+  // Use the decimal on the wire; floating-point division can make 0.3 / 0.1
+  // look non-integral even though the constraints divide exactly.
+  const parts = (value: number): [bigint, number] => {
+    const [mantissa, exponent = "0"] = String(value).split("e");
+    const [whole, fraction = ""] = mantissa.split(".");
+    return [BigInt(whole + fraction), Number(exponent) - fraction.length];
+  };
+  const [oldCoefficient, oldExponent] = parts(previous);
+  const [newCoefficient, newExponent] = parts(following);
+  const power = oldExponent - newExponent;
+  return power >= 0
+    ? oldCoefficient * 10n ** BigInt(power) % newCoefficient === 0n
+    : oldCoefficient % (newCoefficient * 10n ** BigInt(-power)) === 0n;
+}
+
+/** Name the first constraint in following that may reject a previous value. */
+function bumpValueLoss(previous: Schema, following: Schema): string | null {
+  const previousTypes = bumpTypes(previous);
+  const nextTypes = bumpTypes(following);
+  if (previousTypes.size === 0) return null;
+  const choicesBefore = bumpChoices(previous);
+  const choicesAfter = bumpChoices(following);
+  const forbiddenBefore = forbiddenChoices(previous);
+  const forbiddenAfter = forbiddenChoices(following);
+  if (choicesBefore !== null && forbiddenBefore !== null && forbiddenAfter !== null
+      && [...Object.keys(previous), ...Object.keys(following)].every((key) => BUMP_SCALAR_KEYWORDS.has(key) || BUMP_ANNOTATIONS.has(key))
+      && choicesBefore.every((choice) => choice === null || typeof choice !== "object")) {
+    const accepts = (schema: Schema, choice: unknown): boolean => {
+      const { not: _forbidden, ...scalar } = schema;
+      return keywordProblem(scalar, choice) === null
+        && !(forbiddenChoices(schema) ?? []).some((value) => jsonEqual(choice, value))
+        && (!isNumber(choice) || allowsMultiple(Math.abs(choice), schema.multipleOf));
+    };
+    return choicesBefore.some((choice) => accepts(previous, choice) && !accepts(following, choice)) ? "choices" : null;
+  }
+  if ([...previousTypes].some((type) => !nextTypes.has(type))) return "type";
+  if (choicesAfter !== null && (choicesBefore === null || choiceLoss(choicesBefore, choicesAfter))) return "choices";
+  if (forbiddenBefore !== null && forbiddenAfter !== null) {
+    if (choiceLoss(forbiddenAfter, forbiddenBefore)) return "forbidden choices";
+  } else if (!jsonEqual(previous.not, following.not)) return "not";
+
+  const handled = new Set(["type", "enum", "const", "not", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"]);
+  if (previousTypes.has("integer") || previousTypes.has("fractional")) {
+    const integer = !previousTypes.has("fractional");
+    for (const lower of [true, false]) {
+      const [old, oldStrict] = bumpBound(previous, lower, integer);
+      const [next, nextStrict] = bumpBound(following, lower, integer);
+      if (next > old || (next === old && nextStrict && !oldStrict)) return lower ? "minimum" : "maximum";
+    }
+    if (!allowsMultiple(previous.multipleOf ?? (integer ? 1 : undefined), following.multipleOf)) return "multipleOf";
+  }
+
+  for (const [kind, suffix] of [["string", "Length"], ["array", "Items"], ["object", "Properties"]]) {
+    const low = `min${suffix}`;
+    const high = `max${suffix}`;
+    handled.add(low);
+    handled.add(high);
+    if (previousTypes.has(kind)) {
+      for (const [key, fallback, sign] of [[low, 0, 1], [high, Infinity, -1]] as const) {
+        const old = previous[key];
+        const next = following[key];
+        if (sign * (isNumber(next) ? next : fallback) > sign * (isNumber(old) ? old : fallback)) return key;
+      }
+    }
+  }
+  if (previousTypes.has("string") && Object.hasOwn(following, "pattern") && !jsonEqual(previous.pattern, following.pattern)) return "pattern";
+  if (previousTypes.has("array")) {
+    if (following.uniqueItems === true && previous.uniqueItems !== true) return "uniqueItems";
+    if (!Array.isArray(previous.items) && !Array.isArray(following.items)) {
+      const oldItem = bumpNullableBranch(bumpSchema(previous.items));
+      const nextItem = bumpNullableBranch(bumpSchema(following.items));
+      const nested = jsonEqual(oldItem, nextItem) ? null : bumpValueLoss(oldItem, nextItem);
+      if (nested) return `items.${nested}`;
+    } else if (!jsonEqual(previous.items, following.items)) return "items";
+  }
+  if (previousTypes.has("object")) {
+    const oldExtra = previous.additionalProperties ?? true;
+    const newExtra = following.additionalProperties ?? true;
+    if (newExtra !== true && oldExtra !== false && !jsonEqual(oldExtra, newExtra)) return "additionalProperties";
+  }
+  for (const key of ["pattern", "uniqueItems", "items", "additionalProperties"]) handled.add(key);
+  const keys = [...new Set([...Object.keys(previous), ...Object.keys(following)])].sort();
+  return keys.find((key) => !handled.has(key) && !BUMP_ANNOTATIONS.has(key) && !jsonEqual(previous[key], following[key])) ?? null;
+}
+
+function requirementLoss(schema: Schema, rules: RequirementRule[], target: RequirementRule): boolean {
+  const properties = inputProperties(schema);
+  const mandatory = nameList(schema.required)
+    ? schema.required.filter((name) => Object.hasOwn(properties, name) && rejectsPresence(bumpNullableBranch(bumpSchema(properties[name])), false))
+    : [];
+  const dependencies = new Map(rules.flatMap((rule) => rule.trigger === null ? [] : [[rule.trigger, rule.groups[0]]] as const));
+  const alternatives = rules.find((rule) => rule.keyword === "anyOf")?.groups ?? [[]];
+  const exclusive = rules.find((rule) => rule.keyword === "oneOf")?.groups;
+  const meets = (group: string[], filled: Set<string>): boolean => group.every((name) => filled.has(name));
+
+  // A missing group stays missing in a minimal source witness. Seed two
+  // groups to look for a conflict; filling more inputs cannot resolve it.
+  const seeds: string[][] = [target.trigger === null ? [] : [target.trigger]];
+  if (target.keyword === "oneOf") {
+    for (const [index, left] of target.groups.entries()) {
+      for (const right of target.groups.slice(index + 1)) seeds.push([...left, ...right]);
+    }
+  }
+  for (const seed of seeds) {
+    for (const alternative of alternatives) {
+      for (const group of exclusive ?? [[]]) {
+        const filled = requirementClosure([...mandatory, ...seed, ...alternative, ...group], dependencies);
+        if ([...filled].some((name) => !Object.hasOwn(properties, name) || rejectsPresence(bumpNullableBranch(bumpSchema(properties[name])), true))) continue;
+        if (exclusive && exclusive.filter((choice) => meets(choice, filled)).length !== 1) continue;
+        const matches = target.groups.filter((choice) => meets(choice, filled)).length;
+        if (matches === 0 || (target.keyword === "oneOf" && matches > 1)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Compare two START input schemas and return the minimum compatible version bump.
+ * Unsupported validation changes are treated as potentially breaking. Reasons name
+ * the inputs that determine the highest bump. An absent schema has no inputs.
+ */
+export function workflowDefinitionMinimumBump(previousInputSchema: unknown, nextInputSchema: unknown): WorkflowInputMinimumBump {
+  const previous = bumpSchema(previousInputSchema);
+  const following = bumpSchema(nextInputSchema);
+  const oldProperties = inputProperties(previous);
+  const newProperties = inputProperties(following);
+  const levels: Record<Exclude<WorkflowInputBump, "none">, WorkflowInputBumpReason[]> = { major: [], minor: [], patch: [] };
+  const add = (level: keyof typeof levels, code: string, name: string, detail: string): void => {
+    levels[level].push({ code, input: name, message: `Input ${jsonText(name)} ${detail}.` });
+  };
+  const oldRequired = new Set(nameList(previous.required) ? previous.required : []);
+  const newRequired = new Set(nameList(following.required) ? following.required : []);
+  const names = [...new Set([...Object.keys(oldProperties), ...Object.keys(newProperties), ...oldRequired, ...newRequired])].sort();
+  if (names.length) {
+    const ignored = new Set([...BUMP_ANNOTATIONS, ...BUMP_REQUIREMENTS, "properties", "required"]);
+    const root = (schema: Schema): Schema => ({ type: "object", ...Object.fromEntries(Object.entries(schema).filter(([key]) => !ignored.has(key))) });
+    const oldRoot = root(previous);
+    const newRoot = root(following);
+    const narrowing = bumpValueLoss(oldRoot, newRoot);
+    if (narrowing) add("major", "input_object_narrowed", names[0], `belongs to a stricter START object (${narrowing})`);
+    else {
+      const widening = bumpValueLoss(newRoot, oldRoot);
+      if (widening) add("minor", "input_object_widened", names[0], `belongs to a less restrictive START object (${widening})`);
+    }
+  }
+  for (const name of names) {
+    const wasDeclared = Object.hasOwn(oldProperties, name);
+    const isDeclared = Object.hasOwn(newProperties, name);
+    if (wasDeclared && !isDeclared) add("major", "input_removed", name, "was removed");
+    else if (newRequired.has(name) && !oldRequired.has(name)) add("major", "input_required", name, "is now required");
+    else if (!wasDeclared && isDeclared) add("minor", "input_added", name, "was added");
+    else if (oldRequired.has(name) && !newRequired.has(name)) add("minor", "input_optional", name, "is now optional");
+    if (!wasDeclared || !isDeclared) continue;
+    const before = bumpNullableBranch(bumpSchema(oldProperties[name]));
+    const after = bumpNullableBranch(bumpSchema(newProperties[name]));
+    if (jsonEqual(before, after)) continue;
+    const narrowing = bumpValueLoss(before, after);
+    if (narrowing) {
+      add("major", "input_values_rejected", name, `may reject previous values (${narrowing})`);
+      continue;
+    }
+    const widening = bumpValueLoss(after, before);
+    if (widening) add("minor", "input_values_accepted", name, `accepts more values (${widening})`);
+    else if (bumpAnnotationChanged(before, after, BUMP_BEHAVIOR)) add("minor", "input_behavior_changed", name, "has a behavior change");
+    else if (bumpAnnotationChanged(before, after, BUMP_DISPLAY)) add("patch", "input_display_changed", name, "has a display change");
+  }
+
+  if (bumpAnnotationChanged(previous, following, BUMP_REQUIREMENTS)) {
+    const before = parseRequirements(previous);
+    const after = parseRequirements(following);
+    if ([...before.warnings, ...after.warnings].some((warning) => warning.code !== "requirement_unsatisfiable")) {
+      if (names.length) add("major", "requirements_unclassified", names[0], "belongs to a changed schema with unsupported or invalid requirements");
+    } else {
+      for (const [schema, source, targets, level, code, detail] of [
+        [previous, before.rules, after.rules, "major", "requirement_tightened", "is affected by a tighter"],
+        [following, after.rules, before.rules, "minor", "requirement_relaxed", "is affected by a looser"],
+      ] as const) {
+        for (const target of targets) {
+          if (!requirementLoss(schema, source, target)) continue;
+          const affected = target.trigger === null ? [...new Set(target.groups.flat())].sort() : [target.trigger];
+          for (const name of affected.length ? affected : names.slice(0, 1)) add(level, code, name, `${detail} ${target.keyword} requirement`);
+        }
+      }
+    }
+  }
+  for (const bump of ["major", "minor", "patch"] as const) {
+    const reasons = levels[bump];
+    if (reasons.length) {
+      reasons.sort((left, right) => left.input < right.input ? -1 : Number(left.input > right.input));
+      return { bump, reasons };
+    }
+  }
+  return { bump: "none", reasons: [] };
 }
 
 // --- helpers ------------------------------------------------------------------------------------
