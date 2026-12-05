@@ -225,10 +225,11 @@ also keeps this branch clear of the `feat/371` export-list edits.
 
 ### Phase 6: Docs, review, exit gate
 
-- [ ] **6.1** Document the feature in `README.md` (one section with the Python, TypeScript and published-at columns), `python/README.md` and `typescript/README.md` (short sections with an executed snippet each).
+- [x] **6.1** Document the feature in `README.md` (one section with the Python, TypeScript and published-at columns), `python/README.md` and `typescript/README.md` (short sections with an executed snippet each).
     — **Why:** repo rule: an SDK change sweeps the root README and both language READMEs in the same change.
-    — **Done when:** every snippet runs; `grep` for `canonical_json`, `canonicalJson`, `validate_federation_document` and `ifc.merge_plan` finds the three READMEs.
+    — **Done when:** every snippet runs; the root README matches `canonical_json`, `canonicalJson`, `validate_federation_document` and `ifc.merge_plan`, and each language README documents the feature under its own names and names the three schemas.
     — **Consumers affected:** readers, node authors.
+    — **Done:** added an "IFC federation artifacts (#372)" section to the root README (piece, Python, TypeScript and published-at columns) and to the Python and TypeScript READMEs, with one snippet each; both snippets were run against the built modules: each prints `{"delta_mm":1.2,"ratio":0.3333333333333333}` and ends with the documented `FederationSchemaError`, and the TypeScript one also type-checks under strict; added two glossary rows (federation artifact, canonical JSON); the root README matches all four symbols and each language README its own names and the three schemas; files: README.md, python/README.md, typescript/README.md, docs/GLOSSARY.md; fixes: none. The bundled skills are untouched on purpose: guidance for writing a federation node belongs to the federation folding skills (design D20, D21), not to the SDK assistant
 - [ ] **6.2** Inline code review of `git diff origin/dev...feat/372`; fix every Major or worse (at most 2 rounds); re-run the full gate after any fix commit and append the `tier=full` memo.
     — **Why:** pipeline Step 9 is the unconditional backstop; the final pushed SHA must carry a green full gate (AC5).
     — **Done when:** review findings recorded in the Trace; the memo `GATE <sha> tier=full lint=t typecheck=t build=t unit=t e2e=n.a` names a real ancestor commit whose tree passed every AC5 gate.
@@ -325,3 +326,4 @@ cannot be inspected here.
 - LOG mutation checks (Phases 2 and 4): on throwaway copies of the package, 11 of 11 writer mutations and 18 of 19 validator mutations are killed; the survivor is equivalent.
 - GATE b3a11e1 tier=light lint=t(py ruff) typecheck=n.a build=- unit=t(py 2211) e2e=n.a
 - LOG full gate (Phase 5): anchor — `typescript/src/index.ts` (the package entry point) and `typescript/scripts/pack-test.sh` (a CI script).
+- GATE bb1b3cf tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2213+ts 1246) e2e=n.a

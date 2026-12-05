@@ -651,6 +651,50 @@ split_into_triangles([{"x": 0, "y": 0, "z": 0}, {"x": 1, "y": 0, "z": 0}, {"x": 
 
 Too few or too many points, a bad point, a repeated point, points on one line or a crossing outline raise `SurfaceSplitError` with a `code`. Rule and vectors: [`schemas/surface-triangles/`](../schemas/surface-triangles/README.md).
 
+### IFC federation artifacts (#372)
+
+The federation nodes write the files they hand each other in canonical JSON, so a file means the same whoever wrote it and in whichever language; the TypeScript SDK gives the same bytes for the same document:
+
+```python
+from canvastekk_workflow_sdk.canonical_json import canonical_json
+from canvastekk_workflow_sdk.federation import IFC_IDENTITY_MATCHES_SCHEMA, validate_federation_document
+
+canonical_json({"delta_mm": 1.234567, "ratio": 0.3333333333333333})
+# '{"delta_mm":1.2,"ratio":0.3333333333333333}'  — a length is rounded to 0.1 mm, a ratio is not
+
+document = {
+    "units": [{"unit_id": "step:0/within", "step": 0, "scope": "within", "guid_groups": [], "soft_duplicate": []}],
+    "header": {
+        "schema": IFC_IDENTITY_MATCHES_SCHEMA,
+        "schema_version": "1.0.0",
+        "files": [{"priority": 0, "file_id": 4101, "sha256": "0" * 64}],
+        "frame": {
+            "length_unit": "m",
+            "origin_m": [0.0, 0.0, 0.0],
+            "crs": None,
+            "files": [
+                {
+                    "unit_scale": 1.0,
+                    "crs": None,
+                    "alignment": {
+                        "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+                        "translation_m": [0.0, 0.0, 0.0],
+                    },
+                    "alignment_reason": "run_frame",
+                }
+            ],
+        },
+    },
+}
+validate_federation_document(document, IFC_IDENTITY_MATCHES_SCHEMA)  # passes
+document["units"][0]["step"] = 1
+validate_federation_document(document, IFC_IDENTITY_MATCHES_SCHEMA)
+# FederationSchemaError: federation document is invalid at units/0/step:
+#   step is 1 but unit_id step:0/within belongs to step 0
+```
+
+`write_canonical_json(path, document)` writes the canonical bytes, and `read_federation_document(path, schema)` parses a file and validates it. The writer rounds a number under a key ending in `mm`, `m`, `m2` or `m3`, and only when writing, so compare before you write. The schemas are `ifc.preflight`, `ifc.identity_matches` and `ifc.merge_plan`; the envelope and the vectors are in [`schemas/federation/`](../schemas/federation/README.md).
+
 ## Template Variable Substitution
 
 The workflow engine automatically resolves `{{variable}}` placeholders in string node inputs after edge resolution. Your `execute()` method receives fully resolved strings — you do not handle `{{}}` syntax in your node code.

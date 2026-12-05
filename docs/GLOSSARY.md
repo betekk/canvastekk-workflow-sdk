@@ -19,6 +19,8 @@ the object it belongs to.**
 | Node execution / node call | One call to a node (request, response, context, call outcome, protocol) |
 | Node I/O data | Shared payload types (Point3D, Plane, ...) |
 | Workflow run result file | One JSON file per run in the platform layout (`result_file_version`, labels, `summary`, `body`), written by the producing node through the SDK writer; see [`RESULT-FILE.md`](./RESULT-FILE.md). Not called a "manifest" |
+| Federation artifact | A file one federation node hands to another (`ifc.preflight`, `ifc.identity_matches`, `ifc.merge_plan`): the shared self-describing header plus an output keyed by unit of work, read by `canvastekk_workflow_sdk.federation` / `federation.ts`; see [`schemas/federation/`](../schemas/federation/README.md) (#372). Neither a result file nor a manifest |
+| Canonical JSON | The one form two outputs are compared as (#372): keys and units sorted as JavaScript sorts strings, lengths rounded to 0.1 mm only when written, numbers and strings printed as JavaScript prints them; written by `canonical_json` / `canonicalJson` in both SDKs alike |
 
 Renaming rollout: SDK renames modules and public names in Python and
 TypeScript, keeps the old names as deprecated aliases, releases **0.67.0**
