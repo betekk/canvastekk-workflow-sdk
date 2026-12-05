@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.21.0] - 2026-12-05
+
+### Features
+
+- **federation**: Add IFC property and geometry diff schemas (#374) (#390)
+
+
 ## [1.20.0] - 2026-12-05
 
 ### Features
