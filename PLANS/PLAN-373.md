@@ -22,22 +22,26 @@ No cross-module node: nothing outside `__main__.py` imports the `init` path.
 ## Implementation Phases
 
 ### Phase 1: `--only` in the Python CLI
-- [ ] **1.1** Parse `--only <skill>[,<skill>]` in a new `_only_skills` and pass the names to `_init_skills(..., only=...)`: list the installable bundle once in `_bundled_skills`, reject unknown names with exit 2 before any copy, and skip unselected skills in the copy loop
+- [x] **1.1** Parse `--only <skill>[,<skill>]` in a new `_only_skills` and pass the names to `_init_skills(..., only=...)`: list the installable bundle once in `_bundled_skills`, reject unknown names with exit 2 before any copy, and skip unselected skills in the copy loop
     — **Why:** every later step and both acceptance tests need the option to exist; the bundle list must be computed once so the unknown-name check and the copy loop cannot disagree
     — **Done when:** `init --only canvastekk-workflow-sdk-assistant` creates exactly `.agents/skills/canvastekk-workflow-sdk-assistant/SKILL.md`; `init --only no-such-skill` exits 2 with both bundled names on stderr and creates nothing; the no-option scenarios of the `init` snapshot are byte-identical to the `origin/dev` snapshot
     — **Consumers affected:** `ctk` / `python -m canvastekk_workflow_sdk init` callers (new optional flag only); `test_cli_init.py`
-- [ ] **1.2** Pin the acceptance criteria in `python/tests/test_cli_init.py`: AC1 with `--only` as a single name and as a comma list, AC3 with an unknown name alone and mixed with a known one (nothing written); AC2 stays pinned by the two existing tests in that file
+    — **Done:** Added `_bundled_skills` (one installable list) and `_only_skills` (flag parsing, exit 2 on a missing value); `_init_skills` takes `only=`, rejects unknown names with exit 2 before the copy loop and skips unselected skills; files: python/canvastekk_workflow_sdk/__main__.py; fixes: none
+- [x] **1.2** Pin the acceptance criteria in `python/tests/test_cli_init.py`: AC1 with `--only` as a single name and as a comma list, AC3 with an unknown name alone and mixed with a known one (nothing written); AC2 stays pinned by the two existing tests in that file
     — **Why:** the three criteria are the definition of done; the mixed known-plus-unknown case is the one that would otherwise copy half the list before failing
     — **Done when:** `.venv/bin/python -m pytest tests/test_cli_init.py` passes with the two new test functions (four cases) and the two existing tests unchanged
     — **Consumers affected:** CI `lint-and-test`
-- [ ] **1.3** Document the option on the CLI's own surfaces: the module docstring usage line, the `main()` docstring, and the `--help` command line and Options block
+    — **Done:** Two parametrized test functions (single-name / comma-list; unknown-alone / known-plus-unknown) beside the existing two, which are unchanged and still pin AC2; 6 passed in the file; files: python/tests/test_cli_init.py; fixes: none
+- [x] **1.3** Document the option on the CLI's own surfaces: the module docstring usage line, the `main()` docstring, and the `--help` command line and Options block
     — **Why:** `--help` is the only reference wheel users have without the README; an undocumented flag is undiscoverable
     — **Done when:** `python -m canvastekk_workflow_sdk --help` prints `init [--agents-md] [--force] [--only <skill>[,<skill>]]` and an `--only SKILL` options line; `test_help_flag` in `test_main.py` still passes
     — **Consumers affected:** CLI users reading `--help`
-- [ ] **1.4** Commit Phase 1 (code, tests, help text, PLAN ticks 1.1–1.3) as `feat(cli): add init --only to copy selected bundled skills`
+    — **Done:** Usage line in the module docstring and the `main()` docstring, the `--help` command line with its continuation line, and the `--only SKILL` options line; `--help` run by hand and `test_main.py` 35 passed; files: python/canvastekk_workflow_sdk/__main__.py; fixes: none
+- [x] **1.4** Commit Phase 1 (code, tests, help text, PLAN ticks 1.1–1.3) as `feat(cli): add init --only to copy selected bundled skills`
     — **Why:** one reversible concern: the option with its tests and its own documentation
     — **Done when:** `git show --stat HEAD` lists `__main__.py`, `test_cli_init.py` and this PLAN only
     — **Consumers affected:** none
+    — **Done:** Commit `feat(cli): add init --only to copy selected bundled skills` on `feat/373` with exactly those three files; files: PLANS/PLAN-373.md; fixes: none
 
 ### Phase 2: User docs
 - [ ] **2.1** Document `--only` in `README.md` § AI Agent Setup beside the existing `init` examples: what it copies, the comma list, exit 2 on an unknown name before anything is written, and that `--agents-md` / `--force` combine with it; commit as `docs(readme): document init --only`
@@ -92,3 +96,7 @@ No cross-module node: nothing outside `__main__.py` imports the `init` path.
 - Revalidated against `origin/dev` `cb089b4`. Deltas from the ticket text, none affecting the criteria: `canvastekk-node-patterns/SKILL.md` is 1100 lines (ticket: 972); the copy loop is `__main__.py:519-578` and the dispatch `:789-793` (ticket: ~511 and ~767).
 - The wheel bundles two skills (`data/skills/canvastekk-node-patterns`, `data/skills/canvastekk-workflow-sdk-assistant`). `README.md` § AI Agent Setup still lists three and `data/templates/AGENTS.md` still routes to `canvastekk-node-builder` (removed in #151). The README is corrected in 2.2; the template is left as is (it is `--agents-md` output) and reported as a follow-up.
 - Baseline on the untouched tree: 13-scenario `init` snapshot taken from the worktree and from a `git archive origin/dev` extract; the two are identical. Today `init` ignores unknown flags, so `init --only` and `init --only=x` copy every skill.
+- Step 7 requirements gate (zero-reviewer rule, new work): interrogation route. This spawned session has no question channel, so the run proceeds on the Decisions above. Questions with recommended answers, for the orchestrator to override: (1) AC3 "fails" means which exit code and stream? Recommended 2 on stderr, before any write, as `verify --protocol` does. (2) Does AC1's list accept surrounding whitespace and depend on order? Recommended: strip, order-insensitive. (3) Does AC2 "as today" include `--agents-md` output and `init` ignoring unknown flags? Recommended: yes, both byte-identical. (4) Should `--only` filter the AGENTS.md template? Recommended: no, that is `--agents-md` output and AC2 keeps its bytes.
+- Step 7 reviewer triage: no cross-module node and no frontend signal, so zero reviewers; the Step 9 code review is the backstop.
+- LOG Phase 1 gate escalated to full: `__main__.py` is the `python -m` and `ctk` entry point (critical-area anchor).
+- Snapshot after step 1.1, against `origin/dev`: differences only in `--help` and the two scenarios that pass `--only` (`init --only` is now a usage error instead of copying everything; `init --only=x` copies only `x`). Scenarios s01 to s11 (bare, `--agents-md`, `--force`, existing files skipped and overwritten, foreign and marked AGENTS.md, rerun, unknown flag) match in exit code, stdout, stderr and file hashes.

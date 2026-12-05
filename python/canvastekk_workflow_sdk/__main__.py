@@ -5,7 +5,7 @@ Usage:
     python -m canvastekk_workflow_sdk probe <module_path> [--engine-url URL] [--json]
     python -m canvastekk_workflow_sdk survey <directory-or-file> [--json]
     python -m canvastekk_workflow_sdk registry-convergence --registry-base URL --invoke-base URL --slugs-file PATH
-    python -m canvastekk_workflow_sdk init [--agents-md] [--force]
+    python -m canvastekk_workflow_sdk init [--agents-md] [--force] [--only <skill>[,<skill>]]
 """
 
 from __future__ import annotations
@@ -516,33 +516,90 @@ def _get_bundled_skills_dir():
         sys.exit(1)
 
 
-def _init_skills(target_dir: Path, *, include_agents_md: bool = False, force: bool = False) -> None:
+def _bundled_skills(skills_src: Path) -> list[tuple[str, Path]]:
+    """List the installable bundled skills as ``(name, skill_dir)`` pairs, sorted by name.
+
+    A skill is installable when its directory holds a ``SKILL.md`` and the directory
+    name is a plain path segment. ``--only`` validation and the copy loop both read
+    this one list, so they cannot disagree about what is bundled.
+
+    Args:
+        skills_src: The bundled skills directory.
+    """
+    skills: list[tuple[str, Path]] = []
+    for skill_dir in sorted(skills_src.iterdir()):
+        if not skill_dir.is_dir():
+            continue
+        if not (skill_dir / "SKILL.md").exists():
+            continue
+
+        skill_name = skill_dir.name
+        if ".." in skill_name or "/" in skill_name or "\\" in skill_name:
+            continue
+
+        skills.append((skill_name, skill_dir))
+    return skills
+
+
+def _only_skills(args: list[str]) -> list[str] | None:
+    """Return the skill names passed as ``--only <skill>[,<skill>]``, or ``None`` without the flag.
+
+    Surrounding whitespace is stripped; blank and repeated names are dropped. A flag
+    that carries no skill name is a usage error (exit 2). Whether the names are bundled
+    is checked by :func:`_init_skills` before anything is copied.
+
+    Args:
+        args: The ``init`` command line after the command name.
+    """
+    raw = _flag_value(args, "--only")
+    if raw is None and "--only" not in args:
+        return None
+
+    names: list[str] = []
+    for name in (raw or "").split(","):
+        name = name.strip()
+        if name and name not in names:
+            names.append(name)
+    if not names or names[0].startswith("-"):
+        print("Error: --only requires a skill name (--only <skill>[,<skill>])", file=sys.stderr)
+        sys.exit(2)
+    return names
+
+
+def _init_skills(
+    target_dir: Path, *, include_agents_md: bool = False, force: bool = False, only: list[str] | None = None
+) -> None:
     """Copy bundled skill files into *target_dir*/.agents/skills/.
 
     Args:
         target_dir: Project root where .agents/ will be created.
         include_agents_md: Also write AGENTS.md in *target_dir*.
         force: Overwrite existing files without prompting.
+        only: Copy just these bundled skills (``--only``); ``None`` copies all of them.
+            An unknown name exits 2 before anything is copied.
     """
     with as_file(_get_bundled_skills_dir()) as skills_src:
         if not skills_src.is_dir():
             print("Error: bundled skills not found in package", file=sys.stderr)
             sys.exit(1)
 
+        skills = _bundled_skills(skills_src)
+        if only is not None:
+            bundled = {skill_name for skill_name, _ in skills}
+            unknown = [name for name in only if name not in bundled]
+            if unknown:
+                print(f"Error: unknown skill in --only: {', '.join(repr(name) for name in unknown)}", file=sys.stderr)
+                print(f"Bundled skills: {', '.join(sorted(bundled))}", file=sys.stderr)
+                sys.exit(2)
+
         skills_dest = target_dir / ".agents" / "skills"
         created: list[str] = []
         skipped: list[str] = []
 
-        for skill_dir in sorted(skills_src.iterdir()):
-            if not skill_dir.is_dir():
+        for skill_name, skill_dir in skills:
+            if only is not None and skill_name not in only:
                 continue
             src_file = skill_dir / "SKILL.md"
-            if not src_file.exists():
-                continue
-
-            skill_name = skill_dir.name
-            if ".." in skill_name or "/" in skill_name or "\\" in skill_name:
-                continue
 
             dest_file = skills_dest / skill_name / "SKILL.md"
             resolved = dest_file.resolve()
@@ -683,7 +740,7 @@ def main() -> None:
     Supports:
       ``validate <module:attribute> [--json]`` — validate a node manifest.
       ``survey <directory-or-file> [--json]`` — survey a registry's workflow input declarations.
-      ``init [--agents-md] [--force]`` — scaffold agent skills into your project (.agents/skills).
+      ``init [--agents-md] [--force] [--only <skill>[,<skill>]]`` — scaffold agent skills into your project (.agents/skills).
       ``--version`` — print SDK version.
       ``--help`` — print usage information.
     """
@@ -705,7 +762,8 @@ def main() -> None:
             "                                        [--staged S] [--dry-run] — drain retired slugs and assert staged presence"
         )
         print("  diff <old.json> <new.json> [--json]   Classify breaking changes between manifests")
-        print("  init [--agents-md] [--force]          Scaffold AI agent skills into your project")
+        print("  init [--agents-md] [--force] [--only <skill>[,<skill>]]")
+        print("                                        Scaffold AI agent skills into your project")
         print(
             "  verify <url> [--api-key KEY] [--timeout S] [--dry-run] [--protocol VERSION]\n"
             "                                        Probe a node's HTTP contract; "
@@ -716,6 +774,7 @@ def main() -> None:
         print("  --json         Output validation results as JSON")
         print("  --agents-md    Also create AGENTS.md with skill routing rules")
         print("  --force        Overwrite existing files")
+        print("  --only SKILL   Copy only the named bundled skill(s), comma-separated")
         print("  --version      Show SDK version")
         print("  --help         Show this help message")
         sys.exit(0)
@@ -789,7 +848,8 @@ def main() -> None:
     if args[0] == "init":
         include_agents_md = "--agents-md" in args
         force = "--force" in args
-        _init_skills(Path.cwd(), include_agents_md=include_agents_md, force=force)
+        only = _only_skills(args)
+        _init_skills(Path.cwd(), include_agents_md=include_agents_md, force=force, only=only)
         sys.exit(0)
 
     if args[0] not in ("validate", "probe"):
