@@ -640,6 +640,458 @@
         }
       },
       "expected": "{\"header\":{\"files\":[{\"file_id\":4101,\"priority\":0,\"sha256\":\"de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e\"},{\"file_id\":4102,\"priority\":1,\"sha256\":\"b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a\"}],\"frame\":{\"crs\":\"EPSG:3416\",\"files\":[{\"alignment\":{\"rotation\":[[1,0,0],[0,1,0],[0,0,1]],\"translation_m\":[0,0,0]},\"alignment_reason\":\"run_frame\",\"crs\":\"EPSG:3416\",\"unit_scale\":0.001},{\"alignment\":{\"rotation\":[[0,-1,0],[1,0,0],[0,0,1]],\"translation_m\":[3.2,-1.75,0]},\"alignment_reason\":\"georeferenced\",\"crs\":\"EPSG:3416\",\"unit_scale\":1}],\"length_unit\":\"m\",\"origin_m\":[12,-48.5,0]},\"schema\":\"ifc.reconciliation\",\"schema_version\":\"1.0.0\"},\"units\":[{\"copies\":[{\"action\":\"keep\",\"global_id\":\"3S1w52o6yaCizPjUg44o0x\",\"model_global_id\":\"3S1w52o6yaCizPjUg44o0x\",\"priority\":0,\"reason\":\"only_copy\",\"step_id\":412}],\"scope\":\"file\",\"step\":0,\"unit_id\":\"file:0\"},{\"copies\":[{\"action\":\"rename\",\"global_id\":\"0cv$1KFIE5ibG_ogsL3$0n\",\"kept_priority\":0,\"model_global_id\":\"2rB2ZbG1jF7wQm0YtQZxSL\",\"priority\":1,\"reason\":\"reissued\",\"step_id\":9031}],\"scope\":\"file\",\"step\":1,\"unit_id\":\"file:1\"},{\"copies\":[{\"action\":\"drop\",\"global_id\":\"04NKKpwhYhb7WslX4vzR8k\",\"kept_priority\":0,\"priority\":1,\"reason\":\"identical\",\"step_id\":77},{\"action\":\"rename\",\"global_id\":\"1njK_VQJ$0eF0pFXTCLGur\",\"kept_priority\":0,\"model_global_id\":\"0WNn1wHpjxN3cl6U7ivD5y\",\"priority\":1,\"reason\":\"class_mismatch\",\"step_id\":78}],\"scope\":\"across\",\"step\":1,\"unit_id\":\"step:1/across:0\"}]}"
+    },
+    {
+      "name": "clash_sorts_tiles_and_rounds_the_measures",
+      "why": "Penetration is rounded to 0.1 mm and overlap volume to 1e-12 m3. Tile ids set unit order; source and pair order stay as written.",
+      "document": {
+        "units": [
+          {
+            "unit_id": "step:1/within/tile:0",
+            "step": 1,
+            "scope": "within",
+            "clashes": []
+          },
+          {
+            "unit_id": "step:1/across:0/tile:0",
+            "step": 1,
+            "scope": "across",
+            "clashes": [
+              {
+                "elements": [
+                  {
+                    "priority": 0,
+                    "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+                    "step_id": 41
+                  },
+                  {
+                    "priority": 1,
+                    "global_id": "0jmMqzNrr1HQyFIbXfWr5H",
+                    "step_id": 41
+                  }
+                ],
+                "clash_type": "hard",
+                "intersection": "pierce",
+                "penetration_mm": 8.7499,
+                "overlap_volume_m3": 0.01234567890123,
+                "parallel": false
+              },
+              {
+                "elements": [
+                  {
+                    "priority": 0,
+                    "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+                    "step_id": 41
+                  },
+                  {
+                    "priority": 1,
+                    "global_id": "2rB2ZbG1jF7wQm0YtQZxSL",
+                    "step_id": 71
+                  }
+                ],
+                "clash_type": "hard",
+                "intersection": "contained",
+                "penetration_mm": null,
+                "overlap_volume_m3": 0.00123456789,
+                "parallel": true
+              }
+            ]
+          },
+          {
+            "unit_id": "step:0/within/tile:0",
+            "step": 0,
+            "scope": "within",
+            "clashes": [
+              {
+                "elements": [
+                  {
+                    "priority": 0,
+                    "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+                    "step_id": 41
+                  },
+                  {
+                    "priority": 0,
+                    "global_id": "0jmMqzNrr1HQyFIbXfWr5H",
+                    "step_id": 51
+                  }
+                ],
+                "clash_type": "hard",
+                "intersection": "protrusion",
+                "penetration_mm": 2.3,
+                "overlap_volume_m3": 0.012345678901,
+                "parallel": true
+              }
+            ]
+          }
+        ],
+        "header": {
+          "schema": "ifc.clash",
+          "schema_version": "1.0.0",
+          "files": [
+            {
+              "priority": 0,
+              "file_id": 4101,
+              "sha256": "de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e"
+            },
+            {
+              "priority": 1,
+              "file_id": 4102,
+              "sha256": "b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a"
+            }
+          ],
+          "frame": {
+            "length_unit": "m",
+            "origin_m": [
+              12.0,
+              -48.5,
+              0.0
+            ],
+            "crs": "EPSG:3416",
+            "files": [
+              {
+                "unit_scale": 0.001,
+                "crs": "EPSG:3416",
+                "alignment": {
+                  "rotation": [
+                    [
+                      1.0,
+                      0.0,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      1.0,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      0.0,
+                      1.0
+                    ]
+                  ],
+                  "translation_m": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                },
+                "alignment_reason": "run_frame"
+              },
+              {
+                "unit_scale": 1.0,
+                "crs": "EPSG:3416",
+                "alignment": {
+                  "rotation": [
+                    [
+                      0.0,
+                      -1.0,
+                      0.0
+                    ],
+                    [
+                      1.0,
+                      0.0,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      0.0,
+                      1.0
+                    ]
+                  ],
+                  "translation_m": [
+                    3.2,
+                    -1.75,
+                    0.0
+                  ]
+                },
+                "alignment_reason": "georeferenced"
+              }
+            ]
+          }
+        }
+      },
+      "expected": "{\"header\":{\"files\":[{\"file_id\":4101,\"priority\":0,\"sha256\":\"de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e\"},{\"file_id\":4102,\"priority\":1,\"sha256\":\"b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a\"}],\"frame\":{\"crs\":\"EPSG:3416\",\"files\":[{\"alignment\":{\"rotation\":[[1,0,0],[0,1,0],[0,0,1]],\"translation_m\":[0,0,0]},\"alignment_reason\":\"run_frame\",\"crs\":\"EPSG:3416\",\"unit_scale\":0.001},{\"alignment\":{\"rotation\":[[0,-1,0],[1,0,0],[0,0,1]],\"translation_m\":[3.2,-1.75,0]},\"alignment_reason\":\"georeferenced\",\"crs\":\"EPSG:3416\",\"unit_scale\":1}],\"length_unit\":\"m\",\"origin_m\":[12,-48.5,0]},\"schema\":\"ifc.clash\",\"schema_version\":\"1.0.0\"},\"units\":[{\"clashes\":[{\"clash_type\":\"hard\",\"elements\":[{\"global_id\":\"2BD2G4daFN_YHeZA5WsQJZ\",\"priority\":0,\"step_id\":41},{\"global_id\":\"0jmMqzNrr1HQyFIbXfWr5H\",\"priority\":0,\"step_id\":51}],\"intersection\":\"protrusion\",\"overlap_volume_m3\":0.012345678901,\"parallel\":true,\"penetration_mm\":2.3}],\"scope\":\"within\",\"step\":0,\"unit_id\":\"step:0/within/tile:0\"},{\"clashes\":[{\"clash_type\":\"hard\",\"elements\":[{\"global_id\":\"2BD2G4daFN_YHeZA5WsQJZ\",\"priority\":0,\"step_id\":41},{\"global_id\":\"0jmMqzNrr1HQyFIbXfWr5H\",\"priority\":1,\"step_id\":41}],\"intersection\":\"pierce\",\"overlap_volume_m3\":0.012345678901,\"parallel\":false,\"penetration_mm\":8.7},{\"clash_type\":\"hard\",\"elements\":[{\"global_id\":\"2BD2G4daFN_YHeZA5WsQJZ\",\"priority\":0,\"step_id\":41},{\"global_id\":\"2rB2ZbG1jF7wQm0YtQZxSL\",\"priority\":1,\"step_id\":71}],\"intersection\":\"contained\",\"overlap_volume_m3\":0.00123456789,\"parallel\":true,\"penetration_mm\":null}],\"scope\":\"across\",\"step\":1,\"unit_id\":\"step:1/across:0/tile:0\"},{\"clashes\":[],\"scope\":\"within\",\"step\":1,\"unit_id\":\"step:1/within/tile:0\"}]}"
+    },
+    {
+      "name": "element_index_rounds_lengths_and_preserves_directions",
+      "why": "Run-frame vectors and volumes round by their unit suffixes. Oriented-box axes and the principal direction keep their original precision.",
+      "document": {
+        "units": [
+          {
+            "unit_id": "file:1",
+            "step": 1,
+            "scope": "file",
+            "guid_inventory": [],
+            "elements": [],
+            "exclusion_relationships": []
+          },
+          {
+            "unit_id": "file:0",
+            "step": 0,
+            "scope": "file",
+            "guid_inventory": [
+              {
+                "global_id": "3S1w52o6yaCizPjUg44o0x",
+                "step_id": 12,
+                "ifc_class": "IfcBuildingStorey"
+              },
+              {
+                "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+                "step_id": 41,
+                "ifc_class": "IfcWall"
+              },
+              {
+                "global_id": "0jmMqzNrr1HQyFIbXfWr5H",
+                "step_id": 51,
+                "ifc_class": "IfcDuctSegment"
+              },
+              {
+                "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+                "step_id": 52,
+                "ifc_class": "IfcBuildingElementProxy"
+              },
+              {
+                "global_id": "2rB2ZbG1jF7wQm0YtQZxSL",
+                "step_id": 59,
+                "ifc_class": "IfcOpeningElement"
+              }
+            ],
+            "elements": [
+              {
+                "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+                "step_id": 41,
+                "ifc_class": "IfcWall",
+                "tag": "W-01",
+                "storey_global_id": "3S1w52o6yaCizPjUg44o0x",
+                "geometry": {
+                  "aabb_min_m": [
+                    -1.000144,
+                    0,
+                    2
+                  ],
+                  "aabb_max_m": [
+                    1.2,
+                    3,
+                    5
+                  ],
+                  "centroid_m": [
+                    0.1,
+                    1.5,
+                    3.5
+                  ],
+                  "obb_center_m": [
+                    0.1,
+                    1.5,
+                    3.5
+                  ],
+                  "obb_axes": [
+                    [
+                      0.7071067811865476,
+                      -0.7071067811865476,
+                      0
+                    ],
+                    [
+                      0.7071067811865476,
+                      0.7071067811865476,
+                      0
+                    ],
+                    [
+                      0,
+                      0,
+                      1
+                    ]
+                  ],
+                  "obb_half_m": [
+                    1.5,
+                    0.1,
+                    1.4
+                  ],
+                  "principal_axis": [
+                    0.7071067811865476,
+                    0.7071067811865476,
+                    0
+                  ],
+                  "volume_m3": 0.12345678901234,
+                  "closed": true
+                },
+                "shape_fingerprint": "wall-shape",
+                "property_fingerprint": "wall-properties",
+                "trade": "architecture",
+                "trade_source": "class_map"
+              },
+              {
+                "global_id": "0jmMqzNrr1HQyFIbXfWr5H",
+                "step_id": 51,
+                "ifc_class": "IfcDuctSegment",
+                "tag": null,
+                "storey_global_id": "3S1w52o6yaCizPjUg44o0x",
+                "geometry": {
+                  "aabb_min_m": [
+                    -1.000144,
+                    0,
+                    2
+                  ],
+                  "aabb_max_m": [
+                    1.2,
+                    3,
+                    5
+                  ],
+                  "centroid_m": [
+                    0.1,
+                    1.5,
+                    3.5
+                  ],
+                  "obb_center_m": [
+                    0.1,
+                    1.5,
+                    3.5
+                  ],
+                  "obb_axes": [
+                    [
+                      0.6,
+                      -0.8,
+                      0
+                    ],
+                    [
+                      0.8,
+                      0.6,
+                      0
+                    ],
+                    [
+                      0,
+                      0,
+                      1
+                    ]
+                  ],
+                  "obb_half_m": [
+                    1.4,
+                    0.1,
+                    1.5
+                  ],
+                  "principal_axis": [
+                    0,
+                    0,
+                    1
+                  ],
+                  "volume_m3": null,
+                  "closed": false
+                },
+                "shape_fingerprint": "duct-shape",
+                "property_fingerprint": "duct-properties",
+                "trade": "mechanical-services",
+                "trade_source": "file_trades"
+              },
+              {
+                "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+                "step_id": 52,
+                "ifc_class": "IfcBuildingElementProxy",
+                "tag": null,
+                "storey_global_id": null,
+                "geometry": null,
+                "shape_fingerprint": null,
+                "property_fingerprint": "proxy-properties",
+                "trade": null,
+                "trade_source": "undecided"
+              }
+            ],
+            "exclusion_relationships": [
+              {
+                "step_ids": [
+                  41,
+                  59
+                ],
+                "ifc_class": "IfcRelVoidsElement"
+              }
+            ]
+          }
+        ],
+        "header": {
+          "schema": "ifc.element_index",
+          "schema_version": "1.0.0",
+          "files": [
+            {
+              "priority": 0,
+              "file_id": 4101,
+              "sha256": "de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e"
+            },
+            {
+              "priority": 1,
+              "file_id": 4102,
+              "sha256": "b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a"
+            }
+          ],
+          "frame": {
+            "length_unit": "m",
+            "origin_m": [
+              12.0,
+              -48.5,
+              0.0
+            ],
+            "crs": "EPSG:3416",
+            "files": [
+              {
+                "unit_scale": 0.001,
+                "crs": "EPSG:3416",
+                "alignment": {
+                  "rotation": [
+                    [
+                      1.0,
+                      0.0,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      1.0,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      0.0,
+                      1.0
+                    ]
+                  ],
+                  "translation_m": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                },
+                "alignment_reason": "run_frame"
+              },
+              {
+                "unit_scale": 1.0,
+                "crs": "EPSG:3416",
+                "alignment": {
+                  "rotation": [
+                    [
+                      0.0,
+                      -1.0,
+                      0.0
+                    ],
+                    [
+                      1.0,
+                      0.0,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      0.0,
+                      1.0
+                    ]
+                  ],
+                  "translation_m": [
+                    3.2,
+                    -1.75,
+                    0.0
+                  ]
+                },
+                "alignment_reason": "georeferenced"
+              }
+            ]
+          }
+        }
+      },
+      "expected": "{\"header\":{\"files\":[{\"file_id\":4101,\"priority\":0,\"sha256\":\"de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e\"},{\"file_id\":4102,\"priority\":1,\"sha256\":\"b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a\"}],\"frame\":{\"crs\":\"EPSG:3416\",\"files\":[{\"alignment\":{\"rotation\":[[1,0,0],[0,1,0],[0,0,1]],\"translation_m\":[0,0,0]},\"alignment_reason\":\"run_frame\",\"crs\":\"EPSG:3416\",\"unit_scale\":0.001},{\"alignment\":{\"rotation\":[[0,-1,0],[1,0,0],[0,0,1]],\"translation_m\":[3.2,-1.75,0]},\"alignment_reason\":\"georeferenced\",\"crs\":\"EPSG:3416\",\"unit_scale\":1}],\"length_unit\":\"m\",\"origin_m\":[12,-48.5,0]},\"schema\":\"ifc.element_index\",\"schema_version\":\"1.0.0\"},\"units\":[{\"elements\":[{\"geometry\":{\"aabb_max_m\":[1.2,3,5],\"aabb_min_m\":[-1.0001,0,2],\"centroid_m\":[0.1,1.5,3.5],\"closed\":true,\"obb_axes\":[[0.7071067811865476,-0.7071067811865476,0],[0.7071067811865476,0.7071067811865476,0],[0,0,1]],\"obb_center_m\":[0.1,1.5,3.5],\"obb_half_m\":[1.5,0.1,1.4],\"principal_axis\":[0.7071067811865476,0.7071067811865476,0],\"volume_m3\":0.123456789012},\"global_id\":\"2BD2G4daFN_YHeZA5WsQJZ\",\"ifc_class\":\"IfcWall\",\"property_fingerprint\":\"wall-properties\",\"shape_fingerprint\":\"wall-shape\",\"step_id\":41,\"storey_global_id\":\"3S1w52o6yaCizPjUg44o0x\",\"tag\":\"W-01\",\"trade\":\"architecture\",\"trade_source\":\"class_map\"},{\"geometry\":{\"aabb_max_m\":[1.2,3,5],\"aabb_min_m\":[-1.0001,0,2],\"centroid_m\":[0.1,1.5,3.5],\"closed\":false,\"obb_axes\":[[0.6,-0.8,0],[0.8,0.6,0],[0,0,1]],\"obb_center_m\":[0.1,1.5,3.5],\"obb_half_m\":[1.4,0.1,1.5],\"principal_axis\":[0,0,1],\"volume_m3\":null},\"global_id\":\"0jmMqzNrr1HQyFIbXfWr5H\",\"ifc_class\":\"IfcDuctSegment\",\"property_fingerprint\":\"duct-properties\",\"shape_fingerprint\":\"duct-shape\",\"step_id\":51,\"storey_global_id\":\"3S1w52o6yaCizPjUg44o0x\",\"tag\":null,\"trade\":\"mechanical-services\",\"trade_source\":\"file_trades\"},{\"geometry\":null,\"global_id\":\"2BD2G4daFN_YHeZA5WsQJZ\",\"ifc_class\":\"IfcBuildingElementProxy\",\"property_fingerprint\":\"proxy-properties\",\"shape_fingerprint\":null,\"step_id\":52,\"storey_global_id\":null,\"tag\":null,\"trade\":null,\"trade_source\":\"undecided\"}],\"exclusion_relationships\":[{\"ifc_class\":\"IfcRelVoidsElement\",\"step_ids\":[41,59]}],\"guid_inventory\":[{\"global_id\":\"3S1w52o6yaCizPjUg44o0x\",\"ifc_class\":\"IfcBuildingStorey\",\"step_id\":12},{\"global_id\":\"2BD2G4daFN_YHeZA5WsQJZ\",\"ifc_class\":\"IfcWall\",\"step_id\":41},{\"global_id\":\"0jmMqzNrr1HQyFIbXfWr5H\",\"ifc_class\":\"IfcDuctSegment\",\"step_id\":51},{\"global_id\":\"2BD2G4daFN_YHeZA5WsQJZ\",\"ifc_class\":\"IfcBuildingElementProxy\",\"step_id\":52},{\"global_id\":\"2rB2ZbG1jF7wQm0YtQZxSL\",\"ifc_class\":\"IfcOpeningElement\",\"step_id\":59}],\"scope\":\"file\",\"step\":0,\"unit_id\":\"file:0\"},{\"elements\":[],\"exclusion_relationships\":[],\"guid_inventory\":[],\"scope\":\"file\",\"step\":1,\"unit_id\":\"file:1\"}]}"
     }
   ]
 }

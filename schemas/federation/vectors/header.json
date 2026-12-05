@@ -771,6 +771,448 @@
         }
       ]
     },
+    "ifc.clash": {
+      "header": {
+        "schema": "ifc.clash",
+        "schema_version": "1.0.0",
+        "files": [
+          {
+            "priority": 0,
+            "file_id": 4101,
+            "sha256": "de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e"
+          },
+          {
+            "priority": 1,
+            "file_id": 4102,
+            "sha256": "b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a"
+          }
+        ],
+        "frame": {
+          "length_unit": "m",
+          "origin_m": [
+            12.0,
+            -48.5,
+            0.0
+          ],
+          "crs": "EPSG:3416",
+          "files": [
+            {
+              "unit_scale": 0.001,
+              "crs": "EPSG:3416",
+              "alignment": {
+                "rotation": [
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation_m": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "alignment_reason": "run_frame"
+            },
+            {
+              "unit_scale": 1.0,
+              "crs": "EPSG:3416",
+              "alignment": {
+                "rotation": [
+                  [
+                    0.0,
+                    -1.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation_m": [
+                  3.2,
+                  -1.75,
+                  0.0
+                ]
+              },
+              "alignment_reason": "georeferenced"
+            }
+          ]
+        }
+      },
+      "units": [
+        {
+          "unit_id": "step:0/within/tile:0",
+          "step": 0,
+          "scope": "within",
+          "clashes": [
+            {
+              "elements": [
+                {
+                  "priority": 0,
+                  "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+                  "step_id": 41
+                },
+                {
+                  "priority": 0,
+                  "global_id": "0jmMqzNrr1HQyFIbXfWr5H",
+                  "step_id": 51
+                }
+              ],
+              "clash_type": "hard",
+              "intersection": "protrusion",
+              "penetration_mm": 2.3,
+              "overlap_volume_m3": 0.012345678901,
+              "parallel": true
+            }
+          ]
+        },
+        {
+          "unit_id": "step:1/across:0/tile:0",
+          "step": 1,
+          "scope": "across",
+          "clashes": [
+            {
+              "elements": [
+                {
+                  "priority": 0,
+                  "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+                  "step_id": 41
+                },
+                {
+                  "priority": 1,
+                  "global_id": "0jmMqzNrr1HQyFIbXfWr5H",
+                  "step_id": 41
+                }
+              ],
+              "clash_type": "hard",
+              "intersection": "pierce",
+              "penetration_mm": 8.7,
+              "overlap_volume_m3": 0.012345678901,
+              "parallel": false
+            },
+            {
+              "elements": [
+                {
+                  "priority": 0,
+                  "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+                  "step_id": 41
+                },
+                {
+                  "priority": 1,
+                  "global_id": "2rB2ZbG1jF7wQm0YtQZxSL",
+                  "step_id": 71
+                }
+              ],
+              "clash_type": "hard",
+              "intersection": "contained",
+              "penetration_mm": null,
+              "overlap_volume_m3": 0.00123456789,
+              "parallel": true
+            }
+          ]
+        },
+        {
+          "unit_id": "step:1/within/tile:0",
+          "step": 1,
+          "scope": "within",
+          "clashes": []
+        }
+      ]
+    },
+    "ifc.element_index": {
+      "header": {
+        "schema": "ifc.element_index",
+        "schema_version": "1.0.0",
+        "files": [
+          {
+            "priority": 0,
+            "file_id": 4101,
+            "sha256": "de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e"
+          },
+          {
+            "priority": 1,
+            "file_id": 4102,
+            "sha256": "b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a"
+          }
+        ],
+        "frame": {
+          "length_unit": "m",
+          "origin_m": [
+            12.0,
+            -48.5,
+            0.0
+          ],
+          "crs": "EPSG:3416",
+          "files": [
+            {
+              "unit_scale": 0.001,
+              "crs": "EPSG:3416",
+              "alignment": {
+                "rotation": [
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation_m": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "alignment_reason": "run_frame"
+            },
+            {
+              "unit_scale": 1.0,
+              "crs": "EPSG:3416",
+              "alignment": {
+                "rotation": [
+                  [
+                    0.0,
+                    -1.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation_m": [
+                  3.2,
+                  -1.75,
+                  0.0
+                ]
+              },
+              "alignment_reason": "georeferenced"
+            }
+          ]
+        }
+      },
+      "units": [
+        {
+          "unit_id": "file:0",
+          "step": 0,
+          "scope": "file",
+          "guid_inventory": [
+            {
+              "global_id": "3S1w52o6yaCizPjUg44o0x",
+              "step_id": 12,
+              "ifc_class": "IfcBuildingStorey"
+            },
+            {
+              "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+              "step_id": 41,
+              "ifc_class": "IfcWall"
+            },
+            {
+              "global_id": "0jmMqzNrr1HQyFIbXfWr5H",
+              "step_id": 51,
+              "ifc_class": "IfcDuctSegment"
+            },
+            {
+              "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+              "step_id": 52,
+              "ifc_class": "IfcBuildingElementProxy"
+            },
+            {
+              "global_id": "2rB2ZbG1jF7wQm0YtQZxSL",
+              "step_id": 59,
+              "ifc_class": "IfcOpeningElement"
+            }
+          ],
+          "elements": [
+            {
+              "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+              "step_id": 41,
+              "ifc_class": "IfcWall",
+              "tag": "W-01",
+              "storey_global_id": "3S1w52o6yaCizPjUg44o0x",
+              "geometry": {
+                "aabb_min_m": [
+                  -1.0001,
+                  0,
+                  2
+                ],
+                "aabb_max_m": [
+                  1.2,
+                  3,
+                  5
+                ],
+                "centroid_m": [
+                  0.1,
+                  1.5,
+                  3.5
+                ],
+                "obb_center_m": [
+                  0.1,
+                  1.5,
+                  3.5
+                ],
+                "obb_axes": [
+                  [
+                    0.6,
+                    -0.8,
+                    0
+                  ],
+                  [
+                    0.8,
+                    0.6,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ],
+                "obb_half_m": [
+                  1.4,
+                  0.1,
+                  1.5
+                ],
+                "principal_axis": [
+                  0,
+                  0,
+                  1
+                ],
+                "volume_m3": 0.123456789012,
+                "closed": true
+              },
+              "shape_fingerprint": "wall-shape",
+              "property_fingerprint": "wall-properties",
+              "trade": "architecture",
+              "trade_source": "class_map"
+            },
+            {
+              "global_id": "0jmMqzNrr1HQyFIbXfWr5H",
+              "step_id": 51,
+              "ifc_class": "IfcDuctSegment",
+              "tag": null,
+              "storey_global_id": "3S1w52o6yaCizPjUg44o0x",
+              "geometry": {
+                "aabb_min_m": [
+                  -1.0001,
+                  0,
+                  2
+                ],
+                "aabb_max_m": [
+                  1.2,
+                  3,
+                  5
+                ],
+                "centroid_m": [
+                  0.1,
+                  1.5,
+                  3.5
+                ],
+                "obb_center_m": [
+                  0.1,
+                  1.5,
+                  3.5
+                ],
+                "obb_axes": [
+                  [
+                    0.6,
+                    -0.8,
+                    0
+                  ],
+                  [
+                    0.8,
+                    0.6,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ],
+                "obb_half_m": [
+                  1.4,
+                  0.1,
+                  1.5
+                ],
+                "principal_axis": [
+                  0,
+                  0,
+                  1
+                ],
+                "volume_m3": null,
+                "closed": false
+              },
+              "shape_fingerprint": "duct-shape",
+              "property_fingerprint": "duct-properties",
+              "trade": "mechanical-services",
+              "trade_source": "file_trades"
+            },
+            {
+              "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+              "step_id": 52,
+              "ifc_class": "IfcBuildingElementProxy",
+              "tag": null,
+              "storey_global_id": null,
+              "geometry": null,
+              "shape_fingerprint": null,
+              "property_fingerprint": "proxy-properties",
+              "trade": null,
+              "trade_source": "undecided"
+            }
+          ],
+          "exclusion_relationships": [
+            {
+              "step_ids": [
+                41,
+                59
+              ],
+              "ifc_class": "IfcRelVoidsElement"
+            }
+          ]
+        },
+        {
+          "unit_id": "file:1",
+          "step": 1,
+          "scope": "file",
+          "guid_inventory": [],
+          "elements": [],
+          "exclusion_relationships": []
+        }
+      ]
+    },
     "ifc.reconciliation": {
       "header": {
         "schema": "ifc.reconciliation",
@@ -1308,28 +1750,53 @@
     {
       "name": "unit_listed_twice",
       "copy_to_end": "units/0",
-      "path": "units/3/unit_id"
+      "path": "units/3/unit_id",
+      "bases": [
+        "ifc.preflight",
+        "ifc.identity_matches",
+        "ifc.merge_plan",
+        "ifc.property_diff",
+        "ifc.geometry_diff",
+        "ifc.reconciliation",
+        "ifc.clash"
+      ]
     },
     {
       "name": "unit_id_not_a_unit",
       "set": {
-        "units/@across/unit_id": "level:1"
+        "units/@last/unit_id": "level:1"
       },
-      "path": "units/@across/unit_id"
+      "path": "units/@last/unit_id"
     },
     {
       "name": "unit_id_leading_zero",
       "set": {
         "units/@across/unit_id": "step:01/across:0"
       },
-      "path": "units/@across/unit_id"
+      "path": "units/@across/unit_id",
+      "bases": [
+        "ifc.preflight",
+        "ifc.identity_matches",
+        "ifc.merge_plan",
+        "ifc.property_diff",
+        "ifc.geometry_diff",
+        "ifc.reconciliation"
+      ]
     },
     {
       "name": "unit_id_with_a_trailing_newline",
       "set": {
         "units/@across/unit_id": "step:1/across:0\n"
       },
-      "path": "units/@across/unit_id"
+      "path": "units/@across/unit_id",
+      "bases": [
+        "ifc.preflight",
+        "ifc.identity_matches",
+        "ifc.merge_plan",
+        "ifc.property_diff",
+        "ifc.geometry_diff",
+        "ifc.reconciliation"
+      ]
     },
     {
       "name": "unit_names_a_file_beyond_the_header",
@@ -1358,19 +1825,21 @@
       "bases": [
         "ifc.preflight",
         "ifc.merge_plan",
-        "ifc.reconciliation"
+        "ifc.reconciliation",
+        "ifc.element_index"
       ],
       "set": {
-        "units/@across/scope": "within"
+        "units/@last/scope": "within"
       },
-      "path": "units/@across/scope"
+      "path": "units/@last/scope"
     },
     {
       "name": "file_scope_in_an_artifact_without_file_units",
       "bases": [
         "ifc.identity_matches",
         "ifc.property_diff",
-        "ifc.geometry_diff"
+        "ifc.geometry_diff",
+        "ifc.clash"
       ],
       "set": {
         "units/@across/scope": "file"
@@ -1801,6 +2270,400 @@
         "units/1/copies": [],
         "units/@across/copies": []
       }
+    },
+    {
+      "name": "element_index_unit_listed_twice",
+      "bases": [
+        "ifc.element_index"
+      ],
+      "copy_to_end": "units/0",
+      "path": "units/2/unit_id"
+    },
+    {
+      "name": "element_index_file_with_leading_zero",
+      "bases": [
+        "ifc.element_index"
+      ],
+      "set": {
+        "units/@last/unit_id": "file:01"
+      },
+      "path": "units/@last/unit_id"
+    },
+    {
+      "name": "element_index_file_with_trailing_newline",
+      "bases": [
+        "ifc.element_index"
+      ],
+      "set": {
+        "units/@last/unit_id": "file:1\n"
+      },
+      "path": "units/@last/unit_id"
+    },
+    {
+      "name": "element_index_file_with_a_tile",
+      "bases": [
+        "ifc.element_index"
+      ],
+      "set": {
+        "units/@last/unit_id": "step:1/within/tile:0"
+      },
+      "path": "units/@last/unit_id"
+    },
+    {
+      "name": "element_index_missing_inventory",
+      "bases": [
+        "ifc.element_index"
+      ],
+      "remove": [
+        "units/0/guid_inventory"
+      ],
+      "path": "units/0/guid_inventory"
+    },
+    {
+      "name": "element_index_invalid_inventory_step",
+      "bases": [
+        "ifc.element_index"
+      ],
+      "set": {
+        "units/0/guid_inventory/0/step_id": 0
+      },
+      "path": "units/0/guid_inventory/0/step_id"
+    },
+    {
+      "name": "element_index_invalid_storey_id",
+      "bases": [
+        "ifc.element_index"
+      ],
+      "set": {
+        "units/0/elements/0/storey_global_id": "short"
+      },
+      "path": "units/0/elements/0/storey_global_id"
+    },
+    {
+      "name": "element_index_aabb_not_xyz",
+      "bases": [
+        "ifc.element_index"
+      ],
+      "set": {
+        "units/0/elements/0/geometry/aabb_min_m": [
+          1,
+          2
+        ]
+      },
+      "path": "units/0/elements/0/geometry/aabb_min_m"
+    },
+    {
+      "name": "element_index_obb_axes_not_3x3",
+      "bases": [
+        "ifc.element_index"
+      ],
+      "set": {
+        "units/0/elements/0/geometry/obb_axes": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ]
+        ]
+      },
+      "path": "units/0/elements/0/geometry/obb_axes"
+    },
+    {
+      "name": "element_index_negative_half_extent",
+      "bases": [
+        "ifc.element_index"
+      ],
+      "set": {
+        "units/0/elements/0/geometry/obb_half_m/2": -0.1
+      },
+      "path": "units/0/elements/0/geometry/obb_half_m/2"
+    },
+    {
+      "name": "element_index_open_mesh_with_volume",
+      "bases": [
+        "ifc.element_index"
+      ],
+      "set": {
+        "units/0/elements/1/geometry/volume_m3": 1.2
+      },
+      "path": "units/0/elements/1/geometry/volume_m3"
+    },
+    {
+      "name": "element_index_closed_mesh_without_volume",
+      "bases": [
+        "ifc.element_index"
+      ],
+      "set": {
+        "units/0/elements/0/geometry/volume_m3": null
+      },
+      "path": "units/0/elements/0/geometry/volume_m3"
+    },
+    {
+      "name": "element_index_undecided_with_trade",
+      "bases": [
+        "ifc.element_index"
+      ],
+      "set": {
+        "units/0/elements/2/trade": "structure"
+      },
+      "path": "units/0/elements/2/trade"
+    },
+    {
+      "name": "element_index_assigned_without_trade",
+      "bases": [
+        "ifc.element_index"
+      ],
+      "set": {
+        "units/0/elements/0/trade": null
+      },
+      "path": "units/0/elements/0/trade"
+    },
+    {
+      "name": "element_index_unknown_exclusion",
+      "bases": [
+        "ifc.element_index"
+      ],
+      "set": {
+        "units/0/exclusion_relationships/0/ifc_class": "IfcRelAssignsToGroup"
+      },
+      "path": "units/0/exclusion_relationships/0/ifc_class"
+    },
+    {
+      "name": "element_index_reserved_units_in_geometry",
+      "bases": [
+        "ifc.element_index"
+      ],
+      "set": {
+        "units/0/elements/0/geometry/units": []
+      },
+      "path": "units/0/elements/0/geometry/units"
+    },
+    {
+      "name": "clash_missing_tile",
+      "bases": [
+        "ifc.clash"
+      ],
+      "set": {
+        "units/@across/unit_id": "step:1/across:0"
+      },
+      "path": "units/@across/unit_id"
+    },
+    {
+      "name": "clash_tile_with_leading_zero",
+      "bases": [
+        "ifc.clash"
+      ],
+      "set": {
+        "units/@across/unit_id": "step:1/across:0/tile:00"
+      },
+      "path": "units/@across/unit_id"
+    },
+    {
+      "name": "clash_tile_with_trailing_newline",
+      "bases": [
+        "ifc.clash"
+      ],
+      "set": {
+        "units/@across/unit_id": "step:1/across:0/tile:0\n"
+      },
+      "path": "units/@across/unit_id"
+    },
+    {
+      "name": "clash_across_unit_names_a_file_not_earlier",
+      "bases": [
+        "ifc.clash"
+      ],
+      "set": {
+        "units/@across/unit_id": "step:1/across:1/tile:0"
+      },
+      "path": "units/@across/unit_id"
+    },
+    {
+      "name": "clash_within_unit_id_in_across_scope",
+      "bases": [
+        "ifc.clash"
+      ],
+      "set": {
+        "units/@across/unit_id": "step:1/within/tile:0"
+      },
+      "path": "units/@across/unit_id"
+    },
+    {
+      "name": "clash_missing_facts",
+      "bases": [
+        "ifc.clash"
+      ],
+      "remove": [
+        "units/@across/clashes"
+      ],
+      "path": "units/@across/clashes"
+    },
+    {
+      "name": "clash_too_few_elements",
+      "bases": [
+        "ifc.clash"
+      ],
+      "set": {
+        "units/@across/clashes/0/elements": [
+          {
+            "priority": 0,
+            "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+            "step_id": 41
+          }
+        ]
+      },
+      "path": "units/@across/clashes/0/elements"
+    },
+    {
+      "name": "clash_too_many_elements",
+      "bases": [
+        "ifc.clash"
+      ],
+      "set": {
+        "units/@across/clashes/0/elements": [
+          {
+            "priority": 0,
+            "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+            "step_id": 41
+          },
+          {
+            "priority": 1,
+            "global_id": "0jmMqzNrr1HQyFIbXfWr5H",
+            "step_id": 51
+          },
+          {
+            "priority": 1,
+            "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+            "step_id": 52
+          }
+        ]
+      },
+      "path": "units/@across/clashes/0/elements"
+    },
+    {
+      "name": "clash_missing_source_priority",
+      "bases": [
+        "ifc.clash"
+      ],
+      "remove": [
+        "units/@across/clashes/0/elements/1/priority"
+      ],
+      "path": "units/@across/clashes/0/elements/1/priority"
+    },
+    {
+      "name": "clash_missing_source_global_id",
+      "bases": [
+        "ifc.clash"
+      ],
+      "remove": [
+        "units/@across/clashes/0/elements/1/global_id"
+      ],
+      "path": "units/@across/clashes/0/elements/1/global_id"
+    },
+    {
+      "name": "clash_across_with_wrong_earlier_source",
+      "bases": [
+        "ifc.clash"
+      ],
+      "set": {
+        "units/@across/clashes/0/elements/0/priority": 1
+      },
+      "path": "units/@across/clashes/0/elements/0/priority"
+    },
+    {
+      "name": "clash_across_with_source_outside_header",
+      "bases": [
+        "ifc.clash"
+      ],
+      "set": {
+        "units/@across/clashes/0/elements/1/priority": 9
+      },
+      "path": "units/@across/clashes/0/elements/1/priority"
+    },
+    {
+      "name": "clash_within_with_different_source",
+      "bases": [
+        "ifc.clash"
+      ],
+      "set": {
+        "units/@within/clashes/0/elements/1/priority": 1
+      },
+      "path": "units/@within/clashes/0/elements/1/priority"
+    },
+    {
+      "name": "clash_v1_refuses_clearance",
+      "bases": [
+        "ifc.clash"
+      ],
+      "set": {
+        "units/@across/clashes/0/clash_type": "clearance"
+      },
+      "path": "units/@across/clashes/0/clash_type"
+    },
+    {
+      "name": "clash_v1_refuses_trade_scope_as_type",
+      "bases": [
+        "ifc.clash"
+      ],
+      "set": {
+        "units/@across/clashes/0/clash_type": "cross_trade"
+      },
+      "path": "units/@across/clashes/0/clash_type"
+    },
+    {
+      "name": "clash_trade_scope_is_a_filter",
+      "bases": [
+        "ifc.clash"
+      ],
+      "set": {
+        "units/@across/clashes/0/trade_scope": "cross_trade"
+      },
+      "path": "units/@across/clashes/0/trade_scope"
+    },
+    {
+      "name": "clash_intersection_unknown",
+      "bases": [
+        "ifc.clash"
+      ],
+      "set": {
+        "units/@across/clashes/0/intersection": "touching"
+      },
+      "path": "units/@across/clashes/0/intersection"
+    },
+    {
+      "name": "clash_crossing_without_penetration",
+      "bases": [
+        "ifc.clash"
+      ],
+      "set": {
+        "units/@across/clashes/0/penetration_mm": null
+      },
+      "path": "units/@across/clashes/0/penetration_mm"
+    },
+    {
+      "name": "clash_negative_penetration",
+      "bases": [
+        "ifc.clash"
+      ],
+      "set": {
+        "units/@across/clashes/0/penetration_mm": -0.1
+      },
+      "path": "units/@across/clashes/0/penetration_mm"
+    },
+    {
+      "name": "clash_negative_overlap",
+      "bases": [
+        "ifc.clash"
+      ],
+      "set": {
+        "units/@across/clashes/0/overlap_volume_m3": -0.001
+      },
+      "path": "units/@across/clashes/0/overlap_volume_m3"
     }
   ]
 }

@@ -7,8 +7,8 @@
 
 ## Acceptance Criteria
 
-- [ ] Both schemas validate the design §5.5 and §5.8 facts.
-- [ ] Header fixtures pass in both languages.
+- [x] Both schemas validate the design §5.5 and §5.8 facts.
+- [x] Header fixtures pass in both languages.
 - [ ] Minor version bump of the SDK.
     - The pipeline owner applies `minor,release` to the PR for the post-merge bump. No package version or changelog edit on this branch.
 
@@ -30,22 +30,26 @@
 
 The contract, copies, registrations and shared tests land together so the shipped-label and schema-copy guards pass at the commit boundary.
 
-- [ ] **1.1** Define the two standalone 1.0.0 schemas with the unchanged shared definitions.
+- [x] **1.1** Define the two standalone 1.0.0 schemas with the unchanged shared definitions.
     — **Why:** The index can spare other nodes re-extracting element facts; the clash check needs measurements and both source elements to report a useful finding.
     — **Done when:** Draft-07 validators accept a file unit with the inventory, element records, trades and exclusions, and tiled within/across units with hard clash facts; malformed geometry, attribution, clash types and scopes are refused.
     — **Consumers affected:** Both package mirrors; IFC service-app #854.
-- [ ] **1.2** Mirror the canonical schemas into both SDKs.
+    — **Done:** Both draft-07 schemas embed the shared definitions unchanged and pass strict Ajv compilation, Python schema checks and the shared positive and negative cases; files: `schemas/federation/ifc.element_index/1.0.0.json`, `schemas/federation/ifc.clash/1.0.0.json`; fixes: keep missing-mesh `geometry: null` valid when applying the open-volume rule.
+- [x] **1.2** Mirror the canonical schemas into both SDKs.
     — **Why:** Installed readers validate against the same bytes as the published schemas.
     — **Done when:** Both copies of each schema pass the existing byte-parity guard and are accessible from the installed packages.
     — **Consumers affected:** Python wheel and TypeScript package users.
-- [ ] **1.3** Register both labels and export the schema constants in the existing SDK surfaces.
+    — **Done:** Both packaged copies of both schemas pass byte parity; both validate through the built wheel and installed npm tarball; files: `python/canvastekk_workflow_sdk/data/schemas/federation/ifc.{clash,element_index}/1.0.0.json`, `typescript/src/federation-ifc.{clash,element_index}-1.0.0.json`; fixes: mirrored the missing-mesh correction.
+- [x] **1.3** Register both labels and export the schema constants in the existing SDK surfaces.
     — **Why:** Producers and readers use the published labels through the same entry points as the earlier IFC facts files.
     — **Done when:** Both loaders and document validators resolve 1.0.0 for the two labels; the Python public module exports and TypeScript root exports pass parity checks.
     — **Consumers affected:** Both SDKs' federation readers and service-app federation helpers.
-- [ ] **1.4** Extend shared header and canonical vectors, parity checks and installed-package smoke.
+    — **Done:** Both registries resolve the new labels and both validators reject source priorities inconsistent with the tile. The root TypeScript and public Python module exports pass parity; files: `python/canvastekk_workflow_sdk/federation.py`, `typescript/src/federation.ts`, `typescript/src/index.ts`; fixes: none.
+- [x] **1.4** Extend shared header and canonical vectors, parity checks and installed-package smoke.
     — **Why:** Producers and consumers need the same verdicts, refusal paths and canonical bytes in both runtimes.
     — **Done when:** Both fixture runners cover the two valid labels, rejection paths and canonical rounding; `MIRROR_PAIRS`, `scripts/pack-test.sh` and the full gate pass.
     — **Consumers affected:** Both CI suites and SDK package users.
+    — **Done:** 122 shared header cases produce 424 runs in each language. The canonical writers match the new expected bytes. The tarball smoke and `MIRROR_PAIRS` pass; files: `schemas/federation/vectors/{header,canonical}.json` and their packaged copies, `python/tests/test_{federation,parity}.py`, `typescript/tests/federation.test.ts`, `typescript/scripts/pack-test.sh`; fixes: none.
 
 ### Phase 2: Document and verify the hand-off
 
@@ -80,3 +84,11 @@ The contract, copies, registrations and shared tests land together so the shippe
 ## Trace
 
 - Step 5: `origin/dev` at `4193f9d` already includes #372, #374 and #376. Neither requested schema is registered or shipped. No matching draft or SDK root `AGENTS.md` was present; consulted the bundled SDK assistant and the repository decision and runbook entries. The ticket's third criterion is delivered by the post-merge minor release, per the brief.
+- Step 7 requirements detection: no interrogation. The three criteria are independently verifiable against the design facts, the two fixture suites and the post-merge release instruction.
+- Step 7 architecture review: the map crosses the canonical and packaged schemas, readers and CI. Inspected the registration consumers (both SDKs' exports, federation/parity tests and pack smoke) and service-app `analysis.py`, `handoff.py` and `header.py` on `origin/dev`; the service passes labels to the SDK and supports writing individual units, so existing labels need no new checks.
+- Step 7 finding applied: a pair with two syntactically valid priorities can still point a finding at the wrong upload. Both SDK readers will compare the pair's priorities to the already-validated unit id and report the offending element path. Shared vectors will pin the rule.
+- Step 7 design dependency: #854's exact output parity with and without the index is unproven until the producer exists. The file schema carries the documented element records; the producer owns use of rounded metadata, mesh access and exact computation. A contained clash can carry null penetration where the containment stage found no surface crossing.
+- LOG full gate (Phase 1): schema files and cross-module package consumers require the full tier.
+- LOG focused check fix: the index's open-volume `else` branch required an object even for `geometry: null`. Inherit the parent object-or-null type so the `properties` check applies only to objects. Both focused fixture suites pass after the correction.
+- Step 8: executed `PLANS/PLAN-375.md` in `plan-execution-skill --inline` mode. The loader denied `betekk-worktree-pipeline-skill`; read and applied its installed `SKILL.md` and phase references from disk.
+- Step 8 package proof: imported both schemas from the built wheel and validated both canonical artifacts. Mapped the across-clash element references through `header.files`; the resulting `model_check.check` 2.3.0 measurement validated with source file IDs 4101 and 4102.

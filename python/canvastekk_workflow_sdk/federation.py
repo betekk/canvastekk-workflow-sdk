@@ -23,7 +23,8 @@ SDK's ``federation.ts``:
 - merge plan: a copy is renamed exactly when it has a new GlobalId, and an
   excluded file has no decision;
 - reconciliation: every GlobalId of the built model belongs to one source
-  copy, so a ``model_global_id`` listed twice is refused.
+   copy, so a ``model_global_id`` listed twice is refused;
+- clash: each element's source priority agrees with the unit's file pair.
 
 Two runtimes must refuse the same files, so ``pattern`` is read as ECMA-262
 reads it, the way JSON Schema defines it and Ajv applies it: a pattern ending
@@ -73,6 +74,12 @@ IFC_PROPERTY_DIFF_SCHEMA = "ifc.property_diff"
 IFC_GEOMETRY_DIFF_SCHEMA = "ifc.geometry_diff"
 """Label of the geometry comparisons between copies of a GlobalId."""
 
+IFC_CLASH_SCHEMA = "ifc.clash"
+"""Label of the tiled hard clash facts with source attribution for both elements."""
+
+IFC_ELEMENT_INDEX_SCHEMA = "ifc.element_index"
+"""Label of the per-file GlobalId inventory and physical-element facts."""
+
 IFC_RECONCILIATION_SCHEMA = "ifc.reconciliation"
 """Label of the reconciliation of a consolidated model built from a merge plan."""
 
@@ -83,6 +90,8 @@ FEDERATION_SCHEMAS: Mapping[str, tuple[str, ...]] = MappingProxyType(
         IFC_MERGE_PLAN_SCHEMA: (FEDERATION_SCHEMA_VERSION,),
         IFC_PROPERTY_DIFF_SCHEMA: (FEDERATION_SCHEMA_VERSION,),
         IFC_GEOMETRY_DIFF_SCHEMA: (FEDERATION_SCHEMA_VERSION,),
+        IFC_CLASH_SCHEMA: (FEDERATION_SCHEMA_VERSION,),
+        IFC_ELEMENT_INDEX_SCHEMA: (FEDERATION_SCHEMA_VERSION,),
         IFC_RECONCILIATION_SCHEMA: (FEDERATION_SCHEMA_VERSION,),
     }
 )
@@ -232,6 +241,7 @@ def _check_units(document: Mapping[str, Any]) -> None:
     """The unit rules the schema cannot state. It already ties each unit's `scope` to its `unit_id`."""
     what = "federation document"
     file_count = len(document["header"]["files"])
+    is_clash = document["header"]["schema"] == IFC_CLASH_SCHEMA
     grammar = _unit_id()
     previous: str | None = None
     for index, unit in enumerate(document["units"]):
@@ -251,6 +261,21 @@ def _check_units(document: Mapping[str, Any]) -> None:
         if previous is not None and _sort_key(unit_id) <= _sort_key(previous):
             raise _refuse(what, f"units/{index}/unit_id", f"unit_id values rise from record to record; got {unit_id} after {previous}")
         previous = unit_id
+        if is_clash:
+            earlier = int(against) if against is not None else step_index
+            _check_clash_sources(unit, index, (earlier, step_index))
+
+
+def _check_clash_sources(unit: Mapping[str, Any], unit_index: int, expected: tuple[int, int]) -> None:
+    """Require the two source priorities to match the tile's validated file pair."""
+    for clash_index, clash in enumerate(unit["clashes"]):
+        for element_index, (element, priority) in enumerate(zip(clash["elements"], expected, strict=True)):
+            if element["priority"] != priority:
+                raise _refuse(
+                    "federation document",
+                    f"units/{unit_index}/clashes/{clash_index}/elements/{element_index}/priority",
+                    f"element must come from file {priority} in unit {unit['unit_id']}, got file {element['priority']}",
+                )
 
 
 def _check_merge_plan(document: Mapping[str, Any]) -> None:
@@ -317,8 +342,8 @@ def validate_federation_document(document: Any, schema: str, version: str = FEDE
     refused at ``header/schema``. The extra rules are those of :func:`validate_federation_header`, the
     unit rules (units rise by ``unit_id``; each unit's ``step`` and file indexes agree with its
     ``unit_id`` and the header), for the merge plan that a copy is renamed exactly when it has a new
-    GlobalId and that an excluded file has no decision, and for the reconciliation that a GlobalId
-    of the built model is listed once.
+    GlobalId and that an excluded file has no decision, for the reconciliation that a GlobalId
+    of the built model is listed once, and for a clash that both sources match the unit's file pair.
 
     Args:
         document: The parsed artifact.
@@ -380,6 +405,8 @@ __all__ = [
     "FEDERATION_HEADER_VERSIONS",
     "FEDERATION_SCHEMAS",
     "FEDERATION_SCHEMA_VERSION",
+    "IFC_CLASH_SCHEMA",
+    "IFC_ELEMENT_INDEX_SCHEMA",
     "IFC_GEOMETRY_DIFF_SCHEMA",
     "IFC_IDENTITY_MATCHES_SCHEMA",
     "IFC_MERGE_PLAN_SCHEMA",
