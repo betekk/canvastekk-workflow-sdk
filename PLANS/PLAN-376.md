@@ -63,10 +63,11 @@ One atomic commit: the schema, its two packaged copies, both readers and the fix
 
 One commit, documentation only.
 
-- [ ] **2.1** Describe the reconciliation in the federation README and list it in the three SDK READMEs.
+- [x] **2.1** Describe the reconciliation in the federation README and list it in the three SDK READMEs.
     — **Why:** The writer (#856) needs the record layout, the presence rule of `model_global_id`, the `reissued` reason and the link-back lookup before it produces the file; the reader (#4522) needs the same to consume it.
     — **Done when:** `schemas/federation/README.md` lists the schema in its table and explains the units, the copy record, `model_global_id`, `reissued` and how to trace an element back; the root, Python and TypeScript READMEs name `ifc.reconciliation` where they list the federation schemas.
     — **Consumers affected:** Node authors; frontend and consolidator implementers.
+    — **Done:** `schemas/federation/README.md` lists the schema and explains the units, the copy record, `model_global_id` by action, the reader rule, `reissued` and the link-back lookup; the root, Python and TypeScript READMEs name `ifc.reconciliation`; files: `README.md`, `python/README.md`, `typescript/README.md`, `schemas/federation/README.md`; fixes: none.
 
 ### Phase 3: Verify
 
@@ -113,3 +114,6 @@ One commit, documentation only.
 - Step 7 design checks: the schema has no free-form object and no number beyond the shared header's frame, so the reserved `units` decision (`docs/decisions.md`) and the unit-suffix rule hold by construction; `kept_priority` and `reissued` each name the future need that justifies them (#856 and #4522, design A8).
 - LOG full gate (Phase 1): anchor — the schema file under `schemas/federation/` and its packaged copies (a critical-area anchor), and Consumer Map nodes with cross-module consumers.
 - Step 8: inline execution of `PLANS/PLAN-376.md`. `ruff format --check` is not a CI gate here (CI runs `ruff check` only) and 53 files on `origin/dev` fail it under the locked Ruff 0.17.2, so nothing is reformatted; the added code is format-stable.
+- LOG fix-on-fail (Phase 1 gate, attempt 1): the first full gate on `1c3deaa` was red on one axis, Vitest `tests/output-size.test.ts:89` (`Test timed out in 5000ms`; 1446 of 1447 passed); every other axis was green. It is the host, not the tree, as `docs/runbooks.md` records for that same test: load average 75 to 101 on 24 cores, no diff under that test's paths, and the test passes alone in 570 ms. Nothing was changed; the unchanged gate was re-run and passed.
+- GATE 1c3deaa tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2430+ts 1447) e2e=n.a
+- Step 8 (Phase 2): documentation only; the exit gate below runs full on the same tree, so no light memo is recorded for it.

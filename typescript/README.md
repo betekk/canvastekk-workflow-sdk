@@ -577,7 +577,7 @@ validateFederationDocument(document, IFC_IDENTITY_MATCHES_SCHEMA);
 //   step is 1 but unit_id step:0/within belongs to step 0
 ```
 
-`writeCanonicalJson(path, document)` writes the canonical bytes, and `readFederationDocument(path, schema)` parses a file and validates it. The writer rounds a number under a key ending in `mm`, `m`, `m2` or `m3`, and only when writing, so compare before you write. The schemas are `ifc.preflight`, `ifc.identity_matches`, `ifc.merge_plan`, `ifc.property_diff` and `ifc.geometry_diff`; the envelope and the vectors are in [`schemas/federation/`](../schemas/federation/README.md).
+`writeCanonicalJson(path, document)` writes the canonical bytes, and `readFederationDocument(path, schema)` parses a file and validates it. The writer rounds a number under a key ending in `mm`, `m`, `m2` or `m3`, and only when writing, so compare before you write. The schemas are `ifc.preflight`, `ifc.identity_matches`, `ifc.merge_plan`, `ifc.property_diff`, `ifc.geometry_diff` and `ifc.reconciliation`; the envelope and the vectors are in [`schemas/federation/`](../schemas/federation/README.md).
 
 ## Workflow Inputs (`/workflow-inputs` subpath)
 
