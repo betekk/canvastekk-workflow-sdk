@@ -28,6 +28,7 @@ from canvastekk_workflow_sdk.federation import (
     IFC_MERGE_PLAN_SCHEMA,
     IFC_PREFLIGHT_SCHEMA,
     IFC_PROPERTY_DIFF_SCHEMA,
+    IFC_RECONCILIATION_SCHEMA,
     RENAME_ACTION,
     FederationSchemaError,
     load_federation_header,
@@ -45,6 +46,7 @@ LABELS = (
     IFC_MERGE_PLAN_SCHEMA,
     IFC_PROPERTY_DIFF_SCHEMA,
     IFC_GEOMETRY_DIFF_SCHEMA,
+    IFC_RECONCILIATION_SCHEMA,
 )
 VECTORS = json.loads((CANONICAL / "vectors" / "header.json").read_text(encoding="utf-8"))
 RUNS = [(case, label) for case in VECTORS["cases"] for label in case.get("bases", LABELS)]
@@ -160,6 +162,7 @@ def test_constants_name_every_shipped_schema() -> None:
         IFC_MERGE_PLAN_SCHEMA: ("1.0.0",),
         IFC_PROPERTY_DIFF_SCHEMA: ("1.0.0",),
         IFC_GEOMETRY_DIFF_SCHEMA: ("1.0.0",),
+        IFC_RECONCILIATION_SCHEMA: ("1.0.0",),
     }
     assert LABELS == (
         "ifc.preflight",
@@ -167,6 +170,7 @@ def test_constants_name_every_shipped_schema() -> None:
         "ifc.merge_plan",
         "ifc.property_diff",
         "ifc.geometry_diff",
+        "ifc.reconciliation",
     )
     assert EXCLUDED_ALIGNMENT_REASON == "crs_mismatch"
     assert RENAME_ACTION == "rename"
@@ -275,10 +279,14 @@ def test_the_runner_covers_every_rule_and_every_schema() -> None:
         "sha256_with_a_trailing_newline",
         "unit_id_with_a_trailing_newline",
         "global_id_with_a_trailing_newline",
+        "reconciliation_model_global_id_listed_twice",
+        "reconciliation_dropped_copy_in_the_model",
+        "reconciliation_renamed_copy_left_out_of_the_model",
+        "reconciliation_unit_with_a_tile_suffix",
     ):
         assert "path" in cases[name], name
     assert "bases" not in cases["priority_out_of_order"], "header cases run against every schema"
-    assert len(RUNS) == 253
+    assert len(RUNS) == 309
 
 
 # --- the rules a schema cannot state, and the reader ---------------------------------------------
@@ -309,6 +317,35 @@ def test_header_rules_name_their_path_inside_the_document() -> None:
     document = copy.deepcopy(base)
     document["header"]["frame"]["files"][0]["alignment"] = None
     assert _outcome(lambda: validate_federation_header(document["header"])) == (False, "header/frame/files/0/alignment")
+
+
+def test_the_reconciliation_rule_names_the_second_copy_that_lists_a_model_global_id() -> None:
+    """Every GlobalId of the built model belongs to one source copy: the rule names the later copy, never the first."""
+    base = VECTORS["bases"][IFC_RECONCILIATION_SCHEMA]
+    document = copy.deepcopy(base)
+    document["units"][2]["copies"][2]["model_global_id"] = "3ZkQwErTyUiOpAsDfGh_jK"  # the unified copy the model does not hold
+    assert _outcome(lambda: validate_federation_document(document, IFC_RECONCILIATION_SCHEMA)) == (True, None)
+    document["units"][1]["copies"][0]["model_global_id"] = document["units"][0]["copies"][0]["model_global_id"]
+    with pytest.raises(FederationSchemaError, match='model_global_id "3S1w52o6yaCizPjUg44o0x" is listed twice') as refused:
+        validate_federation_document(document, IFC_RECONCILIATION_SCHEMA)
+    assert refused.value.path == "units/1/copies/0/model_global_id"
+    assert str(refused.value).startswith("federation document is invalid at units/1/copies/0/model_global_id: ")
+
+
+def test_the_canonical_reconciliation_vector_is_a_valid_reconciliation(tmp_path: Path) -> None:
+    """The canonical vector is a reconciliation the writer and the reader both accept, read back in written unit order."""
+    vectors = json.loads((CANONICAL / "vectors" / "canonical.json").read_text(encoding="utf-8"))
+    case = next(case for case in vectors["cases"] if case["name"] == "reconciliation_sorts_units_and_rounds_only_the_frame")
+    target = tmp_path / "reconciliation.json"
+    write_canonical_json(target, case["document"])
+    assert target.read_bytes() == case["expected"].encode("utf-8")
+    read = read_federation_document(target, IFC_RECONCILIATION_SCHEMA)
+    assert [(copy["action"], copy.get("model_global_id")) for unit in read["units"] for copy in unit["copies"]] == [
+        ("keep", "3S1w52o6yaCizPjUg44o0x"),
+        ("rename", "2rB2ZbG1jF7wQm0YtQZxSL"),
+        ("drop", None),
+        ("rename", "0WNn1wHpjxN3cl6U7ivD5y"),
+    ]
 
 
 def test_the_document_itself_is_reported_at_the_root() -> None:
@@ -364,6 +401,7 @@ def test_error_is_a_value_error_with_a_path_and_the_surface_is_exported() -> Non
         "IFC_MERGE_PLAN_SCHEMA",
         "IFC_PREFLIGHT_SCHEMA",
         "IFC_PROPERTY_DIFF_SCHEMA",
+        "IFC_RECONCILIATION_SCHEMA",
         "RENAME_ACTION",
         "FederationSchemaError",
         "load_federation_header",

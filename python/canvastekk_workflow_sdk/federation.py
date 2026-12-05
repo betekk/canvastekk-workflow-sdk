@@ -21,7 +21,9 @@ SDK's ``federation.ts``:
   file indexes agree with its ``unit_id`` and the header (the schema already ties
   a unit's ``scope`` to its ``unit_id``);
 - merge plan: a copy is renamed exactly when it has a new GlobalId, and an
-  excluded file has no decision.
+  excluded file has no decision;
+- reconciliation: every GlobalId of the built model belongs to one source
+  copy, so a ``model_global_id`` listed twice is refused.
 
 Two runtimes must refuse the same files, so ``pattern`` is read as ECMA-262
 reads it, the way JSON Schema defines it and Ajv applies it: a pattern ending
@@ -71,6 +73,9 @@ IFC_PROPERTY_DIFF_SCHEMA = "ifc.property_diff"
 IFC_GEOMETRY_DIFF_SCHEMA = "ifc.geometry_diff"
 """Label of the geometry comparisons between copies of a GlobalId."""
 
+IFC_RECONCILIATION_SCHEMA = "ifc.reconciliation"
+"""Label of the reconciliation of a consolidated model built from a merge plan."""
+
 FEDERATION_SCHEMAS: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {
         IFC_PREFLIGHT_SCHEMA: (FEDERATION_SCHEMA_VERSION,),
@@ -78,6 +83,7 @@ FEDERATION_SCHEMAS: Mapping[str, tuple[str, ...]] = MappingProxyType(
         IFC_MERGE_PLAN_SCHEMA: (FEDERATION_SCHEMA_VERSION,),
         IFC_PROPERTY_DIFF_SCHEMA: (FEDERATION_SCHEMA_VERSION,),
         IFC_GEOMETRY_DIFF_SCHEMA: (FEDERATION_SCHEMA_VERSION,),
+        IFC_RECONCILIATION_SCHEMA: (FEDERATION_SCHEMA_VERSION,),
     }
 )
 """Every federation artifact schema, with the versions this SDK ships for it."""
@@ -260,6 +266,25 @@ def _check_merge_plan(document: Mapping[str, Any]) -> None:
                 raise _refuse(what, f"{where}/priority", f"file {decision['priority']} is excluded by its merge_blockers, so none of its copies enter the plan")
 
 
+def _check_reconciliation(document: Mapping[str, Any]) -> None:
+    """The reconciliation rule the schema cannot state: a GlobalId of the built model belongs to one source copy."""
+    what = "federation document"
+    seen: set[str] = set()
+    for unit_index, unit in enumerate(document["units"]):
+        for copy_index, copy in enumerate(unit["copies"]):
+            model_global_id = copy.get("model_global_id")
+            if model_global_id is None:
+                continue
+            if model_global_id in seen:
+                raise _refuse(
+                    what,
+                    f"units/{unit_index}/copies/{copy_index}/model_global_id",
+                    f"model_global_id {_named(model_global_id)} is listed twice; "
+                    "every GlobalId in the built model belongs to one source copy",
+                )
+            seen.add(model_global_id)
+
+
 def _unsupported(schema: str, version: str) -> FederationSchemaError:
     if schema not in FEDERATION_SCHEMAS:
         return FederationSchemaError(f"Unsupported federation schema {schema!r}")
@@ -291,8 +316,9 @@ def validate_federation_document(document: Any, schema: str, version: str = FEDE
     The schema pins the artifact's label and version, so a document that names another artifact is
     refused at ``header/schema``. The extra rules are those of :func:`validate_federation_header`, the
     unit rules (units rise by ``unit_id``; each unit's ``step`` and file indexes agree with its
-    ``unit_id`` and the header) and, for the merge plan, that a copy is renamed exactly when it
-    has a new GlobalId and that an excluded file has no decision.
+    ``unit_id`` and the header), for the merge plan that a copy is renamed exactly when it has a new
+    GlobalId and that an excluded file has no decision, and for the reconciliation that a GlobalId
+    of the built model is listed once.
 
     Args:
         document: The parsed artifact.
@@ -311,6 +337,8 @@ def validate_federation_document(document: Any, schema: str, version: str = FEDE
     _check_units(document)
     if schema == IFC_MERGE_PLAN_SCHEMA:
         _check_merge_plan(document)
+    if schema == IFC_RECONCILIATION_SCHEMA:
+        _check_reconciliation(document)
 
 
 def _refuse_constant(name: str) -> Any:
@@ -357,6 +385,7 @@ __all__ = [
     "IFC_MERGE_PLAN_SCHEMA",
     "IFC_PREFLIGHT_SCHEMA",
     "IFC_PROPERTY_DIFF_SCHEMA",
+    "IFC_RECONCILIATION_SCHEMA",
     "RENAME_ACTION",
     "FederationSchemaError",
     "load_federation_header",

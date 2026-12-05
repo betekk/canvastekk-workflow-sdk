@@ -1,6 +1,6 @@
 # Federation schemas
 
-Canonical, published JSON Schema (draft-07) for the files IFC federation nodes hand to each other (epic betekk/canvastekk-tracker#4429, ticket #372). The design is `docs/ifc-federation.md` in canvastekk-ifc-service-app (§4 for steps and units, §5.3-5.5 for the frame and the facts, §8.2 for the merge plan, §11.2 for the contract and its bindings).
+Canonical, published JSON Schema (draft-07) for the files IFC federation nodes hand to each other (epic betekk/canvastekk-tracker#4429, ticket #372). The design is `docs/ifc-federation.md` in canvastekk-ifc-service-app (§4 for steps and units, §5.3-5.5 for the frame and the facts, §7.1 and §8.2 for the merge plan and its build, §8.3 for the reconciliation, §11.2 for the contract and its bindings).
 
 | File | Describes |
 |---|---|
@@ -10,6 +10,7 @@ Canonical, published JSON Schema (draft-07) for the files IFC federation nodes h
 | `ifc.merge_plan/1.0.0.json` | The merge plan: which element copies enter the merged model, which are left out as identical, which get a new GlobalId and which files are kept out of the merge and why |
 | `ifc.property_diff/1.0.0.json` | Property changes for copies of a GlobalId, including both values for each changed property |
 | `ifc.geometry_diff/1.0.0.json` | Tiled geometry comparisons for copies of a GlobalId: identical, relocated or reshaped, and the largest difference in millimetres |
+| `ifc.reconciliation/1.0.0.json` | The reconciliation of a consolidated model built from a merge plan: for each source copy, the GlobalId it has in its file, the decision taken on it and its GlobalId in the built model |
 | `vectors/header.json` | Header fixtures: one valid document per schema and the cases both language runners must judge alike, down to the path named |
 | `vectors/canonical.json` | Canonical JSON vectors: documents with their keys and units out of order, and the exact text both writers must produce |
 | `vectors/thresholds.json` | Threshold comparisons around the smallest tolerance; rounding to 0.1 mm must not change any verdict (O18) |
@@ -39,6 +40,24 @@ For both diff schemas, each unit's `guid_groups` contains a `global_id`, a `kept
 - `ifc.geometry_diff` uses tiled `within` and `across` units. Each compared copy has a `classification`: `identical`, `relocated` (same shape, different location) or `reshaped` (different shape). `largest_delta_mm` is the largest difference in the run frame, written to 0.1 mm by the canonical writer. The producer calculates the classification before rounding.
 
 Use a stable order for groups, copies and property changes. The canonical writer sorts the units and preserves the order of these inner arrays.
+
+### The reconciliation
+
+`ifc.reconciliation` is what the consolidator writes when it builds the consolidated model from a merge plan (design §7.1, §8.3). It uses the merge plan's units: `file:<k>` for file k's own copies and `step:<k>/across:<i>` for file k's copies decided against the kept copies in file i, without tiles. Each unit's `copies` holds one record per source copy:
+
+| Member | Holds |
+|---|---|
+| `global_id` | the GlobalId the copy has in its source file, the one the user knows |
+| `priority`, `step_id` | the copy in that file: its priority in `header.files` and its STEP id in the file |
+| `action`, `reason` | the decision, with the merge plan's vocabulary: `keep`, `drop`, `rename` or `unify`, and why |
+| `model_global_id` | the GlobalId the copy has in the built model, present exactly when the copy is in the model |
+| `kept_priority` | the file of the copy this one was decided against |
+
+There is one record for every decision of the merge plan on a copy of the unit, then one for every other rooted entity (a property set, a relationship, a type) whose GlobalId the build re-issued: `action` `rename` with reason `reissued`. A file the merge plan kept out has no record, because none of its copies are in the built model.
+
+The schema ties `model_global_id` to `action`: a kept or renamed copy has one, a dropped copy has none, and a shared spatial element has one on the copy the model holds. The SDK's readers add the rule a schema cannot state: a `model_global_id` listed twice is refused, because every GlobalId of the built model belongs to one source copy.
+
+To trace an element of the built model back to its source, find the copy whose `model_global_id` is the element's GlobalId: `priority` names its file in `header.files`, `step_id` the entity in that file, and `global_id` the GlobalId the user knows. Use a stable order for the copies; the canonical writer sorts the units and preserves it.
 
 ## The canonical form
 

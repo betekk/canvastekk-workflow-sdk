@@ -133,6 +133,23 @@ for (const [schema, unit_id] of [
     units: [{ unit_id, step: 0, scope: 'within', guid_groups: [] }],
   }, schema);
 }
+// The reconciliation's reader rule (#376) must be in the installed tarball too, not only its schema.
+const kept = { global_id: '2BD2G4daFN_YHeZA5WsQJZ', priority: 0, step_id: 41, action: 'keep', reason: 'only_copy', model_global_id: '2BD2G4daFN_YHeZA5WsQJZ' };
+const reconciliation = {
+  header: { ...document.header, schema: root.IFC_RECONCILIATION_SCHEMA },
+  units: [{
+    unit_id: 'file:0', step: 0, scope: 'file',
+    copies: [kept, { global_id: kept.global_id, priority: 0, step_id: 42, action: 'drop', reason: 'within_file_repeat', kept_priority: 0 }],
+  }],
+};
+root.validateFederationDocument(reconciliation, root.IFC_RECONCILIATION_SCHEMA);
+reconciliation.units[0].copies.push({ ...kept, step_id: 43, action: 'rename', reason: 'reissued' }); // the kept copy's GlobalId, listed again
+try {
+  root.validateFederationDocument(reconciliation, root.IFC_RECONCILIATION_SCHEMA);
+  throw new Error('a model_global_id listed twice was accepted');
+} catch (error) {
+  if (!(error instanceof root.FederationSchemaError) || error.path !== 'units/0/copies/2/model_global_id') throw error;
+}
 if (root.canonicalJson({ b: 1, a: 2.5, c_mm: 1.25 }) !== '{\"a\":2.5,\"b\":1,\"c_mm\":1.3}') { throw new Error('canonicalJson is off in the installed tarball'); }
 document.header.files[0].sha256 = 'short';
 try {

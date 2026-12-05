@@ -770,6 +770,190 @@
           "guid_groups": []
         }
       ]
+    },
+    "ifc.reconciliation": {
+      "header": {
+        "schema": "ifc.reconciliation",
+        "schema_version": "1.0.0",
+        "files": [
+          {
+            "priority": 0,
+            "file_id": 4101,
+            "sha256": "de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e"
+          },
+          {
+            "priority": 1,
+            "file_id": 4102,
+            "sha256": "b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a"
+          }
+        ],
+        "frame": {
+          "length_unit": "m",
+          "origin_m": [
+            12.0,
+            -48.5,
+            0.0
+          ],
+          "crs": "EPSG:3416",
+          "files": [
+            {
+              "unit_scale": 0.001,
+              "crs": "EPSG:3416",
+              "alignment": {
+                "rotation": [
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation_m": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "alignment_reason": "run_frame"
+            },
+            {
+              "unit_scale": 1.0,
+              "crs": "EPSG:3416",
+              "alignment": {
+                "rotation": [
+                  [
+                    0.0,
+                    -1.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation_m": [
+                  3.2,
+                  -1.75,
+                  0.0
+                ]
+              },
+              "alignment_reason": "georeferenced"
+            }
+          ]
+        }
+      },
+      "units": [
+        {
+          "unit_id": "file:0",
+          "step": 0,
+          "scope": "file",
+          "copies": [
+            {
+              "global_id": "3S1w52o6yaCizPjUg44o0x",
+              "priority": 0,
+              "step_id": 412,
+              "action": "keep",
+              "reason": "only_copy",
+              "model_global_id": "3S1w52o6yaCizPjUg44o0x"
+            },
+            {
+              "global_id": "1TSir9MO6sNdgUJ97T0vU2",
+              "priority": 0,
+              "step_id": 7,
+              "action": "unify",
+              "reason": "shared_spatial_structure",
+              "model_global_id": "1TSir9MO6sNdgUJ97T0vU2"
+            },
+            {
+              "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+              "priority": 0,
+              "step_id": 41,
+              "action": "keep",
+              "reason": "kept_copy",
+              "model_global_id": "2BD2G4daFN_YHeZA5WsQJZ"
+            },
+            {
+              "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+              "priority": 0,
+              "step_id": 42,
+              "action": "drop",
+              "reason": "within_file_repeat",
+              "kept_priority": 0
+            }
+          ]
+        },
+        {
+          "unit_id": "file:1",
+          "step": 1,
+          "scope": "file",
+          "copies": [
+            {
+              "global_id": "24IVa0pBbFv03NCVeFs2xA",
+              "priority": 1,
+              "step_id": 9,
+              "action": "keep",
+              "reason": "only_copy",
+              "model_global_id": "24IVa0pBbFv03NCVeFs2xA"
+            }
+          ]
+        },
+        {
+          "unit_id": "step:1/across:0",
+          "step": 1,
+          "scope": "across",
+          "copies": [
+            {
+              "global_id": "04NKKpwhYhb7WslX4vzR8k",
+              "priority": 1,
+              "step_id": 77,
+              "action": "drop",
+              "reason": "identical",
+              "kept_priority": 0
+            },
+            {
+              "global_id": "1njK_VQJ$0eF0pFXTCLGur",
+              "priority": 1,
+              "step_id": 78,
+              "action": "rename",
+              "reason": "class_mismatch",
+              "model_global_id": "0WNn1wHpjxN3cl6U7ivD5y",
+              "kept_priority": 0
+            },
+            {
+              "global_id": "1TSir9MO6sNdgUJ97T0vU2",
+              "priority": 1,
+              "step_id": 12,
+              "action": "unify",
+              "reason": "shared_spatial_structure",
+              "kept_priority": 0
+            },
+            {
+              "global_id": "0cv$1KFIE5ibG_ogsL3$0n",
+              "priority": 1,
+              "step_id": 9031,
+              "action": "rename",
+              "reason": "reissued",
+              "model_global_id": "2rB2ZbG1jF7wQm0YtQZxSL",
+              "kept_priority": 0
+            }
+          ]
+        }
+      ]
     }
   },
   "cases": [
@@ -1173,7 +1357,8 @@
       "name": "within_scope_in_an_artifact_without_within_units",
       "bases": [
         "ifc.preflight",
-        "ifc.merge_plan"
+        "ifc.merge_plan",
+        "ifc.reconciliation"
       ],
       "set": {
         "units/@across/scope": "within"
@@ -1202,7 +1387,8 @@
         "ifc.preflight",
         "ifc.identity_matches",
         "ifc.merge_plan",
-        "ifc.property_diff"
+        "ifc.property_diff",
+        "ifc.reconciliation"
       ]
     },
     {
@@ -1483,6 +1669,138 @@
         "units/@across/guid_groups/0/copies/0/largest_delta_mm": -0.1
       },
       "path": "units/@across/guid_groups/0/copies/0/largest_delta_mm"
+    },
+    {
+      "name": "reconciliation_unit_with_a_tile_suffix",
+      "bases": [
+        "ifc.reconciliation"
+      ],
+      "set": {
+        "units/@across/unit_id": "step:1/across:0/tile:3"
+      },
+      "path": "units/@across/unit_id"
+    },
+    {
+      "name": "reconciliation_copy_without_its_action",
+      "bases": [
+        "ifc.reconciliation"
+      ],
+      "remove": [
+        "units/@across/copies/0/action"
+      ],
+      "path": "units/@across/copies/0/action"
+    },
+    {
+      "name": "reconciliation_copy_without_its_source_step",
+      "bases": [
+        "ifc.reconciliation"
+      ],
+      "remove": [
+        "units/@across/copies/0/step_id"
+      ],
+      "path": "units/@across/copies/0/step_id"
+    },
+    {
+      "name": "reconciliation_copy_action_unknown",
+      "bases": [
+        "ifc.reconciliation"
+      ],
+      "set": {
+        "units/@across/copies/1/action": "moved"
+      },
+      "path": "units/@across/copies/1/action"
+    },
+    {
+      "name": "reconciliation_copy_reason_unknown",
+      "bases": [
+        "ifc.reconciliation"
+      ],
+      "set": {
+        "units/@across/copies/1/reason": "because"
+      },
+      "path": "units/@across/copies/1/reason"
+    },
+    {
+      "name": "reconciliation_copy_carries_the_merge_plan_member",
+      "bases": [
+        "ifc.reconciliation"
+      ],
+      "set": {
+        "units/@across/copies/1/new_global_id": "0WNn1wHpjxN3cl6U7ivD5y"
+      },
+      "path": "units/@across/copies/1/new_global_id"
+    },
+    {
+      "name": "reconciliation_dropped_copy_in_the_model",
+      "bases": [
+        "ifc.reconciliation"
+      ],
+      "set": {
+        "units/@across/copies/0/model_global_id": "3ZkQwErTyUiOpAsDfGh_jK"
+      },
+      "path": "units/@across/copies/0/model_global_id"
+    },
+    {
+      "name": "reconciliation_kept_copy_left_out_of_the_model",
+      "bases": [
+        "ifc.reconciliation"
+      ],
+      "remove": [
+        "units/@first/copies/0/model_global_id"
+      ],
+      "path": "units/@first/copies/0/model_global_id"
+    },
+    {
+      "name": "reconciliation_renamed_copy_left_out_of_the_model",
+      "bases": [
+        "ifc.reconciliation"
+      ],
+      "remove": [
+        "units/@across/copies/1/model_global_id"
+      ],
+      "path": "units/@across/copies/1/model_global_id"
+    },
+    {
+      "name": "reconciliation_model_global_id_is_not_a_global_id",
+      "bases": [
+        "ifc.reconciliation"
+      ],
+      "set": {
+        "units/@across/copies/3/model_global_id": "not-a-global-id"
+      },
+      "path": "units/@across/copies/3/model_global_id"
+    },
+    {
+      "name": "reconciliation_model_global_id_listed_twice",
+      "bases": [
+        "ifc.reconciliation"
+      ],
+      "set": {
+        "units/@across/copies/1/model_global_id": "3S1w52o6yaCizPjUg44o0x"
+      },
+      "path": "units/@across/copies/1/model_global_id"
+    },
+    {
+      "name": "reconciliation_unit_without_copies",
+      "bases": [
+        "ifc.reconciliation"
+      ],
+      "remove": [
+        "units/@across/copies"
+      ],
+      "path": "units/@across/copies"
+    },
+    {
+      "name": "reconciliation_of_a_build_that_leaves_a_file_out",
+      "bases": [
+        "ifc.reconciliation"
+      ],
+      "set": {
+        "header/frame/files/1/alignment": null,
+        "header/frame/files/1/alignment_reason": "crs_mismatch",
+        "units/1/copies": [],
+        "units/@across/copies": []
+      }
     }
   ]
 }

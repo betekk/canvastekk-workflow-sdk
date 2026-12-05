@@ -4,6 +4,18 @@ Decisions with a why, newest first (`civiltekk-memory-skill`). A new entry goes
 above the previous newest; an entry a newer one replaces gets a
 `Superseded-by:` line and stays.
 
+## The reconciliation record mirrors the merge plan, plus one reader rule
+Created: 2026-12-06
+**Decision:** `ifc.reconciliation` uses the merge plan's units (`file:<k>`, `step:<k>/across:<i>`) and its four actions and eight reasons, plus `reason: reissued` for a GlobalId the build renames because an earlier file holds it (design A8). The readers add one rule a schema cannot state: a GlobalId of the built model belongs to exactly one source copy. They do not compare `model_global_id` with `global_id` (#376).
+**Why:** one vocabulary across plan and build keeps the link back from a finding on the built model to its source file and original GlobalId; a duplicated built GlobalId would break that link, while a changed label would not.
+**Alternatives:** a separate build vocabulary (rejected: two lists to keep in step); comparing old and new GlobalIds in the reader (rejected: affects only a label).
+
+## Forbid a member with `{"not": {}}` so both validators name it
+Created: 2026-12-06
+**Decision:** to forbid a member in a federation schema, use `properties: {member: {"not": {}}}` (#376, `ifc.reconciliation` `copy.allOf[0].then`).
+**Why:** both validators must refuse a file at the same path. `properties: {x: false}` names the member in Ajv but the parent object in jsonschema 4.26; `not` / `required` names the parent in both; `{"not": {}}` names the member in both.
+**Alternatives:** `false` subschemas (rejected: paths differ by language); `not: {required: [...]}` (rejected: names the object, not the member).
+
 ## Federation schemas refuse the canonical writer's reserved `units` key in free-form objects
 Created: 2026-12-05
 **Decision:** a federation schema that accepts a nested free-form object (for example a property value) must refuse the key `units` inside it, because the canonical JSON writer reserves that key; `schemas/federation/vectors/header.json` pins the refusal in both SDKs (#374).

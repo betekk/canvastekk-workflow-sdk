@@ -23,6 +23,8 @@ import {
   IFC_PREFLIGHT_SCHEMA_1_0_0,
   IFC_PROPERTY_DIFF_SCHEMA,
   IFC_PROPERTY_DIFF_SCHEMA_1_0_0,
+  IFC_RECONCILIATION_SCHEMA,
+  IFC_RECONCILIATION_SCHEMA_1_0_0,
   RENAME_ACTION,
   FederationSchemaError,
   readFederationDocument,
@@ -41,6 +43,7 @@ const LABELS = [
   IFC_MERGE_PLAN_SCHEMA,
   IFC_PROPERTY_DIFF_SCHEMA,
   IFC_GEOMETRY_DIFF_SCHEMA,
+  IFC_RECONCILIATION_SCHEMA,
 ];
 const EMBEDDED: Record<string, Readonly<Record<string, unknown>>> = {
   header: FEDERATION_HEADER_SCHEMA_1_0_0,
@@ -49,6 +52,7 @@ const EMBEDDED: Record<string, Readonly<Record<string, unknown>>> = {
   [IFC_MERGE_PLAN_SCHEMA]: IFC_MERGE_PLAN_SCHEMA_1_0_0,
   [IFC_PROPERTY_DIFF_SCHEMA]: IFC_PROPERTY_DIFF_SCHEMA_1_0_0,
   [IFC_GEOMETRY_DIFF_SCHEMA]: IFC_GEOMETRY_DIFF_SCHEMA_1_0_0,
+  [IFC_RECONCILIATION_SCHEMA]: IFC_RECONCILIATION_SCHEMA_1_0_0,
 };
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -173,6 +177,7 @@ describe("federation schemas (#372)", () => {
       [IFC_MERGE_PLAN_SCHEMA]: ["1.0.0"],
       [IFC_PROPERTY_DIFF_SCHEMA]: ["1.0.0"],
       [IFC_GEOMETRY_DIFF_SCHEMA]: ["1.0.0"],
+      [IFC_RECONCILIATION_SCHEMA]: ["1.0.0"],
     });
     expect(Object.isFrozen(FEDERATION_SCHEMAS)).toBe(true);
     expect(EXCLUDED_ALIGNMENT_REASON).toBe("crs_mismatch");
@@ -289,11 +294,15 @@ describe("the header fixtures in TypeScript (AC3)", () => {
       "sha256_with_a_trailing_newline",
       "unit_id_with_a_trailing_newline",
       "global_id_with_a_trailing_newline",
+      "reconciliation_model_global_id_listed_twice",
+      "reconciliation_dropped_copy_in_the_model",
+      "reconciliation_renamed_copy_left_out_of_the_model",
+      "reconciliation_unit_with_a_tile_suffix",
     ]) {
       expect(cases.get(name), name).toHaveProperty("path");
     }
     expect(cases.get("priority_out_of_order")).not.toHaveProperty("bases");
-    expect(RUNS).toHaveLength(253);
+    expect(RUNS).toHaveLength(309);
   });
 });
 
@@ -316,6 +325,43 @@ describe("the rules a schema cannot state, and the reader", () => {
     const unaligned = clone(vectors.bases[IFC_MERGE_PLAN_SCHEMA]) as Document;
     unaligned.header.frame.files[0] = { ...unaligned.header.frame.files[0], alignment: null };
     expect(outcome(() => validateFederationHeader(unaligned.header)).path).toBe("header/frame/files/0/alignment");
+  });
+
+  it("names the second copy that lists a model_global_id, as the Python SDK does", () => {
+    // Every GlobalId of the built model belongs to one source copy: the rule names the later copy, never the first.
+    const held = clone(vectors.bases[IFC_RECONCILIATION_SCHEMA]) as Document & {
+      units: { copies: { model_global_id?: string }[] }[];
+    };
+    held.units[2]!.copies[2]!.model_global_id = "3ZkQwErTyUiOpAsDfGh_jK"; // the unified copy the model does not hold
+    expect(outcome(() => validateFederationDocument(held, IFC_RECONCILIATION_SCHEMA)).ok).toBe(true);
+    held.units[1]!.copies[0]!.model_global_id = held.units[0]!.copies[0]!.model_global_id;
+    const refused = outcome(() => validateFederationDocument(held, IFC_RECONCILIATION_SCHEMA));
+    expect(refused.ok).toBe(false);
+    expect(refused.path).toBe("units/1/copies/0/model_global_id");
+    expect(refused.message).toBe(
+      'federation document is invalid at units/1/copies/0/model_global_id: model_global_id "3S1w52o6yaCizPjUg44o0x" is listed twice; ' +
+        "every GlobalId in the built model belongs to one source copy",
+    );
+  });
+
+  it("reads the canonical reconciliation vector as a valid reconciliation", () => {
+    const canonical = JSON.parse(readFileSync(join(CANONICAL, "vectors", "canonical.json"), "utf8")) as {
+      cases: { name: string; document: unknown; expected: string }[];
+    };
+    const vector = canonical.cases.find(({ name }) => name === "reconciliation_sorts_units_and_rounds_only_the_frame")!;
+    const root = mkdtempSync(join(tmpdir(), "federation-reconciliation-"));
+    const target = join(root, "reconciliation.json");
+    writeCanonicalJson(target, vector.document);
+    expect(readFileSync(target, "utf8")).toBe(vector.expected);
+    const read = readFederationDocument(target, IFC_RECONCILIATION_SCHEMA) as unknown as Document & {
+      units: { copies: { action: string; model_global_id?: string }[] }[];
+    };
+    expect(read.units.flatMap((unit) => unit.copies.map((copy) => [copy.action, copy.model_global_id ?? null]))).toEqual([
+      ["keep", "3S1w52o6yaCizPjUg44o0x"],
+      ["rename", "2rB2ZbG1jF7wQm0YtQZxSL"],
+      ["drop", null],
+      ["rename", "0WNn1wHpjxN3cl6U7ivD5y"],
+    ]);
   });
 
   it("reports a document that is not an object at the root, as the Python SDK does", () => {
@@ -373,6 +419,8 @@ describe("the rules a schema cannot state, and the reader", () => {
     expect(sdk.IFC_PROPERTY_DIFF_SCHEMA_1_0_0).toBe(IFC_PROPERTY_DIFF_SCHEMA_1_0_0);
     expect(sdk.IFC_GEOMETRY_DIFF_SCHEMA).toBe(IFC_GEOMETRY_DIFF_SCHEMA);
     expect(sdk.IFC_GEOMETRY_DIFF_SCHEMA_1_0_0).toBe(IFC_GEOMETRY_DIFF_SCHEMA_1_0_0);
+    expect(sdk.IFC_RECONCILIATION_SCHEMA).toBe(IFC_RECONCILIATION_SCHEMA);
+    expect(sdk.IFC_RECONCILIATION_SCHEMA_1_0_0).toBe(IFC_RECONCILIATION_SCHEMA_1_0_0);
     expect(sdk.FEDERATION_HEADER_SCHEMA_1_0_0).toBe(FEDERATION_HEADER_SCHEMA_1_0_0);
   });
 });
