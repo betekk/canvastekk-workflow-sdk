@@ -7,14 +7,14 @@
 ## Acceptance Criteria
 
 - [ ] `docs/CHECK-VERDICT.md` states the absent / empty / listed cases.
-- [ ] A test pins that `applies_to: []` leaves every limit's tolerance unchanged (add it if none exists).
+- [x] A test pins that `applies_to: []` leaves every limit's tolerance unchanged (add it if none exists).
 
 ## Dependency & Consumer Map
 
 | Node (file/module) | Depends on (must precede) | Consumers (who depends on this) | Change risk |
 |---|---|---|---|
 | `python/tests/test_check_verdict.py`: extend the existing default-case test | `rules_from_inputs` and `verdict_mark_errors` in `python/canvastekk_workflow_sdk/check_verdict.py` | Python CI (`.github/workflows/ci-python.yml`) | Low: test coverage only |
-| `docs/CHECK-VERDICT.md`: ownership, mark table and tolerance prose | `rules_from_inputs`, `verdict_mark_errors` and `judge`; Phase 1 pins the three cases | Check-node and definition authors, including those directed here by `workflow_node_manifest.py:719` and `workflow_node_base.py:156,162` under `python/canvastekk_workflow_sdk/` | Low: documents behaviour that already ships |
+| `docs/CHECK-VERDICT.md`: ownership, mark table and tolerance prose | `rules_from_inputs`, `verdict_mark_errors` and `judge`; Phase 1 pins the three cases | Check-node and definition authors, including those directed here by SDK manifest and node errors, SDK source references, `docs/RESULT-FILE.md:68`, and `schemas/result-body/README.md:6` | Low: documents behaviour that already ships |
 | Release | Nothing version-bearing changes | `.github/workflows/reusable-release.yml` | None: `docs/` and `python/tests/` are in neither artifact (`python/pyproject.toml` packages only `canvastekk_workflow_sdk`; `typescript/package.json` ships `dist` only). Docs-only PR #396 carried no release label |
 
 The guide and the tests depend on the same Python implementation. No production
@@ -51,10 +51,11 @@ of 2: absent gives `lo 2, hi 2, warn 0`; `[]` gives `0, 0, 0`;
 
 ### Phase 1: Pin the behaviour beside the code
 
-- [ ] **1.1** Extend the default-case test in `python/tests/test_check_verdict.py` to pin all three `applies_to` cases.
+- [x] **1.1** Extend the default-case test in `python/tests/test_check_verdict.py` to pin all three `applies_to` cases.
     — **Why:** A guide statement with no test behind it can drift. The existing tests pin the absent case and one listed case only; none pins `[]`.
     — **Done when:** A parametrized test asserts the tolerances of two `LIMIT`s and a `WARNING_LIMIT` for an absent, empty, and listed `applies_to`, with `verdict_mark_errors` returning `[]` for each.
     — **Consumers affected:** Python CI. TypeScript has no judging twin, so no TypeScript test.
+    — **Done:** Covered all three marks and the exact tolerances of all three limits; files: `python/tests/test_check_verdict.py`; fixes: none.
 
 ### Phase 2: State the three cases in the guide
 
@@ -81,3 +82,6 @@ of 2: absent gives `lo 2, hi 2, warn 0`; `[]` gives `0, 0, 0`;
 - Step 5: re-read #397 against `c3a7c39`. Both premises hold (`docs/CHECK-VERDICT.md:35` at `c3a7c39` names only the default; `rules_from_inputs` widens nothing for `[]`). Deltas: TypeScript has no judging twin, so "each language that implements judging" is Python only; the repo pins no doc examples, so the ticket's optional doc-pinned test does not apply; a listed `applies_to` may name a numeric `WARNING_LIMIT` while the absent default never widens one, which the text must not contradict. The ticket is not stale and was not edited.
 - Skills: the loader rejected `betekk-worktree-pipeline-skill`; read its installed `SKILL.md` and phase references directly. No CodeGraph index in this worktree; verified source and consumers with `git grep` and direct reads.
 - Environment: `python/.venv` built from `poetry.lock` with CI's flags (`poetry install --no-interaction -E fastapi`, Python 3.12), target verified at `<worktree>/python/.venv`; `npm ci --legacy-peer-deps` in `typescript/`. Baseline `tests/test_check_verdict.py`: 103 passed.
+- Step 7 requirements detection: two criteria triggered interrogation. Source and existing tests resolve the scope: the guide must cover valid named warning limits; only Python needs the regression, and the ticket does not require a test that reads the guide. No acceptance criteria changed.
+- Step 7 inline architecture review: the consumer map crosses the guide, tests and Python verdict code. The SDK links and docs referring to the guide stay valid, and `CheckNodeBase.judge_readings` passes the resolved rules to `judge` (`python/canvastekk_workflow_sdk/check_node_base.py:143-151`). The Step 5 probe confirmed the rule and verdict behaviour with the real SDK. No architecture findings or requirements gaps; added the doc links to the consumer map.
+- Phase 1 light checks: scoped Ruff, both TypeScript typechecks, and 105 focused Python tests passed.
