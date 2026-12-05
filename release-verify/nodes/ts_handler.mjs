@@ -10,7 +10,8 @@
  * The boot handshake writes `{port, kind, module_origin}` to the port
  * file; the runner asserts `module_origin` resolves inside the install
  * directory's node_modules (mirrors the Python artifact-origin proof,
- * LEARNINGS artefact-smoke-from-source-dir-tests-the-source-tree, #303).
+ * docs/decisions.md "A release-verification leg proves it imported the
+ * installed artifact, not the source tree"; #303).
  *
  * Node kinds mirror `release-verify/nodes/python_handler.py` exactly:
  * echo, dryrun, failing, hooked, filecat, progress. All inputs, keys, and

@@ -402,7 +402,7 @@ def _boot_node(
         process.terminate()
         raise LegError(
             f"module origin outside the isolated install ({origin} not under {expected_origin_prefix}) — "
-            "the leg would test the source tree, not the artifact (LEARNINGS #303)"
+            "the leg would test the source tree, not the artifact (docs/decisions.md, #303)"
         )
     # Readiness: any HTTP answer (including 401) means the server is up.
     ready = False

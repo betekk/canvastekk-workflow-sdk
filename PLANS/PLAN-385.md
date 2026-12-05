@@ -85,10 +85,11 @@ No code edge crosses the deletion: nothing parses the directory, and the one str
 
 ### Phase 3: Repoint the six citations
 
-- [ ] **3.1** Replace the four citations under `release-verify/` with a reference to the decision entry D-A (a relative link in `README.md`, a plain reference in the two handler docstrings and in the `runner.py` message).
+- [x] **3.1** Replace the four citations under `release-verify/` with a reference to the decision entry D-A (a relative link in `README.md`, a plain reference in the two handler docstrings and in the `runner.py` message).
     — **Why:** after Phase 4 they name a file that no longer exists; the decision entry holds the same fact and its reason.
     — **Done when:** `git grep -n 'LEARNINGS' -- release-verify` prints nothing; `python -m poetry run pytest -q tests/test_release_verify.py` is green; `python -m py_compile release-verify/runner.py release-verify/nodes/python_handler.py` exits 0 and `node --check release-verify/nodes/ts_handler.mjs` exits 0.
     — **Consumers affected:** `release-verify.yml` and the publish job show one reworded error line; `python/tests/test_release_verify.py`.
+    — **Done:** the four citations now name the decision entry in `docs/decisions.md` (a relative anchor link in `README.md`, the entry's title in the two handler docstrings, the file name in the `runner.py` message); `git grep` over `release-verify/` prints nothing; `test_release_verify.py` 50 passed; `py_compile` on the two Python files, `node --check` on the handler and `ruff check` on `release-verify/` exit 0; 4 files, 6 insertions and 4 deletions, comments and one message string only; files: release-verify/README.md, release-verify/nodes/python_handler.py, release-verify/nodes/ts_handler.mjs, release-verify/runner.py, PLANS/PLAN-385.md; fixes: none
 - [ ] **3.2** Repoint the `test_consumer_import_freeze.py` docstring to the decision entry D-B and drop the dangling citation in `test_parity.py`.
     — **Why:** the first names an entry that Phase 4 deletes; the second names an entry that never existed, and its docstring already states the convention and the reason.
     — **Done when:** `git grep -n 'LEARNINGS' -- python typescript` prints nothing; `python -m poetry run ruff check tests/test_consumer_import_freeze.py tests/test_parity.py` and both test files are green; the wheel `RECORD` built from this commit equals the base `RECORD`.
@@ -272,3 +273,5 @@ Each commit carries `Refs #385`; `AGENTS.md` is its own commit so it can be reve
 GATE bcf7b4d tier=light lint=n.a typecheck=n.a build=- unit=t e2e=n.a
 - 2026-12-06 Step 8, Phase 2.1: the ten decision entries committed as b500195. Light gate on its tree: a markdown-only change, so lint, typecheck and unit have no target.
 GATE b500195 tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
+- 2026-12-06 Step 8, Phase 2.2: the five runbook entries committed as 61d07d8. Light gate on its tree: markdown only, no target for lint, typecheck or unit.
+GATE 61d07d8 tier=light lint=n.a typecheck=n.a build=- unit=n.a e2e=n.a
