@@ -6,10 +6,10 @@
 
 ## Acceptance Criteria
 
-- [ ] Python and TypeScript agree on shared vectors for every rule, including nullable branches, `items` limits and requirement changes.
-- [ ] Every non-`none` result has a reason naming the affected input.
-- [ ] The TypeScript browser subpath exports the classifier and the browser VM exercises it.
-- [ ] The public documentation includes the rule table.
+- [x] Python and TypeScript agree on shared vectors for every rule, including nullable branches, `items` limits and requirement changes.
+- [x] Every non-`none` result has a reason naming the affected input.
+- [x] The TypeScript browser subpath exports the classifier and the browser VM exercises it.
+- [x] The public documentation includes the rule table.
 
 ## Dependency & Consumer Map
 
@@ -27,21 +27,24 @@
 
 ### Phase 1: Mirrored classifier and verification
 
-- [ ] **1.1** Implement the START minimum bump on the existing workflow input modules and expose both public exports.
+- [x] **1.1** Implement the START minimum bump on the existing workflow input modules and expose both public exports.
     — **Why:** Downstream deploys need a minimum version bump that detects changes breaking existing callers.
     — **Done when:** Root and subpath import checks pass and the parity and naming guards accept the new workflow-level names.
     — **Consumers affected:** SDK callers in Python and TypeScript, including the browser subpath.
-- [ ] **1.2** Pin the rule table with shared vectors and exercise the real browser and installed package.
+    — **Done:** Implemented the mirrored classifiers and exports in `workflow_inputs.py`, `__init__.py`, `workflow-inputs.ts`, and `index.ts`; fixes: the parity inventory treats the new Python TypedDicts as type-only peers, matching its convention.
+- [x] **1.2** Pin the rule table with shared vectors and exercise the real browser and installed package.
     — **Why:** A change must get the same result whether deployment is checked in the engine or a browser.
     — **Done when:** The copies compare byte-for-byte; the Python, TypeScript and browser suites compare results to the same fixture; the tarball smoke invokes the public export.
     — **Consumers affected:** SDK CI and package consumers.
+    — **Done:** Both fixture copies match; 56 vectors run in pytest, Vitest, and the browser VM; the installed tarball calls both runtime exports in `typescript/scripts/pack-test.sh`; fixes: none.
 
 ### Phase 2: Public rule table and ticket exit
 
-- [ ] **2.1** Document the call shape and the rule table in the root README and point both language READMEs at it.
+- [x] **2.1** Document the call shape and the rule table in the root README and point both language READMEs at it.
     — **Why:** Deploy integrators need to know which changes require a major version and how to display the reasons.
     — **Done when:** The README shows the browser and Python imports and covers all cases in the rule table below.
     — **Consumers affected:** SDK adopters and authors preparing a deployment.
+    — **Done:** `README.md`, `python/README.md`, and `typescript/README.md` document the imports, payload, and version rules; fixes: none.
 
 ## Rule table
 
@@ -56,7 +59,7 @@ Use `major > minor > patch > none`. Return reasons at the winning level with a s
 | Non-null and `null` branches represented equivalently (`type` array or a simple nullable `anyOf`) | None |
 | Accepted choices lost (enum/const), forbidden choices added (`not.const`/`not.enum`) | Major |
 | Accepted choices gained, forbidden choices removed | Minor |
-| A tighter numeric, string length, array length, object size, uniqueness, or divisibility limit | Major |
+| A tighter numeric, string length, array length, object size, extra-properties, uniqueness, or divisibility limit | Major |
 | A looser limit | Minor |
 | Added validation pattern or changed opaque validation whose compatibility cannot be proved | Major; removing a pattern is minor |
 | A homogeneous `items` schema changes | Same rules recursively; the reason names the parent input |
@@ -79,3 +82,10 @@ Unknown validation changes are conservative. This is the START contract classifi
 ## Trace
 
 - Revalidated the issue against `origin/dev` `a1fcf2b`; the workflow input requirements and both browser entry points already exist there.
+- Requirements detection: skip. Four concrete acceptance checks and no conflicting criteria. Inline architecture review checked the package roots and browser build, and confirmed that requirement presence can be compared by closure using the existing parser. No unresolved requirements gaps.
+- Step 6f: PR #391 touched shared paths. Continued through implementation for the requested Step 10a check on the actual branch diff.
+- Targeted proof: 1,200 requirement rule comparisons matched exhaustive enumeration of 32 presence sets each; 289 scalar and array schema comparisons found no sampled value loss classified below major.
+- A further 361 Python/TypeScript property comparisons produced byte-identical results.
+- LOG: Full gate for the package entry-point changes and ticket exit. Ruff `All checks passed!`; ESLint and both `tsc --noEmit` checks exited 0; Poetry built the sdist and wheel; tsup built JavaScript and declarations; pytest `2423 passed, 54 warnings`; Vitest `1441 passed (1441)` in 46 files; tarball `./workflow-inputs subpath import OK (browser build, no node: imports)`. E2E does not apply.
+- LOG: Inline review covered both classifiers, the existing START requirement linter callers, Python and TypeScript package exports, browser and package tests, and docs. No remaining Critical or Major findings, no requirements gaps, and no new capture candidates.
+- `GATE 0ebbf03 tier=full lint=t typecheck=t build=t unit=t e2e=n.a`
