@@ -4,8 +4,8 @@ Every consumer import the migrated repos actually perform (verified by the
 #272 AC-1 cross-repo search, recorded on the ticket) must keep resolving
 from the SDK surface. The 1.0.0 alias removal (#272) retargeted the
 original 2026-11-01 audit rows to the explicit names — a deliberate,
-separately reviewed staleness change (LEARNINGS:
-consumer-import-freeze-is-rename-oracle): consumers migrated on their epic
+separately reviewed staleness change (docs/decisions.md, "The consumer-import
+freeze is the rename-completeness oracle"): consumers migrated on their epic
 tickets (CWN #697, CLS #809, ML #196, audio #308, IFC #553, PC #407,
 RSV #256, CWE #1329), all merged before this retarget. Removing or
 renaming any frozen symbol fails here before it can reach a consumer.

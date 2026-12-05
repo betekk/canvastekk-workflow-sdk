@@ -46,3 +46,59 @@ Created: 2026-12-05
 **Decision:** text shipped in the wheel (`python/canvastekk_workflow_sdk/data/skills/`, `data/templates/`) names only skills the wheel itself bundles; it never names a skill from a private catalog, not even as a history note. `python/tests/test_bundled_skill_routing.py` enforces it (#382).
 **Why:** this repository is public and the betekk-skills catalog is private, so a pointer there dead-ends every reader outside the org. Removing a shipped skill left routing behind twice: #151 removed `canvastekk-node-builder` and seven references survived for seven weeks until #382; the second occurrence promoted the rule into a test.
 **Alternatives:** a history note naming the removed skill (rejected: dead end for public readers, and not enforceable by a test); fixing references by hand on each removal (rejected: it already failed once).
+
+## A JSON Schema `pattern` is read as ECMA-262 reads it, and the sibling validators still carry the old gap
+Created: 2026-12-05
+**Decision:** a schema validated by `jsonschema` in Python and by Ajv in TypeScript must refuse the same document at the same path. The federation validator extends `Draft7Validator` so that `$` matches only at the end of the string (`_ecma_pattern` in `federation.py`), and the TypeScript validator names the paths Python names: an `if` error is skipped, and `additionalProperties` and `required` append the key they name.
+**Why:** Python's `$` also matches just before a final newline and ECMA-262's does not, so a value ending in a newline passed a sha256 `pattern` in Python and failed it in TypeScript. A shared fixture can hold only cases both runtimes judge alike.
+**Consequences:** `surface_bundle.py`, `point_cloud_check.py`, `model_check_suggestion.py` and `ifc_consolidation.py` still use plain `Draft7Validator` and carry the same gap for their patterns; none of their fixtures ends a string in a newline. Two more Ajv behaviours matter to any schema checked in both languages: in strict mode Ajv refuses `additionalItems` beside an object-form `items`, and a failing `then` branch reports an `if` error at the parent path, so a `oneOf` over several closed object shapes is pinned with `if`/`then` on the row's discriminator (#353, #372).
+
+## Manifest inputs and outputs are diffed in opposite directions
+Created: 2026-12-02
+**Decision:** `ctk diff` compares the old accepted requests against the new input contract, and the new possible results against the old output contract: for `input_schema` the old schema is the source and the new one the target, for `output_schema` the reverse (`_compare_schema` in `workflow_node_manifest_diff.py`). The generated `sdk_version` stamp is a handled key, so a changed stamp is never reported as changed manifest data.
+**Why:** a narrower enum or bound can be safe for an output and breaking for an input; one direction for both sides reports one of those two wrongly. Shared Python and TypeScript fixtures cover both directions (#338).
+
+## Release notes are the squash-merge subjects, so a requirement goes in the pull request title
+Created: 2026-12-01
+**Decision:** the GitHub Release body and the section recorded at the top of `CHANGELOG.md` are rendered by git-cliff from commit subjects (`cliff.toml` renders `commit.message`; `reusable-release.yml` publishes that file as the Release body). A squash merge makes the subject the pull request title.
+**Why:** nothing from the pull request body reaches the notes. In #330 a ticket criterion asked the notes to name the affected consumers, and only the title could carry them.
+**Consequences:** a conventional-commit subject is written for the reader of the release notes, and `chore(release)` commits are skipped. The bump size comes from the pull request's semver label, not from the commit type (README, "Cutting a release").
+
+## A release-verification leg proves it imported the installed artifact, not the source tree
+Created: 2026-11-29
+**Decision:** every leg of `release-verify/` reports where its SDK module was loaded from in the boot handshake, and the runner fails the leg unless that location is inside the isolated install.
+**Why:** for `python -` and `python -c` the current directory (or `''`) sits ahead of `PYTHONPATH` on `sys.path`, so a smoke run started from the package directory imports the checkout. In #303 a wheel smoke that set `PYTHONPATH` to the unzipped wheel from `python/` resolved `canvastekk_workflow_sdk` under the worktree: every assertion would have passed against the source tree and proven nothing about the artifact, the one thing that check exists to catch (the stale-wheel class, DA-1302).
+**Rule for any other smoke:** run it from a neutral directory with the artifact on `PYTHONPATH`, and make the first assertion `Path(module.__file__).is_relative_to(<artifact dir>)`; fail on it before anything else is checked.
+
+## An SDK-side output limit applies only when the engine states one
+Created: 2026-11-29
+**Decision:** `WorkflowNodeBase.run()` measures outputs against `request.node_output_max_bytes` and nothing else: `None` means that no limit was stated and nothing is measured. The SDK keeps no fallback for a missing `limits` key.
+**Why:** the engine scoped its output limit to workflow runs (CWE#1629), which leaves the direct proxy endpoint, the finding-statements service and the dry-run probes unlimited. A library-side default would live in the shared `run()` path, so it would apply to every caller of that path, including the ones the sender had excluded. A plan review of #308 caught the planned 1,000,000-byte fallback before it shipped.
+**Consequences:** when a sender decides who receives a policy, every consumer-side default for it is checked as well; in a shared path the default is "no stated value, no enforcement". The engine's own check after the call stays the authority, because the SDK measures before file paths become `s3://` URIs.
+
+## A result body version opens only when that exact version's schema resource ships
+Created: 2026-11-28
+**Decision:** the grouped check-result reader recognizes a 2.x `result_schema_version` syntactically and opens the body only when the package ships a schema resource for that exact version; otherwise it raises `UNSUPPORTED_RESULT_SCHEMA_VERSION` before any finding is read. Optional cleanup for 2.1 and later may follow the minor-version predicate, and never lets an unshipped future body borrow the newest schema.
+**Why:** this keeps additive-minor tolerance without turning it into silent forward compatibility. The 2.1.0-content-read-as-2.2.0 case proves that references survive, and a version with no shipped body fails at open with a named error (#297).
+
+## The consumer-import freeze is the rename-completeness oracle, and a rename never edits it
+Created: 2026-11-19
+**Decision:** `python/tests/test_consumer_import_freeze.py` lists the imports that migrated consumer repositories actually perform. A public-API rename leaves the suite untouched and keeps every row resolving; a red row is a missed alias, not a stale row. Retargeting a row is a separate, deliberately reviewed change, as #272 did for the 2026-11-01 audit rows after every consumer had migrated.
+**Why:** through the five phases of #271 the freeze stayed byte-identical, and that was the standing proof that the consumer surface held; a rename that edits its own oracle can turn it green while dropping a consumer. The inventory is a snapshot, so names adopted after the audit are not in it, and alias tests still enumerate the full ADR 0001 map. The freeze pins reality; the map pins intent.
+
+## A parse boundary admits superseded wire shapes; the domain seam raises the domain error
+Created: 2026-09-30
+**Decision:** when a member leaves a wire-level union, the request-parse boundary keeps accepting it and the seam that knows the domain raises. `output_upload_url` stays `dict[str, str | NodeOutputUploadSession] | None` and the TypeScript parse union keeps `z.string()`, while `upload_file` raises `NodeIOError("engine sent deprecated presigned target — upgrade the engine")`, which the app turns into a `fail` response with `UPLOAD_FAILED`.
+**Why:** narrowing the parse field would 422 legacy payloads at the boundary, so the required `NodeIOError` would be unreachable and authors would debug an opaque validation error instead of the upgrade message (DA-3340).
+
+## Post-execution heap trim runs in the endpoint's `finally`, not a BackgroundTask
+Created: 2026-09-25
+**Decision:** `gc.collect()` and `malloc_trim(0)` run synchronously in the `/execute` endpoint's `finally` (`_release_freed_heap`), not as a FastAPI `BackgroundTask`. `CANVASTEKK_SDK_MEMORY_TRIM=0` opts out, and the call is a silent no-op off glibc.
+**Why:** a warm Lambda sandbox freezes right after the response is dispatched, so a background task is not guaranteed to run before the freeze; the freed heap would stay mapped into the next invocation, which is the poisoning DA-3009 fixes.
+**Consequences:** the trim's latency (single-digit milliseconds) lands on response time. A helper called from `finally` runs on the success and the exception path, so it is built so that nothing escapes it: environment and platform checks first, each raise-able step in its own `try`, a miss logged at debug. Its unlocked module-global memoization is deliberately race-tolerant: the worst case is one skipped trim or one redundant `dlopen`, and both self-heal on the next call.
+
+## Repository skills mirror the bundled copy, held equal by a CI guard
+Created: 2026-09-25
+**Decision:** `.agents/skills/` and `python/canvastekk_workflow_sdk/data/skills/` hold the same skill text, and the `skill-mirror-guard` job (`diff -r` in `ci-python.yml`) fails when they differ. An edit to a bundled skill lands in both in the same commit, and `.agents/skills/**` is a trigger path so that a mirror-only pull request runs the guard.
+**Why:** hand-maintaining two copies let them drift silently: at DA-2982 the repository mirror taught the deprecated manifest vocabulary while the shipped copy taught the current one, and agents working in this repository loaded the stale one. DA-3026 chose a `diff -r` guard over single-sourcing (a build step or a symlink equivalent) because it adds no build complexity, and the recursion covers any future skill directory.
+**Consequences:** the repository copy is what agents load here and what the npx installer reads (`installer/init.mjs`); the packaged copy is what the wheel ships, so a change to either changes the published package.
