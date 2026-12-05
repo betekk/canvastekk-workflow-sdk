@@ -233,11 +233,23 @@ def test_tolerance_applies_only_to_named_limits() -> None:
     assert by_input["beam_length_warn_max"].tolerance == 0.0
 
 
-def test_tolerance_defaults_to_every_numeric_limit_of_its_check() -> None:
+@pytest.mark.parametrize(
+    ("tolerance_mark", "expected"),
+    [
+        pytest.param({}, {"lo": 2, "hi": 2, "warn": 0}, id="absent-widens-numeric-limits"),
+        pytest.param({"applies_to": []}, {"lo": 0, "hi": 0, "warn": 0}, id="empty-widens-nothing"),
+        pytest.param({"applies_to": ["hi", "warn"]}, {"lo": 0, "hi": 2, "warn": 2}, id="list-widens-only-named-limits"),
+    ],
+)
+def test_tolerance_applies_to_numeric_limits(tolerance_mark: dict[str, list[str]], expected: dict[str, int]) -> None:
     schema = _schema(
-        _num("lo", "c", "LIMIT", "GTE", 1), _num("hi", "c", "LIMIT", "LTE", 9), _num("t", "c", "TOLERANCE", None, 2)
+        _num("lo", "c", "LIMIT", "GTE", 1),
+        _num("hi", "c", "LIMIT", "LTE", 9),
+        _num("warn", "c", "WARNING_LIMIT", "LTE", 8),
+        _num("t", "c", "TOLERANCE", default=2, **tolerance_mark),
     )
-    assert {r.input: r.tolerance for r in rules_from_inputs(schema, {})} == {"lo": 2.0, "hi": 2.0}
+    assert verdict_mark_errors(schema, {"c": {"label": "C"}}) == []
+    assert {rule.input: rule.tolerance for rule in rules_from_inputs(schema, {})} == expected
 
 
 def test_const_input_is_a_fixed_rule() -> None:

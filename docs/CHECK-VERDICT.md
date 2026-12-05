@@ -12,8 +12,9 @@ Decisions behind it: canvastekk-frontend-nextjs
 |---|---|
 | How a value is measured (`measure()`) | The check node |
 | Which inputs are verdict variables, their role and operator (`x-verdict`), the `checks` map | The check node's manifest |
-| Comparing, tolerance, rounding, bounds, alternative readings, counting, roll-up, the result file | The SDK (`judge`, `CheckNodeBase`) |
-| The guideline's numbers (input defaults, `minimum` / `maximum`) and clause references | The workflow definition |
+| Comparing readings, applying declared tolerances to limits, rounding, bounds, alternative readings, counting, roll-up, and writing the result file | The SDK (`judge`, `CheckNodeBase`) |
+| The guideline's numbers (input defaults, `minimum` / `maximum`), clause references, and how a tolerance relates to the verdict | The workflow definition author |
+| The result format at `__end__` and the verdict presentation bands (pass, warning, and fail) | The platform |
 
 ## Marking inputs
 
@@ -29,10 +30,10 @@ Decisions behind it: canvastekk-frontend-nextjs
 | Mark key | Meaning |
 |---|---|
 | `check` | A key of the manifest `checks` map, or a list when one input governs several checks |
-| `role` | `LIMIT` (broken → FAIL), `WARNING_LIMIT` (broken → WARNING; `null` = off), `TOLERANCE` (widens limits), `FILTER` (decides what is checked) |
+| `role` | `LIMIT` (broken → FAIL), `WARNING_LIMIT` (broken → WARNING; `null` = off), `TOLERANCE` (see `applies_to`), `FILTER` (decides what is checked) |
 | `operator` | Limits only: `GT`, `GTE`, `LT`, `LTE`, `EQ`, `NE`, `IN`, `NOT_IN` |
 | `ignore_case` | Text limits only |
-| `applies_to` | Tolerance only: the limit inputs it widens (default: every numeric `LIMIT` of the check) |
+| `applies_to` | Tolerance only. Absent: widens every numeric `LIMIT` of the check. `[]`: widens no limit. A non-empty list: widens exactly the named numeric `LIMIT` or `WARNING_LIMIT` inputs of the check. |
 
 The input's type decides the operators: numbers take the six comparisons plus
 tolerance; text and booleans take `EQ` / `NE`; a list of text takes `IN` /
@@ -54,6 +55,25 @@ readers; the verdict step keeps reading the standard keywords.
 | `IN` / `NOT_IN` | actual is / is not in the list | — |
 
 Inclusive bounds also allow 1e-10 of float noise. That is not a tolerance.
+
+## Tolerances
+
+The workflow definition author decides how a tolerance relates to the verdict.
+The `applies_to` key in the node's `x-verdict` mark tells the SDK which limits
+that tolerance widens:
+
+- If `applies_to` is absent, the tolerance widens every numeric `LIMIT` of the
+  check. Numeric `WARNING_LIMIT` inputs are outside this default.
+- If `applies_to` is `[]`, the tolerance widens no limit. The check can use
+  the value during measurement before it counts findings.
+- If `applies_to` is a non-empty list, the tolerance widens exactly the named
+  numeric `LIMIT` or `WARNING_LIMIT` inputs of the check.
+
+For example, a federation check can use `geometry_tolerance_mm = 5` to filter
+geometry differences before counting mismatches. With `applies_to: []` on
+that tolerance and `max_mismatches` set to `LTE 0`, a count of three still
+produces FAIL. Omitting `applies_to` would widen the count limit from zero to
+five.
 
 ## The `checks` map
 
