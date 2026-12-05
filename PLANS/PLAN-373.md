@@ -1,0 +1,94 @@
+# PLAN: `init --only <skill>` — copy selected bundled skills
+
+**Branch**: feat/373
+**Issue**: https://github.com/betekk/canvastekk-workflow-sdk/issues/373
+**Base**: dev (`cb089b4`, SDK v1.18.0)
+
+## Acceptance Criteria
+- [ ] `init --only canvastekk-workflow-sdk-assistant` copies only that skill.
+- [ ] `init` without the option behaves as today.
+- [ ] An unknown skill name fails with the list of bundled skills.
+
+## Dependency & Consumer Map
+| Node (file/module) | Depends on (must precede) | Consumers (who depends on this) | Change risk |
+|---|---|---|---|
+| `python/canvastekk_workflow_sdk/__main__.py` — `init` dispatch, `_init_skills`, new `_only_skills` and `_bundled_skills` | none: self-contained CLI module reading the packaged `data/skills/` | `ctk` and `python -m canvastekk_workflow_sdk init` callers; `python/tests/test_cli_init.py`. `test_conformance.py` and `test_main.py` import `main` / `_probe_definition` from this module and never touch the `init` path | Low: additive keyword argument, default `None` |
+| `python/tests/test_cli_init.py` | the CLI change | CI `lint-and-test` (Python 3.12 and 3.13) | Low |
+| `README.md` § AI Agent Setup | the CLI change | wheel users; `python/README.md:7` links here | Low: docs only |
+| `typescript/`, `installer/init.mjs` | not touched | npx installer users | None: the TypeScript CLI has no `init`; installer `add <skill>` is already per-skill |
+
+No cross-module node: nothing outside `__main__.py` imports the `init` path.
+
+## Implementation Phases
+
+### Phase 1: `--only` in the Python CLI
+- [ ] **1.1** Parse `--only <skill>[,<skill>]` in a new `_only_skills` and pass the names to `_init_skills(..., only=...)`: list the installable bundle once in `_bundled_skills`, reject unknown names with exit 2 before any copy, and skip unselected skills in the copy loop
+    — **Why:** every later step and both acceptance tests need the option to exist; the bundle list must be computed once so the unknown-name check and the copy loop cannot disagree
+    — **Done when:** `init --only canvastekk-workflow-sdk-assistant` creates exactly `.agents/skills/canvastekk-workflow-sdk-assistant/SKILL.md`; `init --only no-such-skill` exits 2 with both bundled names on stderr and creates nothing; the no-option scenarios of the `init` snapshot are byte-identical to the `origin/dev` snapshot
+    — **Consumers affected:** `ctk` / `python -m canvastekk_workflow_sdk init` callers (new optional flag only); `test_cli_init.py`
+- [ ] **1.2** Pin the acceptance criteria in `python/tests/test_cli_init.py`: AC1 with `--only` as a single name and as a comma list, AC3 with an unknown name alone and mixed with a known one (nothing written); AC2 stays pinned by the two existing tests in that file
+    — **Why:** the three criteria are the definition of done; the mixed known-plus-unknown case is the one that would otherwise copy half the list before failing
+    — **Done when:** `.venv/bin/python -m pytest tests/test_cli_init.py` passes with the two new test functions (four cases) and the two existing tests unchanged
+    — **Consumers affected:** CI `lint-and-test`
+- [ ] **1.3** Document the option on the CLI's own surfaces: the module docstring usage line, the `main()` docstring, and the `--help` command line and Options block
+    — **Why:** `--help` is the only reference wheel users have without the README; an undocumented flag is undiscoverable
+    — **Done when:** `python -m canvastekk_workflow_sdk --help` prints `init [--agents-md] [--force] [--only <skill>[,<skill>]]` and an `--only SKILL` options line; `test_help_flag` in `test_main.py` still passes
+    — **Consumers affected:** CLI users reading `--help`
+- [ ] **1.4** Commit Phase 1 (code, tests, help text, PLAN ticks 1.1–1.3) as `feat(cli): add init --only to copy selected bundled skills`
+    — **Why:** one reversible concern: the option with its tests and its own documentation
+    — **Done when:** `git show --stat HEAD` lists `__main__.py`, `test_cli_init.py` and this PLAN only
+    — **Consumers affected:** none
+
+### Phase 2: User docs
+- [ ] **2.1** Document `--only` in `README.md` § AI Agent Setup beside the existing `init` examples: what it copies, the comma list, exit 2 on an unknown name before anything is written, and that `--agents-md` / `--force` combine with it; commit as `docs(readme): document init --only`
+    — **Why:** the README is the documented entry point for wheel users (`python/README.md:7` links here)
+    — **Done when:** the Wheel users block shows an `init --only canvastekk-workflow-sdk-assistant` example that was run by hand in a scratch directory, and the sentence about unknown names matches the CLI's exit code and output
+    — **Consumers affected:** wheel users reading the README
+- [ ] **2.2** Correct the bundled-skill list in the same README section: it still names `canvastekk-node-builder`, removed from the SDK in #151, so the documented names must match the list `--only` validates against; commit on its own as `docs(readme): drop the removed canvastekk-node-builder from the bundled-skill list`
+    — **Why:** `--only` turns the bundled list into a CLI contract (the error prints it); a README that names a third, non-existent skill contradicts that error; separate commit so the correction can be dropped or cherry-picked on its own
+    — **Done when:** `grep -n node-builder README.md` returns only the line 319 prose reference (a dangling pointer in § Deployment that names no bundled section; reported as a follow-up, not touched here), and the § AI Agent Setup table lists exactly the two directories under `python/canvastekk_workflow_sdk/data/skills/`
+    — **Consumers affected:** README readers
+
+### Phase 3: Verification and handoff
+- [ ] **3.1** Differential check: rerun the 13-scenario `init` snapshot on the changed tree and diff it against the `origin/dev` snapshot
+    — **Why:** AC2 demands byte-for-byte sameness for the no-option path; a refactor of the copy loop can drift output or file order without any test noticing
+    — **Done when:** `diff -r` of the two snapshot directories reports differences only in the `--help` text and the scenarios that pass `--only`; every no-option scenario matches in exit code, stdout, stderr and file hashes
+    — **Consumers affected:** none (evidence only)
+- [ ] **3.2** Run the full exit gate with the CI commands from `ci-python.yml` and `ci-typescript.yml` and record the memo under `## Trace`
+    — **Why:** the final pushed SHA must carry a green `tier=full` memo
+    — **Done when:** ruff, pytest, both tsc runs, eslint, vitest, tsup build and the pack smoke exit 0; `## Trace` carries the `GATE <sha> tier=full` line
+    — **Consumers affected:** Step 10 PR citation
+- [ ] **3.3** Record the TypeScript parity finding and the follow-ups under `## Decisions` for the PR body
+    — **Why:** the ticket asks for parity with the TypeScript side; the finding (no `init` there, installer already per-skill) and the two out-of-scope drifts must be stated, not assumed
+    — **Done when:** `## Decisions` names the TypeScript CLI, the installer `add` command and the untouched AGENTS.md template with file references
+    — **Consumers affected:** PR reviewer
+
+## Decisions
+
+- **Exit code 2 for a bad `--only` value** (unknown name, missing value, empty list). `init` treats it as a usage error like the other subcommands: `verify --protocol` rejects a value outside its set with exit 2 and a one-line list (the `--protocol` branch of `main()`); `register` and `diff` usage errors exit 2 as well.
+- **Fail before any write.** Names are checked against the bundle before the copy loop, so `--only known,unknown` creates nothing. A partial copy followed by a failure would leave the project half-scaffolded.
+- **Name handling.** Comma-separated; surrounding whitespace stripped; blanks and duplicates dropped; order-insensitive because output order stays bundle-sorted. Matching is exact after stripping.
+- **`--agents-md` and `--force` are unchanged and combine with `--only`.** The AGENTS.md template (`data/templates/AGENTS.md`) is written byte-for-byte as today; it is not filtered by `--only`, because AC2 covers the `--agents-md` path too.
+- **Unknown flags stay ignored by `init`.** Today `init --no-such-flag` exits 0 and copies everything; that is left alone (AC2), even though it means a typo in `--only` used to fail silently. The new flag is documented on `--help`.
+- **No TypeScript change.** `typescript/src/cli.ts` dispatches `register` and `probe` only: the package has no `init`. The repo-root npx installer (`installer/init.mjs`) is the equivalent and is already per-skill: `add <skill>` copies one skill and an unknown name exits 1 with `skill not found: <name>` and `available: <list>` (`installer/init.mjs:204-207`). Comma lists for `add` are not added: `name` is a single directory argument that the version router also uses for stamping (`installer/init.mjs:191`).
+- **No CHANGELOG edit and no version bump.** `CHANGELOG.md` is generated by git-cliff in the release workflow (`cliff.toml`, `release.yml`); versions are stamped at release, never committed in feature PRs.
+- **Tests: one function per acceptance criterion**, beside the existing `init` tests. AC1 is parametrized over the single-name and comma-list forms, AC3 over an unknown name alone and mixed with a known one. AC2 is pinned by the two existing tests plus the Step 3.1 snapshot diff.
+
+## Technical Notes
+
+- `_bundled_skills(skills_src)` returns `(name, skill_dir)` pairs in the existing `sorted(skills_src.iterdir())` order with the existing predicates (directory, has `SKILL.md`, plain name). `_init_skills` iterates it and keeps its loop body (resolve guard, skip-unless-force, `copy2`, created/skipped bookkeeping) unchanged, so the no-option output order is the same.
+- The `init` dispatch in `main()` stays inline (it is three lines today); only `only = _only_skills(args)` is added. `_only_skills` uses the existing `_flag_value` helper, so `--only a,b` and `--only=a,b` both work.
+- `_init_skills` gains one keyword-only argument with default `None`; `None` means "copy all", which is the only behaviour that existed before.
+- Help text alignment: the command line moves to its own line with the description on a continuation line, the layout `register` already uses; the Options column is 15 characters wide, so `--only SKILL` takes two spaces.
+
+## Risks & Mitigation
+- **Default path drifts during the refactor** → Step 3.1 byte-level snapshot diff against `origin/dev` over 13 scenarios (bare, `--agents-md`, `--force`, existing files skipped and overwritten, foreign / marked AGENTS.md, rerun, unknown flag).
+- **A missing `--only` value silently installs everything** (today's behaviour for `init --only`) → explicit usage error, exit 2, covered by the Step 3.1 snapshot.
+- **README correction in 2.2 reads as scope creep** → own commit and own PLAN step with the reason; the PR body names it.
+- **Wheel-installed (zipped) package** → the bundle is still read through `importlib.resources.as_file`, unchanged; only iteration moved into a helper.
+
+## Trace
+
+- Revalidated against `origin/dev` `cb089b4`. Deltas from the ticket text, none affecting the criteria: `canvastekk-node-patterns/SKILL.md` is 1100 lines (ticket: 972); the copy loop is `__main__.py:519-578` and the dispatch `:789-793` (ticket: ~511 and ~767).
+- The wheel bundles two skills (`data/skills/canvastekk-node-patterns`, `data/skills/canvastekk-workflow-sdk-assistant`). `README.md` § AI Agent Setup still lists three and `data/templates/AGENTS.md` still routes to `canvastekk-node-builder` (removed in #151). The README is corrected in 2.2; the template is left as is (it is `--agents-md` output) and reported as a follow-up.
+- Baseline on the untouched tree: 13-scenario `init` snapshot taken from the worktree and from a `git archive origin/dev` extract; the two are identical. Today `init` ignores unknown flags, so `init --only` and `init --only=x` copy every skill.
