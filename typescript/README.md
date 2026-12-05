@@ -657,6 +657,7 @@ Optional fields with defaults:
 | `timeout_seconds` | `30` | Max execution time |
 | `styles` | `undefined` | Icon/color for UI |
 | `deprecation` | `undefined` | Optional `WorkflowNodeDeprecationInfo` — advisory migration signal (RFC 9745/8594). Omitted from the registry payload when unset. Distinct from the registry's `node_status`; a deprecated node stays `active` until retired. |
+| `profile` | `undefined` | What kind of building block the node is (#371): `check`, `analysis`, `merge`, `advisory`, `transform` or `transfer`. Its must and must-not rules are validated when the manifest is parsed. Unset leaves no `profile` key in any serialized form. Rules: [Node profile](../docs/EXTERNAL-AUTHOR-GUIDE.md#node-profile-profile). |
 
 ### WorkflowNodeDeprecationInfo
 

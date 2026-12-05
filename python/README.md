@@ -1016,6 +1016,7 @@ Optional fields with defaults:
 | `role` | `WorkflowNodeRole.OPERATION` | Node role (`start`, `end`, `error_gate`, `operation`) |
 | `styles` | `None` | Icon/color for UI |
 | `deprecation` | `None` | Optional `WorkflowNodeDeprecationInfo` — advisory migration signal (RFC 9745/8594). Omitted from serialization when `None`. Distinct from the registry's `node_status`; a deprecated node stays `active` until retired. |
+| `profile` | `None` | What kind of building block the node is (#371): `check`, `analysis`, `merge`, `advisory`, `transform` or `transfer`. Its must and must-not rules are validated when the manifest is built. Omitted from serialization when `None`. Rules: [Node profile](../docs/EXTERNAL-AUTHOR-GUIDE.md#node-profile-profile). |
 
 ### WorkflowNodeDeprecationInfo
 

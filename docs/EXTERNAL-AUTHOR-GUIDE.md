@@ -197,6 +197,48 @@ Every node has a `role` field (type: `WorkflowNodeRole`) that indicates its func
 
 The `role` field defaults to `"operation"` — most custom nodes do not need to set it explicitly.
 
+### Node profile (`profile`)
+
+The optional `profile` field says what kind of building block the node is (#371). It is separate from `role` (the graph role), from `category` (a display grouping) and from result-schema labels such as `model_check.check`. Leave it out and the manifest serializes exactly as before. Node repositories read it to tell a judging node from an analysis, merge or advisory one.
+
+| Profile | The node | Must | Must not |
+|---------|----------|------|----------|
+| `check` | judges readings against limits | subclass `CheckNodeBase`; declare a non-empty `checks` map and a `result_file` output | — |
+| `analysis` | gathers facts into files with a declared SDK schema | run alone from user-level inputs | carry `x-verdict` marks or a `result_file` output |
+| `merge` | outputs a model or a merge plan, with provenance | — | judge |
+| `advisory` | writes a non-check result file (for example `model_check.suggestion`) | declare a `result_file` output | judge |
+| `transform` | converts one format to another | — | — |
+| `transfer` | moves data | — | — |
+
+```python
+from canvastekk_workflow_sdk import WorkflowNodeBase, WorkflowNodeManifest
+
+class ShoutNode(WorkflowNodeBase):
+    manifest = WorkflowNodeManifest(
+        slug="shout",
+        version="1.0.0",
+        name="Shout",
+        description="Returns the message in upper case.",
+        profile="transform",  # validated when the manifest is built
+        input_schema={"type": "object", "properties": {"message": {"type": "string"}}},
+        output_schema={"type": "object", "properties": {"message": {"type": "string"}}},
+    )
+
+    def execute(self, inputs, context):
+        return {"message": inputs.get("message", "").upper()}
+```
+
+Both SDKs enforce the rules a manifest can show when the manifest is built:
+
+- `check` needs a non-empty `checks` map and a `result_file` output. In Python the node class must also subclass `CheckNodeBase`; that is checked when the class is created.
+- `analysis` must not carry `x-verdict` marks or declare a `result_file` output.
+- `merge` and `advisory` must not judge: no `x-verdict` marks and no `checks` map.
+- `advisory` needs a `result_file` output.
+
+A broken rule fails with one message that names every broken rule, for example `Node profile 'merge' is invalid: must not judge (found a 'checks' map)`. The rules a manifest cannot show (running alone from user-level inputs, self-describing outputs, provenance) are proven by the node repository's own tests.
+
+Registration carries a declared profile inside the payload's `constraints` (`constraints.profile`), as it carries a declared `contract`, until the engine's request model accepts the field. The node's `/manifest` endpoint serves it as a top-level key.
+
 ### Workflow Definition Node Fields
 
 `WorkflowDefinitionNode` (engine-internal) includes these fields that node authors should be aware of:

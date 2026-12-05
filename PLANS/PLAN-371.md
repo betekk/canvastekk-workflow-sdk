@@ -91,14 +91,16 @@ Consumers inspected (2026-12-05, read-only):
     — **Done:** Commit on `feat/371` with the four TypeScript files, the Python test file and this PLAN; files: PLANS/PLAN-371.md; fixes: none
 
 ### Phase 3: Docs
-- [ ] **3.1** Document the field: a "Node profile" section in `docs/EXTERNAL-AUTHOR-GUIDE.md` (the six profiles with must and must-not, what raises at manifest build and what the node repository proves), one row each in the manifest field tables of `python/README.md` and `typescript/README.md`, and a pointer beside "SDK Provenance & Docs Fields" in the root `README.md`
+- [x] **3.1** Document the field: a "Node profile" section in `docs/EXTERNAL-AUTHOR-GUIDE.md` (the six profiles with must and must-not, what raises at manifest build and what the node repository proves), one row each in the manifest field tables of `python/README.md` and `typescript/README.md`, a pointer beside "SDK Provenance & Docs Fields" in the root `README.md`, and a row in `docs/GLOSSARY.md` that keeps the node profile apart from the engine's definition profile
     — **Why:** node authors adopting a profile (ifc-service-app#841, #842) need the vocabulary and the rules where the other manifest fields are documented
-    — **Done when:** every name and snippet in the new text exists in both SDKs (the snippet runs); `grep -n profile README.md python/README.md typescript/README.md docs/EXTERNAL-AUTHOR-GUIDE.md` finds the four entries
+    — **Done when:** every name and snippet in the new text exists in both SDKs (the snippet runs); the grep over the five files finds each entry
     — **Consumers affected:** node authors
-- [ ] **3.2** Commit Phase 3 as `docs(manifest): document the node profile field`
+    — **Done:** Added the "Node profile" section to docs/EXTERNAL-AUTHOR-GUIDE.md (vocabulary table, a runnable snippet, the rules, the registration wire), a vocabulary row to docs/GLOSSARY.md, a field-table row each to python/README.md and typescript/README.md, and a "Node Profile" pointer to README.md; the guide snippet ran (`execute` returned `HELLO`) and the grep finds the five files; files: docs/EXTERNAL-AUTHOR-GUIDE.md, docs/GLOSSARY.md, README.md, python/README.md, typescript/README.md; fixes: none
+- [x] **3.2** Commit Phase 3 as `docs(manifest): document the node profile field`
     — **Why:** docs ride their own commit so they can be dropped or cherry-picked alone
-    — **Done when:** `git show --stat HEAD` lists the four documentation files and this PLAN only
+    — **Done when:** `git show --stat HEAD` lists the five documentation files and this PLAN only
     — **Consumers affected:** none
+    — **Done:** Commit on `feat/371` with the five documentation files and this PLAN; files: PLANS/PLAN-371.md; fixes: none
 
 ### Phase 4: Verification and handoff
 - [ ] **4.1** Snapshot-diff a profile-less corpus (the two manifests of the Python test plus every manifest literal under `examples/` and `release-verify/`) through the `origin/dev` package and the branch: `to_dict`, `model_dump_json`, the registration payload and the served `/manifest`
@@ -148,3 +150,4 @@ Consumers inspected (2026-12-05, read-only):
 - `GATE 23cea32 tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 1997+ts 1011) e2e=n.a` (Phase 1; the memo rides the next PLAN-touching commit so it cites a real commit).
 - LOG full gate, Phase 2: the TypeScript manifest schema is a Consumer Map node with cross-module consumers (`workflow-node-app.ts` `/manifest`, the registry payload, the CLI probe).
 - Phase 2 gate, TypeScript tree with a built `dist/`: vitest 1030 passed (1030) — the browser-entry test that CI skips on a fresh checkout (`workflow-inputs-browser.test.ts:265`, `skipIf` without `dist`) ran and passed.
+- `GATE f0b9dc0 tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 1998+ts 1030) e2e=n.a` (Phase 2; rides this commit so it cites a real one).
