@@ -4,6 +4,12 @@ Decisions with a why, newest first (`civiltekk-memory-skill`). A new entry goes
 above the previous newest; an entry a newer one replaces gets a
 `Superseded-by:` line and stays.
 
+## An unset optional key leaves a FastAPI response body through the route flag, never a model serializer
+Created: 2026-12-05
+**Decision:** an optional field on a FastAPI response model that must be absent from the body when unset is dropped with `response_model_exclude_none=True` on the route (today `WorkflowNodeHealthResponse.app_version` on `/health`). No `model_serializer` is added to a model that serves as a `response_model`.
+**Why:** with a wrap `model_serializer` FastAPI (0.162.4) derives the response schema from the serializer's return type, and the served OpenAPI showed `WorkflowNodeHealthResponse` as `{"type": "object", "additionalProperties": true}` with none of its properties. The workflow-nodes gateway merges each node app's components into one document, so every reader of `/openapi.json` would have lost the health schema while the wire looked right. Annotating the serializer `-> Self` raised `LookupError` during schema generation. The route flag kept every property and still omitted the key.
+**Consequences:** `WorkflowNodeHealthResponse(...).model_dump()` of an unsupplied model carries `"app_version": null`; the wire never does. A later nullable field on this model is omitted the same way. `python/tests/test_health_app_version.py` pins the served schema.
+
 ## The SDK keeps its in-repo release tagger: a public repository cannot call a private reusable workflow
 Created: 2026-12-05
 **Decision:** `release.yml` keeps calling `./.github/workflows/reusable-release.yml` (same repository). That file stays a thin equivalent of the labelled-release mode of the organization's shared release workflow (`betekk/betekk-gha`, private): the same inputs (`tag_prefix`, `cliff_config`, `runner_pool`), the same outputs (`new_tag`, `new_version`, `is_release`), and the same fail-closed intent, one label lookup of the merged `dev` pull request at its exact merge SHA. `scripts/check_release_contract.py` holds both files to that contract.
