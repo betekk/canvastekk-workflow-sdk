@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.19.1] - 2026-12-05
+
+### Bug Fixes
+
+- **skills**: Route node creation to the skills the SDK bundles (#382) (#384)
+
+
 ## [1.19.0] - 2026-12-05
 
 ### Features
