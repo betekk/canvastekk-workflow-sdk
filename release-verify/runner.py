@@ -50,6 +50,7 @@ from contract_fixtures import (  # noqa: E402
     CaseOutcome,
     ReceiverHit,
     build_request,
+    config_auth,
     evaluate_case,
     http_exchange,
     load_known_exceptions,
@@ -586,7 +587,7 @@ def run_suite(
             for config_name in sorted(leg_config_names):
                 config = suite["configs"][config_name]
                 config_env = config.get("env", {})
-                auth_flag = config.get("auth", "api-key" if config_name == "guarded" else "none")
+                auth_flag = config_auth(suite["configs"], config_name)
                 leg_outcomes = run_leg(
                     language,
                     asset_label,

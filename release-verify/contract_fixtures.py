@@ -119,6 +119,15 @@ class CaseOutcome:
     error: str | None = None
 
 
+def config_auth(configs: dict[str, Any], name: str) -> str:
+    """A config's node authentication, ``api-key`` or ``none``.
+
+    The default keeps the two original configs as they were: ``guarded`` enables
+    the api key and any other config does not. ``load_suite`` validates the value.
+    """
+    return configs[name].get("auth", "api-key" if name == "guarded" else "none")
+
+
 def load_suite(path: Path) -> dict[str, Any]:
     """Load and structurally validate the fixture suite JSON.
 
@@ -142,7 +151,7 @@ def load_suite(path: Path) -> dict[str, Any]:
     if not isinstance(configs, dict) or not configs:
         raise ValueError("fixture suite: configs must be a non-empty mapping")
     for name, config in configs.items():
-        auth = config.get("auth", "api-key" if name == "guarded" else "none")
+        auth = config_auth(configs, name)
         if auth not in ("api-key", "none"):
             raise ValueError(f"config {name!r}: auth must be 'api-key' or 'none', found {auth!r}")
     seen: set[str] = set()
