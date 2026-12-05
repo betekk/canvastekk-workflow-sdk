@@ -137,9 +137,11 @@ MIRROR_PAIRS: dict[tuple[str, str], dict[str, str]] = {
         "FEDERATION_HEADER_VERSIONS": "FEDERATION_HEADER_VERSIONS",
         "FEDERATION_SCHEMAS": "FEDERATION_SCHEMAS",
         "FEDERATION_SCHEMA_VERSION": "FEDERATION_SCHEMA_VERSION",
+        "IFC_GEOMETRY_DIFF_SCHEMA": "IFC_GEOMETRY_DIFF_SCHEMA",
         "IFC_IDENTITY_MATCHES_SCHEMA": "IFC_IDENTITY_MATCHES_SCHEMA",
         "IFC_MERGE_PLAN_SCHEMA": "IFC_MERGE_PLAN_SCHEMA",
         "IFC_PREFLIGHT_SCHEMA": "IFC_PREFLIGHT_SCHEMA",
+        "IFC_PROPERTY_DIFF_SCHEMA": "IFC_PROPERTY_DIFF_SCHEMA",
         "RENAME_ACTION": "RENAME_ACTION",
         "FederationSchemaError": "FederationSchemaError",
         "read_federation_document": "readFederationDocument",
@@ -207,9 +209,11 @@ TS_ONLY = {
     "SURFACE_TRIANGLE_TEST_VECTORS",
     # #372 embedded federation schema constants (py keeps the JSON files as the source and loads them).
     "FEDERATION_HEADER_SCHEMA_1_0_0",
+    "IFC_GEOMETRY_DIFF_SCHEMA_1_0_0",
     "IFC_PREFLIGHT_SCHEMA_1_0_0",
     "IFC_IDENTITY_MATCHES_SCHEMA_1_0_0",
     "IFC_MERGE_PLAN_SCHEMA_1_0_0",
+    "IFC_PROPERTY_DIFF_SCHEMA_1_0_0",
 }
 
 

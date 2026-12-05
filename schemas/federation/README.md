@@ -8,6 +8,8 @@ Canonical, published JSON Schema (draft-07) for the files IFC federation nodes h
 | `ifc.preflight/1.0.0.json` | Readiness facts of each file and of each file pair: what the file says about itself, its storeys, its GlobalId inventory and how much it shares with each earlier file |
 | `ifc.identity_matches/1.0.0.json` | Identity facts: every GlobalId that two or more copies share, the coincident pairs with different GlobalIds, and the offset left between two files after alignment |
 | `ifc.merge_plan/1.0.0.json` | The merge plan: which element copies enter the merged model, which are left out as identical, which get a new GlobalId and which files are kept out of the merge and why |
+| `ifc.property_diff/1.0.0.json` | Property changes for copies of a GlobalId, including both values for each changed property |
+| `ifc.geometry_diff/1.0.0.json` | Tiled geometry comparisons for copies of a GlobalId: identical, relocated or reshaped, and the largest difference in millimetres |
 | `vectors/header.json` | Header fixtures: one valid document per schema and the cases both language runners must judge alike, down to the path named |
 | `vectors/canonical.json` | Canonical JSON vectors: documents with their keys and units out of order, and the exact text both writers must produce |
 | `vectors/thresholds.json` | Threshold comparisons around the smallest tolerance; rounding to 0.1 mm must not change any verdict (O18) |
@@ -29,6 +31,15 @@ The output is keyed by unit of work. Each unit record carries `unit_id`, `step` 
 
 Which facts a scope carries, and which `unit_id` goes with which `scope`, is part of each schema. The SDK's validators add what a schema cannot state: files are in priority order with no file listed twice, there is one alignment per file and an alignment exactly when the file is not excluded, units rise by `unit_id` with none repeated, and each unit's `step` and file indexes agree with its `unit_id` and the header.
 
+### Diff facts
+
+For both diff schemas, each unit's `guid_groups` contains a `global_id`, a `kept` reference and `copies` compared against the kept copy. Each reference identifies a source file by its `priority` in `header.files` and an element by its `step_id` in that file, including when both elements are from one file.
+
+- `ifc.property_diff` uses `within` and `across` units without tiles. Each compared copy has `changes` with a `property` (for example `Name` or `Pset_WallCommon.FireRating`), `kept_value` and `copy_value`. Values are scalars or lists of values. Use qualified names for the members of structured properties, `null` for a missing value, and omit copies with no changes.
+- `ifc.geometry_diff` uses tiled `within` and `across` units. Each compared copy has a `classification`: `identical`, `relocated` (same shape, different location) or `reshaped` (different shape). `largest_delta_mm` is the largest difference in the run frame, written to 0.1 mm by the canonical writer. The producer calculates the classification before rounding.
+
+Use a stable order for groups, copies and property changes. The canonical writer sorts the units and preserves the order of these inner arrays.
+
 ## The canonical form
 
 Two outputs are the same output when their canonical JSON is equal, whatever language or wiring produced them (design D18). Both SDKs write it with `canonical_json` (Python) and `canonicalJson` (TypeScript):
@@ -42,6 +53,6 @@ A verdict never comes from a written value. Rounding to 0.1 mm can move a compar
 
 ## Copies
 
-The Python wheel ships everything under `python/canvastekk_workflow_sdk/data/schemas/federation/`, loaded by `canvastekk_workflow_sdk.federation`. The TypeScript package imports byte-identical copies of the four schema files from `typescript/src/federation-*.json`, read by `federation.ts`; the vectors are read from this folder at test time. Tests in both runtimes fail when a copy drifts from this folder, and fail when an artifact schema's embedded copy of a shared definition differs from `header/1.0.0.json`.
+The Python wheel ships everything under `python/canvastekk_workflow_sdk/data/schemas/federation/`, loaded by `canvastekk_workflow_sdk.federation`. The TypeScript package imports byte-identical schema files from `typescript/src/federation-*.json`, read by `federation.ts`; the vectors are read from this folder at test time. Tests in both runtimes fail when a copy drifts from this folder, and fail when an artifact schema's embedded copy of a shared definition differs from `header/1.0.0.json`.
 
 Never edit a released schema in place; add a new version file.

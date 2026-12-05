@@ -26,9 +26,11 @@ import { readFileSync } from "node:fs";
 import AjvModule from "ajv";
 import type { ValidateFunction } from "ajv";
 import headerSchema from "./federation-header-1.0.0.json" with { type: "json" };
+import geometryDiffSchema from "./federation-ifc.geometry_diff-1.0.0.json" with { type: "json" };
 import identityMatchesSchema from "./federation-ifc.identity_matches-1.0.0.json" with { type: "json" };
 import mergePlanSchema from "./federation-ifc.merge_plan-1.0.0.json" with { type: "json" };
 import preflightSchema from "./federation-ifc.preflight-1.0.0.json" with { type: "json" };
+import propertyDiffSchema from "./federation-ifc.property_diff-1.0.0.json" with { type: "json" };
 
 const Ajv = AjvModule.default ?? AjvModule;
 
@@ -50,11 +52,19 @@ export const IFC_IDENTITY_MATCHES_SCHEMA = "ifc.identity_matches";
 /** Label of the merge plan, the decision record the consolidated model is built from. */
 export const IFC_MERGE_PLAN_SCHEMA = "ifc.merge_plan";
 
+/** Label of the property differences between copies of a GlobalId. */
+export const IFC_PROPERTY_DIFF_SCHEMA = "ifc.property_diff";
+
+/** Label of the geometry comparisons between copies of a GlobalId. */
+export const IFC_GEOMETRY_DIFF_SCHEMA = "ifc.geometry_diff";
+
 /** Every federation artifact schema, with the versions this SDK ships for it. */
 export const FEDERATION_SCHEMAS: Readonly<Record<string, readonly string[]>> = Object.freeze({
   [IFC_PREFLIGHT_SCHEMA]: Object.freeze([FEDERATION_SCHEMA_VERSION]),
   [IFC_IDENTITY_MATCHES_SCHEMA]: Object.freeze([FEDERATION_SCHEMA_VERSION]),
   [IFC_MERGE_PLAN_SCHEMA]: Object.freeze([FEDERATION_SCHEMA_VERSION]),
+  [IFC_PROPERTY_DIFF_SCHEMA]: Object.freeze([FEDERATION_SCHEMA_VERSION]),
+  [IFC_GEOMETRY_DIFF_SCHEMA]: Object.freeze([FEDERATION_SCHEMA_VERSION]),
 });
 
 /** `alignment_reason` of a file that is kept out because its georeferencing does not align. */
@@ -74,6 +84,12 @@ export const IFC_IDENTITY_MATCHES_SCHEMA_1_0_0: Readonly<Record<string, unknown>
 
 /** The `ifc.merge_plan` 1.0.0 artifact schema. */
 export const IFC_MERGE_PLAN_SCHEMA_1_0_0: Readonly<Record<string, unknown>> = mergePlanSchema;
+
+/** The `ifc.property_diff` 1.0.0 artifact schema. */
+export const IFC_PROPERTY_DIFF_SCHEMA_1_0_0: Readonly<Record<string, unknown>> = propertyDiffSchema;
+
+/** The `ifc.geometry_diff` 1.0.0 artifact schema. */
+export const IFC_GEOMETRY_DIFF_SCHEMA_1_0_0: Readonly<Record<string, unknown>> = geometryDiffSchema;
 
 /** One uploaded file and its position in the priority order. */
 export interface FederationFile {
@@ -163,6 +179,8 @@ const EMBEDDED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = Ob
   [`${IFC_PREFLIGHT_SCHEMA}/${FEDERATION_SCHEMA_VERSION}`]: IFC_PREFLIGHT_SCHEMA_1_0_0,
   [`${IFC_IDENTITY_MATCHES_SCHEMA}/${FEDERATION_SCHEMA_VERSION}`]: IFC_IDENTITY_MATCHES_SCHEMA_1_0_0,
   [`${IFC_MERGE_PLAN_SCHEMA}/${FEDERATION_SCHEMA_VERSION}`]: IFC_MERGE_PLAN_SCHEMA_1_0_0,
+  [`${IFC_PROPERTY_DIFF_SCHEMA}/${FEDERATION_SCHEMA_VERSION}`]: IFC_PROPERTY_DIFF_SCHEMA_1_0_0,
+  [`${IFC_GEOMETRY_DIFF_SCHEMA}/${FEDERATION_SCHEMA_VERSION}`]: IFC_GEOMETRY_DIFF_SCHEMA_1_0_0,
 });
 
 const compiled = new Map<string, ValidateFunction>();

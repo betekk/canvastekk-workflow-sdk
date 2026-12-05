@@ -460,6 +460,316 @@
           ]
         }
       ]
+    },
+    "ifc.property_diff": {
+      "header": {
+        "schema": "ifc.property_diff",
+        "schema_version": "1.0.0",
+        "files": [
+          {
+            "priority": 0,
+            "file_id": 4101,
+            "sha256": "de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e"
+          },
+          {
+            "priority": 1,
+            "file_id": 4102,
+            "sha256": "b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a"
+          }
+        ],
+        "frame": {
+          "length_unit": "m",
+          "origin_m": [
+            12.0,
+            -48.5,
+            0.0
+          ],
+          "crs": "EPSG:3416",
+          "files": [
+            {
+              "unit_scale": 0.001,
+              "crs": "EPSG:3416",
+              "alignment": {
+                "rotation": [
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation_m": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "alignment_reason": "run_frame"
+            },
+            {
+              "unit_scale": 1.0,
+              "crs": "EPSG:3416",
+              "alignment": {
+                "rotation": [
+                  [
+                    0.0,
+                    -1.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation_m": [
+                  3.2,
+                  -1.75,
+                  0.0
+                ]
+              },
+              "alignment_reason": "georeferenced"
+            }
+          ]
+        }
+      },
+      "units": [
+        {
+          "unit_id": "step:0/within",
+          "step": 0,
+          "scope": "within",
+          "guid_groups": [
+            {
+              "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+              "kept": {
+                "priority": 0,
+                "step_id": 41
+              },
+              "copies": [
+                {
+                  "priority": 0,
+                  "step_id": 42,
+                  "changes": [
+                    {
+                      "property": "Name",
+                      "kept_value": "West wall",
+                      "copy_value": "East wall"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "step:1/across:0",
+          "step": 1,
+          "scope": "across",
+          "guid_groups": [
+            {
+              "global_id": "0cv$1KFIE5ibG_ogsL3$0n",
+              "kept": {
+                "priority": 0,
+                "step_id": 51
+              },
+              "copies": [
+                {
+                  "priority": 1,
+                  "step_id": 77,
+                  "changes": [
+                    {
+                      "property": "Pset_WallCommon.FireRating",
+                      "kept_value": "EI60",
+                      "copy_value": "EI90"
+                    },
+                    {
+                      "property": "Pset_WallCommon.IsExternal",
+                      "kept_value": false,
+                      "copy_value": null
+                    },
+                    {
+                      "property": "Pset_Custom.Readings",
+                      "kept_value": [
+                        1.25,
+                        2.75
+                      ],
+                      "copy_value": [
+                        1.25,
+                        3.75
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "step:1/within",
+          "step": 1,
+          "scope": "within",
+          "guid_groups": []
+        }
+      ]
+    },
+    "ifc.geometry_diff": {
+      "header": {
+        "schema": "ifc.geometry_diff",
+        "schema_version": "1.0.0",
+        "files": [
+          {
+            "priority": 0,
+            "file_id": 4101,
+            "sha256": "de585b034b53d138f5ecb470a2af8e1eef832c71eadfa97e3a74ba58f274103e"
+          },
+          {
+            "priority": 1,
+            "file_id": 4102,
+            "sha256": "b2cff3346793dd98c1045389a7c57debfda1e0273697792f81522d55c7ddf06a"
+          }
+        ],
+        "frame": {
+          "length_unit": "m",
+          "origin_m": [
+            12.0,
+            -48.5,
+            0.0
+          ],
+          "crs": "EPSG:3416",
+          "files": [
+            {
+              "unit_scale": 0.001,
+              "crs": "EPSG:3416",
+              "alignment": {
+                "rotation": [
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation_m": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "alignment_reason": "run_frame"
+            },
+            {
+              "unit_scale": 1.0,
+              "crs": "EPSG:3416",
+              "alignment": {
+                "rotation": [
+                  [
+                    0.0,
+                    -1.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation_m": [
+                  3.2,
+                  -1.75,
+                  0.0
+                ]
+              },
+              "alignment_reason": "georeferenced"
+            }
+          ]
+        }
+      },
+      "units": [
+        {
+          "unit_id": "step:0/within/tile:0",
+          "step": 0,
+          "scope": "within",
+          "guid_groups": [
+            {
+              "global_id": "2BD2G4daFN_YHeZA5WsQJZ",
+              "kept": {
+                "priority": 0,
+                "step_id": 41
+              },
+              "copies": [
+                {
+                  "priority": 0,
+                  "step_id": 42,
+                  "classification": "identical",
+                  "largest_delta_mm": 0.0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "step:1/across:0/tile:0",
+          "step": 1,
+          "scope": "across",
+          "guid_groups": [
+            {
+              "global_id": "0cv$1KFIE5ibG_ogsL3$0n",
+              "kept": {
+                "priority": 0,
+                "step_id": 51
+              },
+              "copies": [
+                {
+                  "priority": 1,
+                  "step_id": 77,
+                  "classification": "relocated",
+                  "largest_delta_mm": 20.1
+                },
+                {
+                  "priority": 1,
+                  "step_id": 78,
+                  "classification": "reshaped",
+                  "largest_delta_mm": 3.3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "step:1/within/tile:0",
+          "step": 1,
+          "scope": "within",
+          "guid_groups": []
+        }
+      ]
     }
   },
   "cases": [
@@ -521,13 +831,21 @@
       "name": "tile_suffix_on_an_across_unit",
       "set": {
         "units/@across/unit_id": "step:1/across:0/tile:3"
-      }
+      },
+      "bases": [
+        "ifc.preflight",
+        "ifc.identity_matches",
+        "ifc.merge_plan",
+        "ifc.geometry_diff"
+      ]
     },
     {
       "name": "excluded_file_has_no_alignment",
       "bases": [
         "ifc.preflight",
-        "ifc.identity_matches"
+        "ifc.identity_matches",
+        "ifc.property_diff",
+        "ifc.geometry_diff"
       ],
       "set": {
         "header/frame/files/1/alignment": null,
@@ -865,7 +1183,9 @@
     {
       "name": "file_scope_in_an_artifact_without_file_units",
       "bases": [
-        "ifc.identity_matches"
+        "ifc.identity_matches",
+        "ifc.property_diff",
+        "ifc.geometry_diff"
       ],
       "set": {
         "units/@across/scope": "file"
@@ -877,7 +1197,13 @@
       "set": {
         "units/@across/unit_id": "step:1/across:1"
       },
-      "path": "units/@across/unit_id"
+      "path": "units/@across/unit_id",
+      "bases": [
+        "ifc.preflight",
+        "ifc.identity_matches",
+        "ifc.merge_plan",
+        "ifc.property_diff"
+      ]
     },
     {
       "name": "across_unit_without_its_pair_facts",
@@ -999,6 +1325,164 @@
         ]
       },
       "path": "units/@across/decisions/0/priority"
+    },
+    {
+      "name": "tile_on_a_property_unit",
+      "bases": [
+        "ifc.property_diff"
+      ],
+      "set": {
+        "units/@across/unit_id": "step:1/across:0/tile:1"
+      },
+      "path": "units/@across/unit_id"
+    },
+    {
+      "name": "geometry_unit_missing_its_tile",
+      "bases": [
+        "ifc.geometry_diff"
+      ],
+      "set": {
+        "units/@across/unit_id": "step:1/across:0"
+      },
+      "path": "units/@across/unit_id"
+    },
+    {
+      "name": "geometry_unit_names_a_file_not_earlier",
+      "bases": [
+        "ifc.geometry_diff"
+      ],
+      "set": {
+        "units/@across/unit_id": "step:1/across:1/tile:0"
+      },
+      "path": "units/@across/unit_id"
+    },
+    {
+      "name": "diff_unit_missing_groups",
+      "bases": [
+        "ifc.property_diff",
+        "ifc.geometry_diff"
+      ],
+      "remove": [
+        "units/@across/guid_groups"
+      ],
+      "path": "units/@across/guid_groups"
+    },
+    {
+      "name": "diff_group_missing_the_kept_copy",
+      "bases": [
+        "ifc.property_diff",
+        "ifc.geometry_diff"
+      ],
+      "remove": [
+        "units/@across/guid_groups/0/kept"
+      ],
+      "path": "units/@across/guid_groups/0/kept"
+    },
+    {
+      "name": "diff_group_missing_compared_copies",
+      "bases": [
+        "ifc.property_diff",
+        "ifc.geometry_diff"
+      ],
+      "set": {
+        "units/@across/guid_groups/0/copies": []
+      },
+      "path": "units/@across/guid_groups/0/copies"
+    },
+    {
+      "name": "diff_copy_with_invalid_step_id",
+      "bases": [
+        "ifc.property_diff",
+        "ifc.geometry_diff"
+      ],
+      "set": {
+        "units/@across/guid_groups/0/copies/0/step_id": 0
+      },
+      "path": "units/@across/guid_groups/0/copies/0/step_id"
+    },
+    {
+      "name": "property_diff_missing_property_name",
+      "bases": [
+        "ifc.property_diff"
+      ],
+      "remove": [
+        "units/@across/guid_groups/0/copies/0/changes/0/property"
+      ],
+      "path": "units/@across/guid_groups/0/copies/0/changes/0/property"
+    },
+    {
+      "name": "property_diff_missing_kept_value",
+      "bases": [
+        "ifc.property_diff"
+      ],
+      "remove": [
+        "units/@across/guid_groups/0/copies/0/changes/0/kept_value"
+      ],
+      "path": "units/@across/guid_groups/0/copies/0/changes/0/kept_value"
+    },
+    {
+      "name": "property_diff_missing_copy_value",
+      "bases": [
+        "ifc.property_diff"
+      ],
+      "remove": [
+        "units/@across/guid_groups/0/copies/0/changes/0/copy_value"
+      ],
+      "path": "units/@across/guid_groups/0/copies/0/changes/0/copy_value"
+    },
+    {
+      "name": "property_diff_copy_has_no_changes",
+      "bases": [
+        "ifc.property_diff"
+      ],
+      "set": {
+        "units/@across/guid_groups/0/copies/0/changes": []
+      },
+      "path": "units/@across/guid_groups/0/copies/0/changes"
+    },
+    {
+      "name": "property_diff_rejects_a_structured_value",
+      "bases": [
+        "ifc.property_diff"
+      ],
+      "set": {
+        "units/@across/guid_groups/0/copies/0/changes/0/copy_value": {
+          "units": [
+            "m"
+          ]
+        }
+      },
+      "path": "units/@across/guid_groups/0/copies/0/changes/0/copy_value"
+    },
+    {
+      "name": "geometry_diff_unknown_classification",
+      "bases": [
+        "ifc.geometry_diff"
+      ],
+      "set": {
+        "units/@across/guid_groups/0/copies/0/classification": "moved"
+      },
+      "path": "units/@across/guid_groups/0/copies/0/classification"
+    },
+    {
+      "name": "geometry_diff_missing_largest_difference",
+      "bases": [
+        "ifc.geometry_diff"
+      ],
+      "remove": [
+        "units/@across/guid_groups/0/copies/0/largest_delta_mm"
+      ],
+      "path": "units/@across/guid_groups/0/copies/0/largest_delta_mm"
+    },
+    {
+      "name": "geometry_diff_negative_largest_difference",
+      "bases": [
+        "ifc.geometry_diff"
+      ],
+      "set": {
+        "units/@across/guid_groups/0/copies/0/largest_delta_mm": -0.1
+      },
+      "path": "units/@across/guid_groups/0/copies/0/largest_delta_mm"
     }
   ]
 }

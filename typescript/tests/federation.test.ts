@@ -13,12 +13,16 @@ import {
   FEDERATION_HEADER_VERSIONS,
   FEDERATION_SCHEMAS,
   FEDERATION_SCHEMA_VERSION,
+  IFC_GEOMETRY_DIFF_SCHEMA,
+  IFC_GEOMETRY_DIFF_SCHEMA_1_0_0,
   IFC_IDENTITY_MATCHES_SCHEMA,
   IFC_IDENTITY_MATCHES_SCHEMA_1_0_0,
   IFC_MERGE_PLAN_SCHEMA,
   IFC_MERGE_PLAN_SCHEMA_1_0_0,
   IFC_PREFLIGHT_SCHEMA,
   IFC_PREFLIGHT_SCHEMA_1_0_0,
+  IFC_PROPERTY_DIFF_SCHEMA,
+  IFC_PROPERTY_DIFF_SCHEMA_1_0_0,
   RENAME_ACTION,
   FederationSchemaError,
   readFederationDocument,
@@ -31,12 +35,20 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CANONICAL = join(REPO, "schemas", "federation");
 const PACKAGED = join(REPO, "python", "canvastekk_workflow_sdk", "data", "schemas", "federation");
 const SRC = join(REPO, "typescript", "src");
-const LABELS = [IFC_PREFLIGHT_SCHEMA, IFC_IDENTITY_MATCHES_SCHEMA, IFC_MERGE_PLAN_SCHEMA];
+const LABELS = [
+  IFC_PREFLIGHT_SCHEMA,
+  IFC_IDENTITY_MATCHES_SCHEMA,
+  IFC_MERGE_PLAN_SCHEMA,
+  IFC_PROPERTY_DIFF_SCHEMA,
+  IFC_GEOMETRY_DIFF_SCHEMA,
+];
 const EMBEDDED: Record<string, Readonly<Record<string, unknown>>> = {
   header: FEDERATION_HEADER_SCHEMA_1_0_0,
   [IFC_PREFLIGHT_SCHEMA]: IFC_PREFLIGHT_SCHEMA_1_0_0,
   [IFC_IDENTITY_MATCHES_SCHEMA]: IFC_IDENTITY_MATCHES_SCHEMA_1_0_0,
   [IFC_MERGE_PLAN_SCHEMA]: IFC_MERGE_PLAN_SCHEMA_1_0_0,
+  [IFC_PROPERTY_DIFF_SCHEMA]: IFC_PROPERTY_DIFF_SCHEMA_1_0_0,
+  [IFC_GEOMETRY_DIFF_SCHEMA]: IFC_GEOMETRY_DIFF_SCHEMA_1_0_0,
 };
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -159,6 +171,8 @@ describe("federation schemas (#372)", () => {
       [IFC_PREFLIGHT_SCHEMA]: ["1.0.0"],
       [IFC_IDENTITY_MATCHES_SCHEMA]: ["1.0.0"],
       [IFC_MERGE_PLAN_SCHEMA]: ["1.0.0"],
+      [IFC_PROPERTY_DIFF_SCHEMA]: ["1.0.0"],
+      [IFC_GEOMETRY_DIFF_SCHEMA]: ["1.0.0"],
     });
     expect(Object.isFrozen(FEDERATION_SCHEMAS)).toBe(true);
     expect(EXCLUDED_ALIGNMENT_REASON).toBe("crs_mismatch");
@@ -205,14 +219,15 @@ describe("federation schemas (#372)", () => {
     expect(open).toEqual([]);
   });
 
-  it.each(LABELS)("rounds every number in %s by its unit suffix, or names it unitless", (label) => {
+  it.each(LABELS)("rounds numbers in %s by unit suffix unless declared unrounded", (label) => {
     const suffixes = new Set(["mm", "m", "m2", "m3"]);
-    const unitless = new Set(["unit_scale", "rotation", "aabb_iou", "overlap_ratio", "rotation_rad"]);
+    // Generic property values keep their original precision regardless of the property's unit.
+    const unrounded = new Set(["unit_scale", "rotation", "aabb_iou", "overlap_ratio", "rotation_rad", "property_value"]);
     const members = new Set(numberMembers(EMBEDDED[label].definitions));
     expect(members.size).toBeGreaterThan(0);
     const outside = [...members].filter((member) => {
       const index = member.lastIndexOf("_");
-      return !suffixes.has(index === -1 ? "" : member.slice(index + 1)) && !unitless.has(member);
+      return !suffixes.has(index === -1 ? "" : member.slice(index + 1)) && !unrounded.has(member);
     });
     expect(outside).toEqual([]);
   });
@@ -278,7 +293,7 @@ describe("the header fixtures in TypeScript (AC3)", () => {
       expect(cases.get(name), name).toHaveProperty("path");
     }
     expect(cases.get("priority_out_of_order")).not.toHaveProperty("bases");
-    expect(RUNS).toHaveLength(146);
+    expect(RUNS).toHaveLength(253);
   });
 });
 
@@ -354,6 +369,10 @@ describe("the rules a schema cannot state, and the reader", () => {
     expect(sdk.FEDERATION_SCHEMAS).toBe(FEDERATION_SCHEMAS);
     expect(sdk.IFC_PREFLIGHT_SCHEMA).toBe(IFC_PREFLIGHT_SCHEMA);
     expect(sdk.IFC_MERGE_PLAN_SCHEMA).toBe(IFC_MERGE_PLAN_SCHEMA);
+    expect(sdk.IFC_PROPERTY_DIFF_SCHEMA).toBe(IFC_PROPERTY_DIFF_SCHEMA);
+    expect(sdk.IFC_PROPERTY_DIFF_SCHEMA_1_0_0).toBe(IFC_PROPERTY_DIFF_SCHEMA_1_0_0);
+    expect(sdk.IFC_GEOMETRY_DIFF_SCHEMA).toBe(IFC_GEOMETRY_DIFF_SCHEMA);
+    expect(sdk.IFC_GEOMETRY_DIFF_SCHEMA_1_0_0).toBe(IFC_GEOMETRY_DIFF_SCHEMA_1_0_0);
     expect(sdk.FEDERATION_HEADER_SCHEMA_1_0_0).toBe(FEDERATION_HEADER_SCHEMA_1_0_0);
   });
 });
