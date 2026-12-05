@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "urn:canvastekk:workflow-input-types:1.1.0",
+  "$id": "urn:canvastekk:workflow-input-types:1.2.0",
   "title": "Workflow input types",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "The workflow input contract shared by the Python and TypeScript SDK (#357). An input declares its type with x-input-type and its allowed values with x-allowed, using the x-verdict operators. The standard JSON Schema keywords stay and remain what validators enforce; x-allowed only restates them so readers can show inclusive versus exclusive limits. Python reads this file from the package data; the TypeScript copy must stay byte-identical. Adding a member here is an additive change: bump this file's minor version and the copy with it.",
   "cross_input_requirements": {
     "scope": "__start__.input_schema",
@@ -10,6 +10,16 @@
     "oneOf": "Exactly one required group must be filled.",
     "dependentRequired": "Filling the trigger input requires every input in its group.",
     "filled": "An input is filled when the value set contains a non-null value for it. Defaults are not applied."
+  },
+  "definition_input_warnings": {
+    "scope": "A workflow definition spec and its nodes' input schemas (#386).",
+    "code": "wired_input_mismatch",
+    "start_node_slug": "__start__",
+    "end_node_slug": "__end__",
+    "start": "The START input schema is linted first, with its cross-input requirements.",
+    "edge": "One warning per direct START-to-node edge whose START input and node input declare different limits or input types. Descriptions are independent wording.",
+    "skipped": "An edge is skipped when the source slug is not the START slug or the target slug is the END slug; when from_output is output or default; when to_input is input or default; when from_output starts with literal:; when from_output or to_input contains a dot; when edge_type is failure; when either node is missing from the node input schemas; or when either input is not declared.",
+    "message": "Start input '<from_output>' differs from the node input '<to_node>.<to_input>' in <differing keys>."
   },
   "marks": {
     "input_type": "x-input-type",

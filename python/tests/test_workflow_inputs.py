@@ -67,10 +67,20 @@ def test_contract_pins_the_code_constants() -> None:
 
 def test_requirement_contract_keeps_the_previous_tables() -> None:
     previous = _packaged("1.0.0.json")
-    assert REQUIREMENT_VECTORS["version"] == WORKFLOW_INPUT_TYPES_VERSION == "1.1.0"
+    assert REQUIREMENT_VECTORS["version"] == "1.1.0"
     assert set(CONTRACT["cross_input_requirements"]) == {"scope", "anyOf", "oneOf", "dependentRequired", "filled"}
     for key in previous.keys() - {"$id", "version"}:
         assert CONTRACT[key] == previous[key], key
+
+
+def test_definition_contract_keeps_the_previous_tables() -> None:
+    previous = _packaged("1.1.0.json")
+    assert CONTRACT["version"] == WORKFLOW_INPUT_TYPES_VERSION == "1.2.0"
+    assert set(CONTRACT) - set(previous) == {"definition_input_warnings"}
+    for key in previous.keys() - {"$id", "version"}:
+        assert CONTRACT[key] == previous[key], key
+    rule = CONTRACT["definition_input_warnings"]
+    assert (rule["code"], rule["start_node_slug"], rule["end_node_slug"]) == ("wired_input_mismatch", "__start__", "__end__")
 
 
 def test_operator_keyword_table_is_the_tickets() -> None:

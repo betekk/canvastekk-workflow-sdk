@@ -45,7 +45,7 @@ ALLOWED_MARK = "x-allowed"
 ENGINE_INJECTED_MARK = "x-engine-injected"
 """Input-schema extension marking an input the engine fills, not the user."""
 
-WORKFLOW_INPUT_TYPES_VERSION = "1.1.0"
+WORKFLOW_INPUT_TYPES_VERSION = "1.2.0"
 """Version of the shared workflow input contract this SDK reads."""
 
 _VERDICT_MARK = "x-verdict"

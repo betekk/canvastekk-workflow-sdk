@@ -100,10 +100,23 @@ describe("workflow input vectors (shared with the Python SDK)", () => {
 
 describe("byte-identical copies of the Python data files", () => {
   it("workflow-input-types.json equals the Python package's current contract", () => {
-    expect(WORKFLOW_INPUT_TYPES_VERSION).toBe("1.1.0");
+    expect(WORKFLOW_INPUT_TYPES_VERSION).toBe("1.2.0");
     const python = readFileSync(join(PY, `${WORKFLOW_INPUT_TYPES_VERSION}.json`));
     const copy = readFileSync(join(TS, "workflow-input-types.json"));
     expect(copy.equals(python)).toBe(true);
+  });
+
+  it("names the definition check since 1.2.0 and keeps every 1.1.0 table", () => {
+    expect(contract.definition_input_warnings).toMatchObject({
+      code: "wired_input_mismatch",
+      start_node_slug: "__start__",
+      end_node_slug: "__end__",
+    });
+    const previous = JSON.parse(readFileSync(join(PY, "1.1.0.json"), "utf8")) as Record<string, unknown>;
+    expect(Object.keys(contract).filter((key) => !(key in previous))).toEqual(["definition_input_warnings"]);
+    for (const key of Object.keys(previous).filter((name) => name !== "$id" && name !== "version")) {
+      expect(contract[key], key).toEqual(previous[key]);
+    }
   });
 
   it("workflow-input-vectors.json equals the Python package's vectors/1.0.0.json", () => {
