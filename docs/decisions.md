@@ -4,6 +4,12 @@ Decisions with a why, newest first (`civiltekk-memory-skill`). A new entry goes
 above the previous newest; an entry a newer one replaces gets a
 `Superseded-by:` line and stays.
 
+## Federation schemas refuse the canonical writer's reserved `units` key in free-form objects
+Created: 2026-12-05
+**Decision:** a federation schema that accepts a nested free-form object (for example a property value) must refuse the key `units` inside it, because the canonical JSON writer reserves that key; `schemas/federation/vectors/header.json` pins the refusal in both SDKs (#374).
+**Why:** a draft `ifc.property_diff` schema accepted `{"units": ["m"]}` as a property value, which the canonical writer then refused, so a document could validate and still fail to be written. Schema and writer must agree on what a valid document is.
+**Alternatives:** let the writer accept the key (rejected: it carries the unit rounding contract from #372); leave it to each node (rejected: the mismatch would surface only at run time).
+
 ## An unset optional key leaves a FastAPI response body through the route flag, never a model serializer
 Created: 2026-12-05
 **Decision:** an optional field on a FastAPI response model that must be absent from the body when unset is dropped with `response_model_exclude_none=True` on the route (today `WorkflowNodeHealthResponse.app_version` on `/health`). No `model_serializer` is added to a model that serves as a `response_model`.
