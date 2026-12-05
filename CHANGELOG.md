@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.20.0] - 2026-12-05
+
+### Features
+
+- **health**: Report the deployed version in node health (#389)
+
+
 ## [1.19.1] - 2026-12-05
 
 ### Bug Fixes
