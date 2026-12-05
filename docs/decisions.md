@@ -4,6 +4,13 @@ Decisions with a why, newest first (`civiltekk-memory-skill`). A new entry goes
 above the previous newest; an entry a newer one replaces gets a
 `Superseded-by:` line and stays.
 
+## The SDK keeps its in-repo release tagger: a public repository cannot call a private reusable workflow
+Created: 2026-12-05
+**Decision:** `release.yml` keeps calling `./.github/workflows/reusable-release.yml` (same repository). That file stays a thin equivalent of the labelled-release mode of the organization's shared release workflow (`betekk/betekk-gha`, private): the same inputs (`tag_prefix`, `cliff_config`, `runner_pool`), the same outputs (`new_tag`, `new_version`, `is_release`), and the same fail-closed intent, one label lookup of the merged `dev` pull request at its exact merge SHA. `scripts/check_release_contract.py` holds both files to that contract.
+**Why:** this repository is public, and GitHub lets a `public` caller use reusable workflows only from `public` repositories or from the same repository ([access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations#access-to-reusable-workflows)). The first switch (#349) passed pull-request CI and failed after merge with zero jobs ([run 46869926843](https://github.com/betekk/canvastekk-workflow-sdk/actions/runs/46869926843)); #350 restored the in-repo file. Labelled-release support now exists in the shared workflow (`v1.34.0`) and is still unreachable from here (#380).
+**Alternatives:** point the caller at the shared workflow's pinned commit (rejected: fails at job setup before any step runs); make this repository private (rejected: the packages, releases and documentation are public by design); keep a second, public copy of the shared workflow (rejected: two publishers to keep in step).
+**Switch condition:** only when the shared workflow's repository is public or this repository is private. The change is then one `uses:` line to its pinned commit SHA plus `release_label_on_dev: true`; the publish job and the three outputs stay as they are.
+
 ## Bundled skills route only to skills this package ships, held by a test
 Created: 2026-12-05
 **Decision:** text shipped in the wheel (`python/canvastekk_workflow_sdk/data/skills/`, `data/templates/`) names only skills the wheel itself bundles; it never names a skill from a private catalog, not even as a history note. `python/tests/test_bundled_skill_routing.py` enforces it (#382).

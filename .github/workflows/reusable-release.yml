@@ -1,5 +1,23 @@
 name: reusable-release
 
+# The SDK's release tagger, kept in this repository (betekk/canvastekk-workflow-sdk#380).
+#
+# A thin equivalent of the labelled-release mode of the organization's shared
+# release workflow: the same inputs (tag_prefix, cliff_config, runner_pool), the
+# same outputs (new_tag, new_version, is_release), and the same fail-closed
+# intent, one label lookup of the merged dev pull request at its exact merge SHA.
+#
+# Why it stays here: this repository is public, and GitHub lets a public caller
+# use reusable workflows only from public repositories or from the same
+# repository. The private shared workflow cannot be called from here; the first
+# attempt (#349) failed after merge with zero jobs.
+#
+# Switching is allowed once the shared workflow is public or this repository is
+# private: point the caller's `uses:` at its pinned commit SHA and pass
+# `release_label_on_dev: true`. scripts/check_release_contract.py pins the
+# contract of this file; update it in the same change.
+# Rationale: docs/decisions.md.
+
 on:
   workflow_call:
     inputs:
