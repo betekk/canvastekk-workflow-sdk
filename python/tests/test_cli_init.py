@@ -30,44 +30,6 @@ def _cli_env() -> dict[str, str]:
     return env
 
 
-def test_init_scaffolds_skills_into_agents_skills(tmp_path):
-    """`init` scaffolds both bundled skills into .agents/skills/<id>/SKILL.md."""
-    result = subprocess.run(
-        [PYTHON_BIN, "-m", "canvastekk_workflow_sdk", "init"],
-        cwd=tmp_path,
-        env=_cli_env(),
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert result.returncode == 0, result.stderr
-    for skill_id in (
-        "canvastekk-workflow-sdk-assistant",
-        "canvastekk-node-patterns",
-    ):
-        scaffolded = tmp_path / ".agents" / "skills" / skill_id / "SKILL.md"
-        assert scaffolded.is_file(), f"missing scaffold: {scaffolded}"
-
-
-def test_init_does_not_create_legacy_opencode_skills(tmp_path):
-    """The legacy .opencode/skills destination must not be recreated."""
-    result = subprocess.run(
-        [PYTHON_BIN, "-m", "canvastekk_workflow_sdk", "init"],
-        cwd=tmp_path,
-        env=_cli_env(),
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert result.returncode == 0, result.stderr
-    assert not (tmp_path / ".opencode" / "skills").exists(), "init recreated the legacy .opencode/skills destination"
-
-
-def _bundled_skills() -> list[str]:
-    """Skill names the CLI sees: every directory of the repo's packaged `data/skills`."""
-    return sorted(p.name for p in BUNDLED_SKILLS_DIR.iterdir() if (p / "SKILL.md").is_file())
-
-
 def _run_init(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     """Run `init` with *args* in *cwd*, importing THIS repo's SDK code."""
     return subprocess.run(
@@ -80,10 +42,34 @@ def _run_init(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def _bundled_skill_names() -> list[str]:
+    """Skill names the CLI sees: every directory of the repo's packaged `data/skills`."""
+    return sorted(p.name for p in BUNDLED_SKILLS_DIR.iterdir() if (p / "SKILL.md").is_file())
+
+
 def _installed_skills(cwd: Path) -> list[str]:
     """Names under *cwd*/.agents/skills; empty when nothing was scaffolded."""
     skills_dir = cwd / ".agents" / "skills"
     return sorted(p.name for p in skills_dir.iterdir()) if skills_dir.is_dir() else []
+
+
+def test_init_scaffolds_skills_into_agents_skills(tmp_path):
+    """`init` scaffolds both bundled skills into .agents/skills/<id>/SKILL.md."""
+    result = _run_init(tmp_path)
+    assert result.returncode == 0, result.stderr
+    for skill_id in (
+        "canvastekk-workflow-sdk-assistant",
+        "canvastekk-node-patterns",
+    ):
+        scaffolded = tmp_path / ".agents" / "skills" / skill_id / "SKILL.md"
+        assert scaffolded.is_file(), f"missing scaffold: {scaffolded}"
+
+
+def test_init_does_not_create_legacy_opencode_skills(tmp_path):
+    """The legacy .opencode/skills destination must not be recreated."""
+    result = _run_init(tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert not (tmp_path / ".opencode" / "skills").exists(), "init recreated the legacy .opencode/skills destination"
 
 
 @pytest.mark.parametrize(
@@ -114,5 +100,5 @@ def test_init_only_unknown_skill_fails_with_the_bundled_list(tmp_path, only_valu
     # "nothing written" assertion vacuously.
     assert result.returncode == 2, result.stderr
     assert "'no-such-skill'" in result.stderr
-    assert f"Bundled skills: {', '.join(_bundled_skills())}" in result.stderr
+    assert f"Bundled skills: {', '.join(_bundled_skill_names())}" in result.stderr
     assert not (tmp_path / ".agents").exists(), "init wrote files before rejecting an unknown skill"
