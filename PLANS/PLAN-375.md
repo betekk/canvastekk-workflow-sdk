@@ -96,3 +96,6 @@ The contract, copies, registrations and shared tests land together so the shippe
 - Step 8 package proof: imported both schemas from the built wheel and validated both canonical artifacts. Mapped the across-clash element references through `header.files`; the resulting `model_check.check` 2.3.0 measurement validated with source file IDs 4101 and 4102.
 - GATE bc9b907 tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2683+ts 1671) e2e=n.a
 - LOG full gate (Phase 2): ticket exit gate. Browser E2E does not apply; the manifest stability job's file filter does not match the federation artifacts.
+- GATE e09ddce tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2683+ts 1671) e2e=n.a
+- Step 9: reviewed `origin/dev...feat/375` inline across 22 files. Inspected both runtime readers, exports and test callers, and the service-app label-driven consumers. No Critical or Major findings or requirements gaps. One Minor finding fixed: pass the pack smoke's checkout fixture path as a Node argument so a quote in the checkout path cannot change the JavaScript. PLAN atomicity was checked in Step 7.
+- LOG full gate (Step 9): rerun the exit gate after the pack smoke review fix.

@@ -135,7 +135,7 @@ for (const [schema, unit_id] of [
     units: [{ unit_id, step: 0, scope: 'within', guid_groups: [] }],
   }, schema);
 }
-const { bases } = JSON.parse(readFileSync('$FEDERATION_VECTORS', 'utf8'));
+const { bases } = JSON.parse(readFileSync(process.argv[1], 'utf8'));
 for (const schema of [root.IFC_CLASH_SCHEMA, root.IFC_ELEMENT_INDEX_SCHEMA]) {
   root.validateFederationDocument(JSON.parse(root.canonicalJson(bases[schema])), schema);
 }
@@ -165,7 +165,7 @@ try {
   if (!(error instanceof root.FederationSchemaError) || error.path !== 'header/files/0/sha256') throw error;
 }
 console.log('federation schemas validate and canonical JSON writes from the installed tarball');
-")
+" "$FEDERATION_VECTORS")
 
 # Resolve the public subpath from the installed package with a browser bundler.
 ESBUILD="$PWD/node_modules/.bin/esbuild"
