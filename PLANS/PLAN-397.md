@@ -88,3 +88,8 @@ of 2: absent gives `lo 2, hi 2, warn 0`; `[]` gives `0, 0, 0`;
 - Phase 1 light checks: scoped Ruff, both TypeScript typechecks, and 105 focused Python tests passed.
 - `GATE 71671e2 tier=light lint=t typecheck=t build=- unit=t e2e=-`
 - LOG Phase 2: ticket exit requires the full gate. End-to-end browser tests do not apply to the guide and Python unit test.
+- TypeScript package smoke and the bundled skill mirror diff passed. All 15 recorded commands exited zero. Local runtimes: Python 3.12 and Node 24.
+
+GATE f150df5 tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2685+ts 1671) e2e=n.a
+
+- Step 9 inline review of `origin/dev...feat/397`: the Python test is collected by pytest and has no direct callers; the guide's existing links still resolve. No findings or requirements gaps, and no implementation fixes after the full gate. The final plan-only commit records the memo for the gated implementation SHA.
