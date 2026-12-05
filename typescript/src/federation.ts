@@ -168,7 +168,6 @@ interface MergePlanUnit {
 }
 
 interface ReconciliationCopy {
-  action: string;
   model_global_id?: string;
 }
 

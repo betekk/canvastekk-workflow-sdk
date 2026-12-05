@@ -332,8 +332,8 @@ def test_the_reconciliation_rule_names_the_second_copy_that_lists_a_model_global
     assert str(refused.value).startswith("federation document is invalid at units/1/copies/0/model_global_id: ")
 
 
-def test_the_reconciliation_reads_what_the_writer_wrote(tmp_path: Path) -> None:
-    """The canonical vector is a valid reconciliation, and a file left out of the build has no copy."""
+def test_the_canonical_reconciliation_vector_is_a_valid_reconciliation(tmp_path: Path) -> None:
+    """The canonical vector is a reconciliation the writer and the reader both accept, read back in written unit order."""
     vectors = json.loads((CANONICAL / "vectors" / "canonical.json").read_text(encoding="utf-8"))
     case = next(case for case in vectors["cases"] if case["name"] == "reconciliation_sorts_units_and_rounds_only_the_frame")
     target = tmp_path / "reconciliation.json"
