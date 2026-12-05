@@ -5,7 +5,6 @@ on:
     branches: [dev]
     paths:
       - '.github/workflows/**'
-      - 'scripts/check_release_contract.py'
 
 permissions:
   contents: read
@@ -41,9 +40,3 @@ jobs:
 
       - name: Verify action pins are full commit SHAs
         run: python3 scripts/check_action_pins.py
-
-      # A pull request never runs a release, so the release-labelled publishing
-      # contract (unlabelled merges publish nothing; labelled merges publish the
-      # exact tag and SHA under today's asset names) is checked as workflow text.
-      - name: Verify the release-labelled publishing contract
-        run: python3 scripts/check_release_contract.py

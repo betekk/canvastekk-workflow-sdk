@@ -14,8 +14,7 @@ name: reusable-release
 #
 # Switching is allowed once the shared workflow is public or this repository is
 # private: point the caller's `uses:` at its pinned commit SHA and pass
-# `release_label_on_dev: true`. scripts/check_release_contract.py pins the
-# contract of this file; update it in the same change.
+# `release_label_on_dev: true`.
 # Rationale: docs/decisions.md.
 
 on:

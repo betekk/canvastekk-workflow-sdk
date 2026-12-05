@@ -13,8 +13,7 @@ permissions:
 
 jobs:
   # Same-repository tagger on purpose: this public repository cannot call the
-  # private shared workflow (#380, docs/decisions.md). The labelled-release
-  # contract of both files is pinned by scripts/check_release_contract.py.
+  # private shared workflow (#380, docs/decisions.md).
   release:
     uses: ./.github/workflows/reusable-release.yml
     with:
