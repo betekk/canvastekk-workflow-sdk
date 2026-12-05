@@ -329,3 +329,31 @@ export {
   writeCanonicalJson,
 } from "./canonical-json.js";
 export type { CanonicalValue } from "./canonical-json.js";
+export {
+  EXCLUDED_ALIGNMENT_REASON,
+  FEDERATION_HEADER_SCHEMA_1_0_0,
+  FEDERATION_HEADER_VERSION,
+  FEDERATION_HEADER_VERSIONS,
+  FEDERATION_SCHEMAS,
+  FEDERATION_SCHEMA_VERSION,
+  IFC_IDENTITY_MATCHES_SCHEMA,
+  IFC_IDENTITY_MATCHES_SCHEMA_1_0_0,
+  IFC_MERGE_PLAN_SCHEMA,
+  IFC_MERGE_PLAN_SCHEMA_1_0_0,
+  IFC_PREFLIGHT_SCHEMA,
+  IFC_PREFLIGHT_SCHEMA_1_0_0,
+  RENAME_ACTION,
+  FederationSchemaError,
+  readFederationDocument,
+  validateFederationDocument,
+  validateFederationHeader,
+} from "./federation.js";
+export type {
+  FederationDocument,
+  FederationFile,
+  FederationFileAlignment,
+  FederationAlignment,
+  FederationFrame,
+  FederationHeader,
+  FederationUnit,
+} from "./federation.js";

@@ -202,22 +202,26 @@ also keeps this branch clear of the `feat/371` export-list edits.
 
 ### Phase 5: TypeScript federation module and runner (AC3 TypeScript half, parity)
 
-- [ ] **5.1** Copy the four schema files byte for byte to `typescript/src/federation-header-1.0.0.json`, `federation-ifc.preflight-1.0.0.json`, `federation-ifc.identity_matches-1.0.0.json` and `federation-ifc.merge_plan-1.0.0.json`.
+- [x] **5.1** Copy the four schema files byte for byte to `typescript/src/federation-header-1.0.0.json`, `federation-ifc.preflight-1.0.0.json`, `federation-ifc.identity_matches-1.0.0.json` and `federation-ifc.merge_plan-1.0.0.json`.
     — **Why:** the TS module reads only its JSON copies (the `workflow-inputs` precedent); fixtures are read from the repository at test time (the `surface-bundle` precedent).
     — **Done when:** `cmp` reports each pair identical (pinned by 5.3).
     — **Consumers affected:** `federation.ts`.
-- [ ] **5.2** Add `typescript/src/federation.ts`: the constants, the embedded schema constants, `FederationSchemaError`, `validateFederationHeader`, `validateFederationDocument`, `readFederationDocument` and the document types; re-export it from `index.ts`.
+    — **Done:** copied the four schema files; each is identical to the canonical file and to the Python package's copy (`cmp`); files: typescript/src/federation-header-1.0.0.json, typescript/src/federation-ifc.preflight-1.0.0.json, typescript/src/federation-ifc.identity_matches-1.0.0.json, typescript/src/federation-ifc.merge_plan-1.0.0.json; fixes: none
+- [x] **5.2** Add `typescript/src/federation.ts`: the constants, the embedded schema constants, `FederationSchemaError`, `validateFederationHeader`, `validateFederationDocument`, `readFederationDocument` and the document types; re-export it from `index.ts`.
     — **Why:** AC3 is a two-runner claim and parity (AC4) needs every public name on both sides.
     — **Done when:** `npx tsc --noEmit` passes; the D7 rules give the same paths as Python on the vectors.
     — **Consumers affected:** TypeScript federation bindings, root importers.
-- [ ] **5.3** Add `typescript/tests/federation.test.ts`: byte identity of the JSON copies, the embedded header pin, every `header.json` case on all three schemas, the label mismatch, the canonical round trip, the root export; extend `typescript/scripts/pack-test.sh` so the installed tarball validates a federation document and writes canonical JSON (the only place the JSON imports are bundled).
+    — **Done:** added `federation.ts` (the constants, the four embedded schema constants, `FederationSchemaError`, `validateFederationHeader`, `validateFederationDocument`, `readFederationDocument`, the document types) with the D7 rules and their messages and paths identical to Python's; all 146 fixture runs give the same outcome and path as the Python validator; appended one export block at the end of `index.ts`; files: typescript/src/federation.ts, typescript/src/index.ts; fixes: the reader first read the file inside the block that reports "not JSON", so a missing file would have been reported as a schema error; the file is now read outside it, as Python does
+- [x] **5.3** Add `typescript/tests/federation.test.ts`: byte identity of the JSON copies, the embedded header pin, every `header.json` case on all three schemas, the label mismatch, the canonical round trip, the root export; extend `typescript/scripts/pack-test.sh` so the installed tarball validates a federation document and writes canonical JSON (the only place the JSON imports are bundled).
     — **Why:** proves AC3 and AC4 in TypeScript, and that the published package carries the schemas.
     — **Done when:** vitest passes; a one-off strict `tsc` on the test file is clean; `bash scripts/pack-test.sh` passes with the new smoke.
     — **Consumers affected:** CI `typecheck-test-build`.
-- [ ] **5.4** Add the `canonical_json.py ↔ canonical-json.ts` and `federation.py ↔ federation.ts` rows to `MIRROR_PAIRS` in `python/tests/test_parity.py`, with commented asymmetries (Python loaders and `number_text`; TypeScript embedded schema constants and type-only document shapes).
+    — **Done:** added `tests/federation.test.ts` (174 tests: the JSON copies identical to the canonical and the Python package files, the embed pin, Ajv strict mode with no warning, the closure rule and the unit-suffix naming rule, an unknown label or version, every base valid and refused under another label, all 146 fixture runs, the newline rule, header-rule paths, the reader, the root export); a one-off strict `tsc` on the test file is clean; `scripts/pack-test.sh` now validates a merge plan, writes canonical JSON and refuses a short `sha256` at its path from the installed tarball; files: typescript/tests/federation.test.ts, typescript/scripts/pack-test.sh; fixes: three slips in the new test, each caught before the gate: two file helpers that did not exist, a whole alignment entry replaced where one field was meant to be nulled, and two strict-mode type errors (an optional path, a possibly undefined array element)
+- [x] **5.4** Add the `canonical_json.py ↔ canonical-json.ts` and `federation.py ↔ federation.ts` rows to `MIRROR_PAIRS` in `python/tests/test_parity.py`, with commented asymmetries (Python loaders and `number_text`; TypeScript embedded schema constants and type-only document shapes).
     — **Why:** the repo's mirror-module parity rule (AC4); an unlisted new public name must fail.
     — **Done when:** `test_parity.py` passes and would fail on an unlisted public name in either module.
     — **Consumers affected:** both test suites.
+    — **Done:** added the `canonical_json.py ↔ canonical-json.ts` row (6 names) and the `federation.py ↔ federation.ts` row (13 names) to `MIRROR_PAIRS`, the two loaders to `PY_ONLY` and the four embedded schema constants to `TS_ONLY`, each with its reason; `test_parity.py` passes (14 tests), and every public runtime name of both pairs is listed; files: python/tests/test_parity.py; fixes: none. The row names no `number_text`: the Python routine stays private, and TypeScript needs none (its runtime prints numbers natively)
 
 ### Phase 6: Docs, review, exit gate
 
@@ -319,3 +323,5 @@ cannot be inspected here.
 - GATE e7c85da tier=full lint=t(py ruff+ts eslint) typecheck=t(tsc x2) build=t(tsup) unit=t(py 2042+ts 1072) e2e=n.a
 - LOG cross-validator hazard (Phase 4): Python's `re` lets `$` match before a final newline and ECMA-262 does not, so `jsonschema` accepted a `sha256`, a `unit_id` or a GlobalId that ends in a newline while Ajv refuses it. The SDK validator reads `pattern` as ECMA-262 does; three fixtures pin it.
 - LOG mutation checks (Phases 2 and 4): on throwaway copies of the package, 11 of 11 writer mutations and 18 of 19 validator mutations are killed; the survivor is equivalent.
+- GATE b3a11e1 tier=light lint=t(py ruff) typecheck=n.a build=- unit=t(py 2211) e2e=n.a
+- LOG full gate (Phase 5): anchor — `typescript/src/index.ts` (the package entry point) and `typescript/scripts/pack-test.sh` (a CI script).
