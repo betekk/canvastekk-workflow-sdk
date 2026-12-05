@@ -57,6 +57,8 @@ _ACCOUNT_ID_RE = re.compile(r"^[0-9]+$")
 
 _ACCOUNT_ID_MAX_DIGITS = 19
 
+_APP_VERSION_ENV_VAR = "CANVASTEKK_APP_VERSION"
+
 DEFAULT_MAX_BODY_BYTES = 50 * 1024 * 1024
 
 _LIBC_HANDLE: Any = None
@@ -180,6 +182,16 @@ _NODE_OPENAPI_TAGS: list[dict[str, str]] = [
     {"name": "Callbacks", "description": "Webhook and async callback endpoints."},
     {"name": "Observability", "description": "Execution metrics and telemetry."},
 ]
+
+
+def _supplied_app_version() -> str | None:
+    """Return the deployed application's version when the deployer supplied one, else ``None``.
+
+    Read on each ``/health`` request, as the manifest route reads
+    ``CANVASTEKK_NODE_ENV`` for ``mode``. A blank or whitespace-only value
+    counts as not supplied, so the response keeps its unconfigured shape (#380).
+    """
+    return os.environ.get(_APP_VERSION_ENV_VAR, "").strip() or None
 
 
 def create_workflow_node_app(
@@ -476,9 +488,16 @@ def create_workflow_node_app(
         finally:
             _release_freed_heap()
 
+    # response_model_exclude_none drops an unsupplied app_version from the body.
+    # It is set here and not through a model serializer on purpose: with a wrap
+    # model_serializer FastAPI derives the response schema from the
+    # serializer's return type, and the served OpenAPI lost every property of
+    # this model (seen in #380). The only other nullable field would be dropped
+    # the same way, which is this model's convention: unset means absent.
     @router.get(
         "/health",
         response_model=WorkflowNodeHealthResponse,
+        response_model_exclude_none=True,
         summary="Health check",
         description="Returns healthy/unhealthy/degraded status along with individual check results.",
         tags=["Health"],
@@ -488,7 +507,9 @@ def create_workflow_node_app(
         Check node health.
 
         Returns healthy/unhealthy/degraded status along with
-        individual check results.
+        individual check results. The deployed application's version
+        (``app_version``) is included when the deployer supplied
+        ``CANVASTEKK_APP_VERSION``.
         """
         checks = node.health_check()
 
@@ -505,6 +526,7 @@ def create_workflow_node_app(
             status=status,
             node_id=node.manifest.id,
             version=node.manifest.version,
+            app_version=_supplied_app_version(),
             checks=checks,
         )
 
