@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.24.1] - 2026-12-08
+
+### Bug Fixes
+
+- **python**: Restore HTTPX 0.28 compatibility (#404)
+
+
 ## [1.24.0] - 2026-12-08
 
 ### Features
