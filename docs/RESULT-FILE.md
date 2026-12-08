@@ -447,6 +447,87 @@ A deviation run passes two other published files between its nodes: the
 node measures against) and the user-surface outline split by
 [split into triangles](#split-into-triangles-353).
 
+## `point_cloud.contours` body 1.0.0 (#400)
+
+One result file per contour run, written by the publisher after the lines are
+stored. The SDK publishes the body
+([1.0.0 schema](../schemas/result-body/point_cloud.contours/1.0.0.json)) and
+the header `summary` definition so the node, the frontend reader and the
+engine share one contract. Epic
+[betekk/canvastekk-tracker#4450](https://github.com/betekk/canvastekk-tracker/issues/4450).
+
+**Never geometry in the body.** The contour lines live in one GeoJSON file
+the run stores in CDS first; the body's `files[]` names it by `file_id`
+(exactly one `contours` entry). The body holds the scan (`source`), the
+settings (`parameters`), the coordinate frames and the placement (`spatial`),
+the grid (`dem`), the line counts (`counts`) and the algorithm version. A
+contour run does not pass or fail, so the file carries no `verdict` and no
+verdict `inputs`. Layout `1.1.0` carries the definition and inputs in the
+header.
+
+### Placement
+
+`spatial.placement` says where the stored lines can be drawn:
+
+| `placement` | When | Stored file |
+|---|---|---|
+| `wgs84` | The scan declares a projected CRS (`georef_source: embedded`, `epsg_src`) and its geographic placement verified | `crs_space: wgs84`, [lng, lat] in degrees; `bbox_wgs84` and `centroid_wgs84` present |
+| `local` | The scan declares no usable CRS (`georef_source: none`) | `crs_space: local`, [x, y] in metres in the scan's own frame |
+| `needs_review` | A CRS is declared but the placement could not be verified | the local file, still displayable |
+
+The stored file is WGS84 exactly when the placement is verified; any other
+placement keeps local metres, so a scan whose placement needs review stays
+drawable. There is no Singapore-only guard on this path.
+
+### Parameters and provenance
+
+`parameters` records one interval per run: `interval_m`, `cell_size_m`,
+`index_every` (the index interval is `interval_m` times `index_every`), the
+`dem_method` name and `noise_removal`. Noise removal is off by default
+(`method: none`, no settings, equal point counts when the counts are
+present); a method that ran records its numeric settings and
+`points_before` / `points_after`. `source` names the user's stored scan by
+`file_id`, its `format` (`las`, `laz`, `copc`, `ply` or `e57`) and its
+`point_count`; an E57 scan goes through the COPC converter first and is still
+recorded as the E57 file. Every length is metres (`spatial.length_unit`).
+
+### Summary
+
+The header `summary` (flat scalars, read without a download) follows the
+schema's `summary` definition: `interval_m`, `index_interval_m`,
+`feature_count`, `z_min_m`, `z_max_m`, `placement` and `noise_removed`.
+
+```python
+from canvastekk_workflow_sdk.point_cloud_contours import (
+    validate_point_cloud_contours_body, validate_point_cloud_contours_summary,
+)
+
+validate_point_cloud_contours_body(body)
+validate_point_cloud_contours_summary(summary)   # the header summary
+```
+
+```ts
+import { validatePointCloudContoursBody, validatePointCloudContoursSummary } from "@betekk/canvastekk-workflow-sdk";
+```
+
+The validators state the schema plus the rules a schema cannot: index lines
+are a subset of the lines, filled cells and the elevation range sit inside
+the grid, the stored file's frame follows the placement, noise-removal
+counts and settings match its method, and local bounds are ordered
+`[xmin, ymin, xmax, ymax]`. The first problem is named by path
+(`PointCloudContoursError.path`).
+
+### Examples and vectors
+
+Two synthetic result files under
+[`schemas/result-body/point_cloud.contours/examples/`](../schemas/result-body/point_cloud.contours/examples/):
+a verified WGS84 placement and a local scan without a CRS (an E57 source).
+[`vectors/results.json`](../schemas/result-body/point_cloud.contours/vectors/results.json)
+holds the accept and refuse cases (geometry or a verdict in the body, a
+second file, a file frame that disagrees with the placement, WGS84 bounds on
+a local placement, noise-removal mismatches, reversed ranges) that the
+Python and TypeScript validators both run.
+
 ## Versioning
 
 - `result_file_version` changes only with this layout. Released schema files

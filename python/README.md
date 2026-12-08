@@ -626,6 +626,19 @@ from canvastekk_workflow_sdk.point_cloud_check import (
 
 A deviation-report has no verdict and no tolerance, records `parameters.scan_file_ids` as a list and holds one `measurements[]` row per element or surface on the shared bins; the Absolute Deviation old-input path validates in the same shape. Never per-point data. Examples and vectors: [`schemas/result-body/point_cloud_check.check/`](../schemas/result-body/README.md).
 
+### Contour result body (#400)
+
+The SDK publishes the `point_cloud.contours` 1.0.0 body schema and the header `summary` definition, with validators that state the schema plus the rules a schema cannot:
+
+```python
+from canvastekk_workflow_sdk.point_cloud_contours import (
+    validate_point_cloud_contours_body,      # raises PointCloudContoursError, naming the path
+    validate_point_cloud_contours_summary,
+)
+```
+
+One run stores its contour lines as one CDS GeoJSON and the body names it by `file_id` — never geometry in the body. The body records the scan (an E57 source is recorded as E57), the parameters with optional noise removal (off by default), the spatial frames and the `wgs84` / `local` / `needs_review` placement, the grid statistics and the line counts. No verdict: a contour run does not pass or fail. Examples and vectors: [`schemas/result-body/point_cloud.contours/`](../schemas/result-body/README.md).
+
 ### Surface bundle metadata (#353)
 
 The triangles a deviation run measures against travel between nodes as a surface bundle: one metadata document the SDK validates, plus node-owned array files it describes (no numpy in the SDK):

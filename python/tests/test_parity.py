@@ -87,6 +87,17 @@ MIRROR_PAIRS: dict[tuple[str, str], dict[str, str]] = {
         "DEVIATION_HISTOGRAM_OVERFLOW_BELOW_INDEX": "DEVIATION_HISTOGRAM_OVERFLOW_BELOW_INDEX",
         "DEVIATION_HISTOGRAM_OVERFLOW_ABOVE_INDEX": "DEVIATION_HISTOGRAM_OVERFLOW_ABOVE_INDEX",
     },
+    # Contour result (#400): the two validators must judge the shared body and
+    # summary vectors alike.
+    ("point_cloud_contours.py", "point-cloud-contours.ts"): {
+        "validate_point_cloud_contours_body": "validatePointCloudContoursBody",
+        "validate_point_cloud_contours_summary": "validatePointCloudContoursSummary",
+        "PointCloudContoursError": "PointCloudContoursError",
+        "POINT_CLOUD_CONTOURS_SCHEMA": "POINT_CLOUD_CONTOURS_SCHEMA",
+        "POINT_CLOUD_CONTOURS_SCHEMA_VERSION": "POINT_CLOUD_CONTOURS_SCHEMA_VERSION",
+        "POINT_CLOUD_CONTOURS_SCHEMA_VERSIONS": "POINT_CLOUD_CONTOURS_SCHEMA_VERSIONS",
+        "POINT_CLOUD_CONTOURS_SCHEMA_VERSION_1_0_0": "POINT_CLOUD_CONTOURS_SCHEMA_VERSION_1_0_0",
+    },
     ("surface_bundle.py", "surface-bundle.ts"): {
         "validate_surface_bundle_metadata": "validateSurfaceBundleMetadata",
         "SurfaceBundleError": "SurfaceBundleError",
@@ -176,6 +187,8 @@ PY_ONLY = {
     # #353 loaders: py reads the packaged schema file; ts embeds it as a constant (TS_ONLY below).
     "load_point_cloud_check_schema",
     "load_surface_bundle_schema",
+    # #400 loader: py reads the packaged schema file; ts imports the byte-identical JSON copy.
+    "load_point_cloud_contours_schema",
     # #357: py reads the packaged contract file on demand; ts imports the byte-identical JSON copy.
     "load_workflow_input_types",
     # #357: py warning entries are a frozen dataclass; the ts shape is an interface (type-only export).
@@ -214,6 +227,8 @@ TS_ONLY = {
     # #353 embedded schema constants (py keeps the JSON file as the source and loads it).
     "POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0",
     "SURFACE_BUNDLE_SCHEMA_1_0_0",
+    # #400 embedded schema constant (py keeps the JSON file as the source and loads it).
+    "POINT_CLOUD_CONTOURS_BODY_SCHEMA_1_0_0",
     # #353 shared split vectors as a runtime export for frontend preview tests (py reads the packaged file).
     "SURFACE_TRIANGLE_TEST_VECTORS",
     # #372 embedded federation schema constants (py keeps the JSON files as the source and loads them).

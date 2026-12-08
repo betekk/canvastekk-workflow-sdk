@@ -303,6 +303,16 @@ export {
   validatePointCloudCheckSummary,
 } from "./point-cloud-check.js";
 export {
+  POINT_CLOUD_CONTOURS_BODY_SCHEMA_1_0_0,
+  POINT_CLOUD_CONTOURS_SCHEMA,
+  POINT_CLOUD_CONTOURS_SCHEMA_VERSION,
+  POINT_CLOUD_CONTOURS_SCHEMA_VERSIONS,
+  POINT_CLOUD_CONTOURS_SCHEMA_VERSION_1_0_0,
+  PointCloudContoursError,
+  validatePointCloudContoursBody,
+  validatePointCloudContoursSummary,
+} from "./point-cloud-contours.js";
+export {
   SURFACE_BUNDLE_SCHEMA,
   SURFACE_BUNDLE_SCHEMA_VERSION,
   SURFACE_BUNDLE_SCHEMA_VERSIONS,

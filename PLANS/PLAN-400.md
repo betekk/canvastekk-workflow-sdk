@@ -23,11 +23,11 @@
 
 ### Phase 1: Result contract
 
-- [ ] **1.1** Author the versioned body and summary contract with local-frame and WGS84 examples.
+- [x] **1.1** Author the versioned body and summary contract with local-frame and WGS84 examples.
     — **Why:** Report runs must point to real, accessible geometry with explicit units and processing provenance.
     — **Done when:** One required CDS GeoJSON reference and the agreed metadata are validated, and geometry and verdict fields are refused.
     — **Consumers affected:** Point Cloud App publisher, workflow seed, and both frontend overlays.
-- [ ] **1.2** Expose the versioned schema in both SDK runtimes and prove parity with shared cases.
+- [x] **1.2** Expose the versioned schema in both SDK runtimes and prove parity with shared cases.
     — **Why:** The writer and reader need the same rules on the installed packages.
     — **Done when:** Both validators accept the same two canonical examples, refuse malformed data, and detect drift across resource copies.
     — **Consumers affected:** SDK packaging, Node publisher, and frontend reader.

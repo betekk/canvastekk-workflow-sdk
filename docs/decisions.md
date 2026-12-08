@@ -4,6 +4,12 @@ Decisions with a why, newest first (`civiltekk-memory-skill`). A new entry goes
 above the previous newest; an entry a newer one replaces gets a
 `Superseded-by:` line and stays.
 
+## A contour result stores local geometry when its placement cannot be verified, and says so
+Created: 2026-12-08
+**Decision:** `point_cloud.contours` 1.0.0 records `spatial.placement` as `wgs84`, `local` or `needs_review`. Only a verified placement stores WGS84; a scan with no declared CRS is `local`; a declared CRS whose geographic placement cannot be verified is `needs_review`, and the local file stays displayable. The stored file's `crs_space` is `wgs84` exactly when the placement is verified, and the new path carries no Singapore-only guard (#400; approved in betekk/canvastekk-tracker#4451).
+**Why:** the old node refuses any centroid outside Singapore, so a correctly placed scan elsewhere fails the run. And a scan whose placement cannot be verified still has usable local geometry — refusing it would throw away a drawable result. Naming the state lets a surface draw the lines locally and flag the placement for review instead of hiding them.
+**Alternatives:** refuse unverifiable placements (rejected: discards valid local geometry); keep the Singapore rectangle (rejected: wrong for scans outside it); store WGS84 with a warning flag (rejected: unverified coordinates would render as fact).
+
 ## A nullable object with conditional branches carries `null` into every branch, and both validators test it
 Created: 2026-12-06
 **Decision:** when a federation schema allows an object or `null` and adds `if`/`then`/`else` branches, each branch inherits the parent's nullable type, and the shared fixtures include a `null` case run by both validators (#375, `ifc.element_index` 1.0.0, element geometry).
