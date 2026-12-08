@@ -1,0 +1,419 @@
+{
+  "schema": "point-cloud-contours-results/v1",
+  "description": "Shared accept and refuse cases for the point_cloud.contours 1.0.0 result, run by the Python and TypeScript validators. A body case starts from the body of a named example (each example is a whole result file), applies set (path to value; an array index equal to the length appends) and remove (paths), then must validate or be refused at path. A summary case validates a header summary directly; an empty path is the document itself.",
+  "examples": ["georeferenced-1.0.0.json", "local-1.0.0.json"],
+  "cases": [
+    {
+      "name": "lines_inline_in_the_body",
+      "base": "georeferenced-1.0.0.json",
+      "set": {
+        "features": [
+          {
+            "type": "Feature",
+            "properties": {"elevation_m": 12.5, "is_index": false},
+            "geometry": {"type": "LineString", "coordinates": [[103.862092, 1.417391], [103.8621, 1.4174]]}
+          }
+        ]
+      },
+      "path": "features",
+      "valid": false
+    },
+    {
+      "name": "coordinates_inline_in_the_file_entry",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"files/0/coordinates": [[103.862092, 1.417391]]},
+      "path": "files/0/coordinates",
+      "valid": false
+    },
+    {
+      "name": "settings_that_are_not_numbers",
+      "base": "georeferenced-1.0.0.json",
+      "set": {
+        "parameters/noise_removal": {"method": "sor", "parameters": {"k": [20, 30]}, "points_before": 30030683, "points_after": 30030600}
+      },
+      "path": "parameters/noise_removal/parameters/k",
+      "valid": false
+    },
+    {
+      "name": "verdict_in_the_body",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"verdict": "PASS"},
+      "path": "verdict",
+      "valid": false
+    },
+    {
+      "name": "no_file",
+      "base": "georeferenced-1.0.0.json",
+      "remove": ["files"],
+      "path": "files",
+      "valid": false
+    },
+    {
+      "name": "second_file",
+      "base": "georeferenced-1.0.0.json",
+      "set": {
+        "files/1": {"role": "contours", "format": "geojson", "crs_space": "wgs84", "file_id": 19009, "bytes": 10}
+      },
+      "path": "files",
+      "valid": false
+    },
+    {
+      "name": "structure_mask_in_files",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"files/0/role": "structure_mask"},
+      "path": "files/0/role",
+      "valid": false
+    },
+    {
+      "name": "file_without_an_id",
+      "base": "georeferenced-1.0.0.json",
+      "remove": ["files/0/file_id"],
+      "path": "files/0/file_id",
+      "valid": false
+    },
+    {
+      "name": "file_id_zero",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"files/0/file_id": 0},
+      "path": "files/0/file_id",
+      "valid": false
+    },
+    {
+      "name": "scan_file_id_zero",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"source/file_id": 0},
+      "path": "source/file_id",
+      "valid": false
+    },
+    {
+      "name": "unknown_scan_format",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"source/format": "ptx"},
+      "path": "source/format",
+      "valid": false
+    },
+    {
+      "name": "file_frame_disagrees_with_the_placement",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"files/0/crs_space": "local"},
+      "path": "files/0/crs_space",
+      "valid": false
+    },
+    {
+      "name": "local_file_claiming_wgs84",
+      "base": "local-1.0.0.json",
+      "set": {"files/0/crs_space": "wgs84"},
+      "path": "files/0/crs_space",
+      "valid": false
+    },
+    {
+      "name": "verified_placement_without_wgs84_bounds",
+      "base": "georeferenced-1.0.0.json",
+      "remove": ["spatial/bbox_wgs84"],
+      "path": "spatial/bbox_wgs84",
+      "valid": false
+    },
+    {
+      "name": "verified_placement_without_its_epsg_code",
+      "base": "georeferenced-1.0.0.json",
+      "remove": ["spatial/epsg_src"],
+      "path": "spatial/epsg_src",
+      "valid": false
+    },
+    {
+      "name": "local_placement_with_wgs84_bounds",
+      "base": "local-1.0.0.json",
+      "set": {"spatial/bbox_wgs84": [103.862092, 1.417391, 103.863369, 1.431274]},
+      "path": "spatial/bbox_wgs84",
+      "valid": false
+    },
+    {
+      "name": "no_crs_but_an_epsg_code",
+      "base": "local-1.0.0.json",
+      "set": {"spatial/epsg_src": 3414},
+      "path": "spatial/epsg_src",
+      "valid": false
+    },
+    {
+      "name": "review_without_a_declared_crs",
+      "base": "local-1.0.0.json",
+      "set": {"spatial/placement": "needs_review"},
+      "path": "spatial/placement",
+      "valid": false
+    },
+    {
+      "name": "declared_crs_recorded_as_plain_local",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"spatial/placement": "local"},
+      "remove": ["spatial/bbox_wgs84", "spatial/centroid_wgs84"],
+      "path": "spatial/placement",
+      "valid": false
+    },
+    {
+      "name": "local_bounds_reversed",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"spatial/bbox_local": [31342.49, 35610.25, 31200.5, 35755.7]},
+      "path": "spatial/bbox_local",
+      "valid": false
+    },
+    {
+      "name": "latitude_out_of_range",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"spatial/centroid_wgs84": [103.862731, 95]},
+      "path": "spatial/centroid_wgs84/1",
+      "valid": false
+    },
+    {
+      "name": "other_length_unit",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"spatial/length_unit": "ft"},
+      "path": "spatial/length_unit",
+      "valid": false
+    },
+    {
+      "name": "interval_not_positive",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"parameters/interval_m": 0},
+      "path": "parameters/interval_m",
+      "valid": false
+    },
+    {
+      "name": "index_every_zero",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"parameters/index_every": 0},
+      "path": "parameters/index_every",
+      "valid": false
+    },
+    {
+      "name": "dem_method_not_snake_case",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"parameters/dem_method": "Min_Z"},
+      "path": "parameters/dem_method",
+      "valid": false
+    },
+    {
+      "name": "removal_without_its_point_counts",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"parameters/noise_removal": {"method": "sor", "parameters": {"k": 20}}},
+      "path": "parameters/noise_removal/points_before",
+      "valid": false
+    },
+    {
+      "name": "removal_that_adds_points",
+      "base": "georeferenced-1.0.0.json",
+      "set": {
+        "parameters/noise_removal": {"method": "sor", "parameters": {"k": 20}, "points_before": 30030683, "points_after": 30030700}
+      },
+      "path": "parameters/noise_removal/points_after",
+      "valid": false
+    },
+    {
+      "name": "removal_off_with_settings",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"parameters/noise_removal/parameters": {"k": 20}},
+      "path": "parameters/noise_removal/parameters",
+      "valid": false
+    },
+    {
+      "name": "removal_off_that_removed_points",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"parameters/noise_removal/points_after": 30030600},
+      "path": "parameters/noise_removal/points_after",
+      "valid": false
+    },
+    {
+      "name": "algorithm_version_with_a_prefix",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"algorithm_version": "v3"},
+      "path": "algorithm_version",
+      "valid": false
+    },
+    {
+      "name": "pattern_ending_in_a_newline",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"algorithm_version": "3.0.0\n"},
+      "path": "algorithm_version",
+      "valid": false
+    },
+    {
+      "name": "more_index_lines_than_lines",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"counts/index_features": 8000},
+      "path": "counts/index_features",
+      "valid": false
+    },
+    {
+      "name": "more_filled_cells_than_cells",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"dem/cells_filled": 400000},
+      "path": "dem/cells_filled",
+      "valid": false
+    },
+    {
+      "name": "elevation_range_reversed",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"dem/z_max_m": 1.0},
+      "path": "dem/z_max_m",
+      "valid": false
+    },
+    {
+      "name": "local_scan_without_a_crs",
+      "base": "local-1.0.0.json",
+      "valid": true
+    },
+    {
+      "name": "placement_needing_review_keeps_local_geometry",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"spatial/placement": "needs_review", "files/0/crs_space": "local"},
+      "remove": ["spatial/bbox_wgs84", "spatial/centroid_wgs84"],
+      "valid": true
+    },
+    {
+      "name": "noise_removal_applied",
+      "base": "local-1.0.0.json",
+      "set": {
+        "parameters/noise_removal": {"method": "sor", "parameters": {"k": 20, "std_ratio": 2.0}, "points_before": 11815443, "points_after": 11602210}
+      },
+      "valid": true
+    },
+    {
+      "name": "noise_removal_off_without_counts_or_settings",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"parameters/noise_removal": {"method": "none"}},
+      "valid": true
+    },
+    {
+      "name": "e57_scan_with_a_verified_crs",
+      "base": "georeferenced-1.0.0.json",
+      "set": {"source/format": "e57"},
+      "valid": true
+    },
+    {
+      "name": "placement_outside_singapore",
+      "base": "georeferenced-1.0.0.json",
+      "set": {
+        "spatial/epsg_src": 32632,
+        "spatial/bbox_wgs84": [9.501, 48.001, 9.503, 48.002],
+        "spatial/centroid_wgs84": [9.502, 48.0015]
+      },
+      "valid": true
+    }
+  ],
+  "summary_cases": [
+    {
+      "name": "georeferenced_summary",
+      "summary": {
+        "interval_m": 0.5,
+        "index_interval_m": 5,
+        "feature_count": 7679,
+        "z_min_m": 12.25,
+        "z_max_m": 63.83,
+        "placement": "wgs84",
+        "noise_removed": false
+      },
+      "valid": true
+    },
+    {
+      "name": "local_summary",
+      "summary": {
+        "interval_m": 0.5,
+        "index_interval_m": 5,
+        "feature_count": 13,
+        "z_min_m": -0.42,
+        "z_max_m": 5.79,
+        "placement": "local",
+        "noise_removed": false
+      },
+      "valid": true
+    },
+    {
+      "name": "needs_review_summary",
+      "summary": {
+        "interval_m": 0.5,
+        "index_interval_m": 5,
+        "feature_count": 7679,
+        "z_min_m": 12.25,
+        "z_max_m": 63.83,
+        "placement": "needs_review",
+        "noise_removed": false
+      },
+      "valid": true
+    },
+    {
+      "name": "noise_removed_summary",
+      "summary": {
+        "interval_m": 0.5,
+        "index_interval_m": 5,
+        "feature_count": 3230,
+        "z_min_m": -0.42,
+        "z_max_m": 5.79,
+        "placement": "local",
+        "noise_removed": true
+      },
+      "valid": true
+    },
+    {
+      "name": "summary_with_a_verdict",
+      "summary": {
+        "interval_m": 0.5,
+        "index_interval_m": 5,
+        "feature_count": 7679,
+        "z_min_m": 12.25,
+        "z_max_m": 63.83,
+        "placement": "wgs84",
+        "noise_removed": false,
+        "verdict": "PASS"
+      },
+      "path": "verdict",
+      "valid": false
+    },
+    {
+      "name": "summary_with_an_unknown_key",
+      "summary": {
+        "interval_m": 0.5,
+        "index_interval_m": 5,
+        "feature_count": 7679,
+        "z_min_m": 12.25,
+        "z_max_m": 63.83,
+        "placement": "wgs84",
+        "noise_removed": false,
+        "dem_method": "min_z"
+      },
+      "path": "dem_method",
+      "valid": false
+    },
+    {
+      "name": "summary_without_placement",
+      "summary": {
+        "interval_m": 0.5,
+        "index_interval_m": 5,
+        "feature_count": 7679,
+        "z_min_m": 12.25,
+        "z_max_m": 63.83,
+        "noise_removed": false
+      },
+      "path": "placement",
+      "valid": false
+    },
+    {
+      "name": "summary_elevation_range_reversed",
+      "summary": {
+        "interval_m": 0.5,
+        "index_interval_m": 5,
+        "feature_count": 7679,
+        "z_min_m": 12.25,
+        "z_max_m": 1.0,
+        "placement": "wgs84",
+        "noise_removed": false
+      },
+      "path": "z_max_m",
+      "valid": false
+    },
+    {
+      "name": "summary_not_an_object",
+      "summary": [],
+      "path": "",
+      "valid": false
+    }
+  ]
+}

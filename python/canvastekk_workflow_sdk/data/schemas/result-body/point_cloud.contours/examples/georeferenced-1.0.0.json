@@ -1,0 +1,72 @@
+{
+  "result_file_version": "1.1.0",
+  "result_schema": "point_cloud.contours",
+  "result_schema_version": "1.0.0",
+  "workflow_run_id": "9f1c4a70-5b2e-4c3a-9d1f-400000000001",
+  "workflow_definition": {
+    "id": "a3f0c6e2-1b4d-4e8a-9c27-5d1b00000001",
+    "slug": "point-cloud-contours-v1",
+    "version": "1.0.0"
+  },
+  "generated_at": "2026-12-08T10:00:00.000Z",
+  "summary": {
+    "interval_m": 0.5,
+    "index_interval_m": 5,
+    "feature_count": 7679,
+    "z_min_m": 12.25,
+    "z_max_m": 63.83,
+    "placement": "wgs84",
+    "noise_removed": false
+  },
+  "body": {
+    "source": {
+      "file_id": 18342,
+      "format": "laz",
+      "point_count": 30030683
+    },
+    "parameters": {
+      "interval_m": 0.5,
+      "cell_size_m": 0.25,
+      "index_every": 10,
+      "dem_method": "min_z",
+      "noise_removal": {
+        "method": "none",
+        "parameters": {},
+        "points_before": 30030683,
+        "points_after": 30030683
+      }
+    },
+    "spatial": {
+      "length_unit": "m",
+      "georef_source": "embedded",
+      "epsg_src": 3414,
+      "placement": "wgs84",
+      "bbox_local": [31200.5, 35610.25, 31342.49, 35755.7],
+      "bbox_wgs84": [103.862092, 1.417391, 103.863369, 1.431274],
+      "centroid_wgs84": [103.862731, 1.424333]
+    },
+    "dem": {
+      "nx": 568,
+      "ny": 582,
+      "cells_filled": 300412,
+      "cells_total": 330576,
+      "coverage_pct": 90.8,
+      "z_min_m": 12.25,
+      "z_max_m": 63.83
+    },
+    "counts": {
+      "features": 7679,
+      "index_features": 97
+    },
+    "algorithm_version": "3.0.0",
+    "files": [
+      {
+        "role": "contours",
+        "format": "geojson",
+        "crs_space": "wgs84",
+        "file_id": 19007,
+        "bytes": 6809879
+      }
+    ]
+  }
+}

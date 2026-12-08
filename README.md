@@ -771,7 +771,7 @@ execution slug=ifc-consolidate-lambda status=pass duration_ms=1420
 
 ## Result Files
 
-One standard JSON result file per run, written by the producing node through the SDK writer (Python `write_result_file`, TypeScript `writeResultFile`). Layout, manifest convention and header reader: [`docs/RESULT-FILE.md`](./docs/RESULT-FILE.md). The SDK also publishes the body schemas of the checks whose result both a producer and a reader must agree on (`model_check.check`, `model_check.suggestion`, `ifc.consolidation`, `point_cloud_check.check`) under [`schemas/result-body/`](./schemas/result-body/README.md), each with a validator.
+One standard JSON result file per run, written by the producing node through the SDK writer (Python `write_result_file`, TypeScript `writeResultFile`). Layout, manifest convention and header reader: [`docs/RESULT-FILE.md`](./docs/RESULT-FILE.md). The SDK also publishes the body schemas of the checks whose result both a producer and a reader must agree on (`model_check.check`, `model_check.suggestion`, `ifc.consolidation`, `point_cloud_check.check`, `point_cloud.contours`) under [`schemas/result-body/`](./schemas/result-body/README.md), each with a validator.
 
 ## Surface deviation (#353)
 

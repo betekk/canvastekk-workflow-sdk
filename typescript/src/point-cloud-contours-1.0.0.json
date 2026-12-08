@@ -1,0 +1,363 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:canvastekk:result-body:point_cloud.contours:1.0.0",
+  "title": "point_cloud.contours body 1.0.0",
+  "description": "Body of a point_cloud.contours result file: the contour lines of one point cloud at one interval. The node stores the GeoJSON in CDS first and then writes one result file whose files[] names it by file ID; geometry never travels in the body. The body records the scan (source), the settings (parameters), the coordinate frames and placement (spatial), the grid (dem), the line counts and the algorithm version. It is a report: it carries no verdict and no verdict inputs, so the header has neither verdict nor inputs. Every length is metres (spatial.length_unit). The header summary repeats the facts a run row shows without a download (definitions.summary). Uses result-file layout 1.1.0.",
+  "type": "object",
+  "required": ["algorithm_version", "counts", "dem", "files", "parameters", "source", "spatial"],
+  "additionalProperties": false,
+  "properties": {
+    "source": { "$ref": "#/definitions/source" },
+    "parameters": { "$ref": "#/definitions/parameters" },
+    "spatial": { "$ref": "#/definitions/spatial" },
+    "dem": { "$ref": "#/definitions/dem" },
+    "counts": { "$ref": "#/definitions/counts" },
+    "algorithm_version": { "$ref": "#/definitions/semver" },
+    "files": {
+      "description": "Exactly one entry: the contour lines, stored as one GeoJSON file. Structure masks and other diagnostics are never listed here.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": { "$ref": "#/definitions/file" }
+    }
+  },
+  "definitions": {
+    "semver": {
+      "description": "X.Y.Z with no pre-release or build part.",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "token": {
+      "description": "A lowercase snake_case name, at most 64 characters.",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "file_id": {
+      "description": "Stored CDS file ID: a positive integer.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "placement": {
+      "description": "Where the lines can be drawn. wgs84: the scan's CRS was verified and the stored file is in WGS84 (EPSG:4326), [lng, lat] in degrees. local: the scan declares no usable CRS and the stored file is in the scan's own frame, [x, y] in metres. needs_review: a CRS is declared but its geographic placement could not be verified; the stored file is the local one and stays displayable until the placement is reviewed.",
+      "enum": ["wgs84", "local", "needs_review"]
+    },
+    "source": {
+      "description": "The scan the contours were computed from. file_id and format name the user's stored file: an E57 scan goes through the COPC converter first, and is still recorded as the E57 file.",
+      "type": "object",
+      "required": ["file_id", "format", "point_count"],
+      "additionalProperties": false,
+      "properties": {
+        "file_id": { "$ref": "#/definitions/file_id" },
+        "format": {
+          "description": "Container of the stored scan. copc: LAZ 1.4 with a COPC spatial index.",
+          "enum": ["las", "laz", "copc", "ply", "e57"]
+        },
+        "point_count": {
+          "description": "Points in the scan.",
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "noise_removal": {
+      "description": "Point-level outlier removal applied before gridding. Off by default: method none, an empty or absent parameters object and, when the counts are present, equal counts.",
+      "type": "object",
+      "required": ["method"],
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "description": "none when removal is off; otherwise the method's name.",
+          "$ref": "#/definitions/token"
+        },
+        "parameters": {
+          "description": "The method's settings as given, for example k and std_ratio. Numbers only, so no geometry can travel here.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "points_before": {
+          "description": "Points offered to the removal.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "points_after": {
+          "description": "Points kept by the removal.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "parameters": {
+      "description": "The settings the lines were produced with. One interval per run.",
+      "type": "object",
+      "required": ["cell_size_m", "dem_method", "index_every", "interval_m", "noise_removal"],
+      "additionalProperties": false,
+      "properties": {
+        "interval_m": {
+          "description": "Vertical distance between neighbouring contour lines.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "cell_size_m": {
+          "description": "Side length of one cell of the grid.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "index_every": {
+          "description": "Every nth contour level is an index contour: the index interval is interval_m times index_every.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "dem_method": {
+          "description": "How the surface was gridded, as the node names it (for example min_z or smrf). Recorded for display; a reader never branches on it.",
+          "$ref": "#/definitions/token"
+        },
+        "noise_removal": { "$ref": "#/definitions/noise_removal" }
+      }
+    },
+    "bbox": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": { "type": "number" }
+    },
+    "longitude": {
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+    },
+    "latitude": {
+      "type": "number",
+      "minimum": -90,
+      "maximum": 90
+    },
+    "bbox_wgs84": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "additionalItems": false,
+      "items": [
+        { "$ref": "#/definitions/longitude" },
+        { "$ref": "#/definitions/latitude" },
+        { "$ref": "#/definitions/longitude" },
+        { "$ref": "#/definitions/latitude" }
+      ]
+    },
+    "lnglat": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false,
+      "items": [
+        { "$ref": "#/definitions/longitude" },
+        { "$ref": "#/definitions/latitude" }
+      ]
+    },
+    "spatial": {
+      "description": "Coordinate frames, placement and bounds. bbox_local is in the scan's own frame; the WGS84 bounds exist exactly when placement is wgs84.",
+      "type": "object",
+      "required": ["bbox_local", "georef_source", "length_unit", "placement"],
+      "additionalProperties": false,
+      "properties": {
+        "length_unit": {
+          "description": "Unit of every length in this body: the bounds and coordinates of a local file, the elevations, interval_m and cell_size_m.",
+          "const": "m"
+        },
+        "georef_source": {
+          "description": "embedded: the scan declares a projected CRS (epsg_src). none: the scan declares no usable CRS.",
+          "enum": ["embedded", "none"]
+        },
+        "epsg_src": {
+          "description": "EPSG code of the projected CRS the scan declares.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "placement": { "$ref": "#/definitions/placement" },
+        "bbox_local": {
+          "description": "[xmin, ymin, xmax, ymax] of the contour lines, metres in the scan's own frame.",
+          "$ref": "#/definitions/bbox"
+        },
+        "bbox_wgs84": {
+          "description": "[lng_min, lat_min, lng_max, lat_max] of the contour lines, degrees.",
+          "$ref": "#/definitions/bbox_wgs84"
+        },
+        "centroid_wgs84": {
+          "description": "[lng, lat] centre of the contour lines, degrees.",
+          "$ref": "#/definitions/lnglat"
+        }
+      },
+      "allOf": [
+        {
+          "description": "Without a declared CRS there is nothing to place or to review.",
+          "if": {
+            "type": "object",
+            "required": ["georef_source"],
+            "properties": {
+              "georef_source": { "const": "none" }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "epsg_src": { "not": {} },
+              "placement": { "const": "local" }
+            }
+          },
+          "else": {
+            "type": "object",
+            "properties": {
+              "placement": { "enum": ["wgs84", "needs_review"] }
+            }
+          }
+        },
+        {
+          "description": "Only a verified placement carries WGS84 bounds and the EPSG code it came from.",
+          "if": {
+            "type": "object",
+            "required": ["placement"],
+            "properties": {
+              "placement": { "const": "wgs84" }
+            }
+          },
+          "then": {
+            "type": "object",
+            "required": ["bbox_wgs84", "centroid_wgs84", "epsg_src"]
+          },
+          "else": {
+            "type": "object",
+            "properties": {
+              "bbox_wgs84": { "not": {} },
+              "centroid_wgs84": { "not": {} }
+            }
+          }
+        }
+      ]
+    },
+    "dem": {
+      "description": "The grid the lines were extracted from. z_min_m and z_max_m are the elevation range of the gridded surface.",
+      "type": "object",
+      "required": ["cells_filled", "cells_total", "coverage_pct", "nx", "ny", "z_max_m", "z_min_m"],
+      "additionalProperties": false,
+      "properties": {
+        "nx": {
+          "description": "Columns in the grid.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "ny": {
+          "description": "Rows in the grid.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "cells_filled": {
+          "description": "Cells that hold a point of the scan.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "cells_total": {
+          "description": "Cells in the grid.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "coverage_pct": {
+          "description": "cells_filled as a percentage of cells_total.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "z_min_m": {
+          "description": "Lowest elevation of the gridded surface.",
+          "type": "number"
+        },
+        "z_max_m": {
+          "description": "Highest elevation of the gridded surface.",
+          "type": "number"
+        }
+      }
+    },
+    "counts": {
+      "description": "Contour lines in the stored file. A line is one GeoJSON LineString feature; index lines are the heavier, labelled ones.",
+      "type": "object",
+      "required": ["features", "index_features"],
+      "additionalProperties": false,
+      "properties": {
+        "features": {
+          "description": "Contour lines.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "index_features": {
+          "description": "Contour lines that are index contours.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "file": {
+      "description": "The stored contour GeoJSON. The publisher stores the file in CDS first and then writes its ID here.",
+      "type": "object",
+      "required": ["bytes", "crs_space", "file_id", "format", "role"],
+      "additionalProperties": false,
+      "properties": {
+        "role": { "const": "contours" },
+        "format": {
+          "description": "GeoJSON: a FeatureCollection of LineString features, each carrying elevation_m and is_index.",
+          "const": "geojson"
+        },
+        "crs_space": {
+          "description": "Frame of the file's coordinates. wgs84: [lng, lat] in degrees (EPSG:4326), the same frame as spatial.bbox_wgs84. local: [x, y] in metres in the scan's own frame, the same frame as spatial.bbox_local.",
+          "enum": ["wgs84", "local"]
+        },
+        "file_id": { "$ref": "#/definitions/file_id" },
+        "bytes": {
+          "description": "Size of the stored file in bytes.",
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "summary": {
+      "description": "The header summary of a point_cloud.contours result file (flat scalars, read without a download). It mirrors the body: index_interval_m is parameters.interval_m times parameters.index_every, feature_count is counts.features, the elevation range is dem.z_min_m and dem.z_max_m, placement is spatial.placement, and noise_removed is true exactly when parameters.noise_removal.method is not none. No verdict: a contour run does not pass or fail.",
+      "type": "object",
+      "required": ["feature_count", "index_interval_m", "interval_m", "noise_removed", "placement", "z_max_m", "z_min_m"],
+      "additionalProperties": false,
+      "properties": {
+        "interval_m": {
+          "description": "Distance between neighbouring contour lines.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "index_interval_m": {
+          "description": "Distance between index contours.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "feature_count": {
+          "description": "Contour lines.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "z_min_m": {
+          "description": "Lowest elevation of the gridded surface.",
+          "type": "number"
+        },
+        "z_max_m": {
+          "description": "Highest elevation of the gridded surface.",
+          "type": "number"
+        },
+        "placement": { "$ref": "#/definitions/placement" },
+        "noise_removed": {
+          "description": "True when a noise-removal method was applied.",
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
