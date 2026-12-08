@@ -38,7 +38,7 @@ priority = "supplemental"
 
 [tool.poetry.dependencies]
 pydantic = "^2.14"
-httpx = "^0.29"
+httpx = ">=0.28.1,<0.30"
 jsonschema = "^4.26.0"
 
 [tool.poetry.group.dev.dependencies]

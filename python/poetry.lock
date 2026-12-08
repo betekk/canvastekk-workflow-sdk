@@ -1280,4 +1280,4 @@ serve = ["uvicorn"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<4.0"
-content-hash = "2a3b2e2e5387bef02154e1d4550ae1ec5e7d1128cb705ac3da0b2468c6981713"
+content-hash = "13396842d11d6c7178c154f450e9d0c8f34737c2f8797ac6327093c9c10c591b"
