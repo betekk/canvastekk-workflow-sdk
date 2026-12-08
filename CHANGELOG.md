@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.24.0] - 2026-12-08
+
+### Features
+
+- **results**: Publish the standard contour contract (#401)
+
+
+### Documentation
+
+- **changelog**: Note workflow input contract 1.2.0 in v1.22.0 (#396)
+- **verdict**: Clarify empty applies_to targets (#397) (#398)
+
+
+### Miscellaneous Tasks
+
+- **memory**: Retire LEARNINGS into AGENTS.md, runbooks and decisions (#395)
+
+
+### Deps
+
+- Bump opentelemetry-api from 1.45.1 to 1.45.2 in /python (#253)
+- Bump the minor-and-patch group across 1 directory with 6 updates (#254)
+- Bump cross-spawn from 7.0.6 to 7.1.2 in /typescript (#347)
+- Bump actions/setup-node (#399)
+- Bump the minor-and-patch group across 1 directory with 6 updates (#324)
+
+
 ## [1.23.0] - 2026-12-05
 
 ### Features
