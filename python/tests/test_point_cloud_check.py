@@ -1,4 +1,4 @@
-"""``point_cloud_check.check`` body schema 2.0.0: shipped copies, examples, vectors and rules (#353)."""
+"""``point_cloud_check.check`` body schemas: shipped copies, examples, vectors and rules."""
 
 from __future__ import annotations
 
@@ -37,6 +37,8 @@ EXAMPLES = (
     "absolute-deviation-surfaces-2.0.0.json",
     "absolute-deviation-old-path-2.0.0.json",
 )
+RULER_GAP_EXAMPLE = "ruler-gap-2.1.0.json"
+VECTOR_FILES = sorted(path.name for path in (CANONICAL / "vectors").glob("*.json"))
 REQUIRED_REFUSALS = {
     "per_point_deviations_in_extra",
     "per_point_array_inside_a_surface_row",
@@ -113,14 +115,25 @@ def test_shipped_schema_is_the_packaged_canonical_copy() -> None:
     Draft7Validator.check_schema(schema)
 
 
+def test_2_1_0_schema_is_the_packaged_canonical_copy() -> None:
+    schema = load_point_cloud_check_schema("2.1.0")
+    assert schema["$id"] == f"urn:canvastekk:result-body:{LABEL}:2.1.0"
+    assert schema == _canonical("2.1.0.json") == _packaged("2.1.0.json")
+    Draft7Validator.check_schema(schema)
+
+
 def test_version_constants_name_the_published_version_and_the_unknown_is_refused() -> None:
     assert POINT_CLOUD_CHECK_SCHEMA == LABEL
-    assert POINT_CLOUD_CHECK_SCHEMA_VERSIONS == (POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0,) == ("2.0.0",)
+    assert POINT_CLOUD_CHECK_SCHEMA_VERSIONS == ("2.0.0", "2.1.0")
+    assert point_cloud_check.POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0 == "2.1.0"
     assert POINT_CLOUD_CHECK_SCHEMA_VERSION == POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0
     with pytest.raises(PointCloudCheckError, match="Unsupported"):
         load_point_cloud_check_schema("9.9.9")
     with pytest.raises(PointCloudCheckError, match="Unsupported"):
         validate_point_cloud_check_body(_example(), "9.9.9")
+    summary = _canonical("vectors", "bodies.json")["summary_cases"][0]["summary"]
+    with pytest.raises(PointCloudCheckError, match=r"Unsupported point_cloud_check\.check body version '9\.9\.9'"):
+        validate_point_cloud_check_summary(summary, "9.9.9")
 
 
 def test_every_object_definition_closes_additional_properties() -> None:
@@ -133,14 +146,55 @@ def test_published_copy_matches_the_wheel_copy() -> None:
     """Schemas, examples and vectors alike: every JSON under the canonical folder ships unchanged."""
     published = sorted(p.relative_to(CANONICAL) for p in CANONICAL.rglob("*.json"))
     assert published == sorted(p.relative_to(WHEEL) for p in WHEEL.rglob("*.json"))
-    assert {"2.0.0.json", "vectors/bodies.json", *(f"examples/{name}" for name in EXAMPLES)} <= {str(p) for p in published}
+    required = {
+        "2.0.0.json",
+        "2.1.0.json",
+        "vectors/bodies.json",
+        "vectors/bodies-2.1.0.json",
+        *(f"examples/{name}" for name in (*EXAMPLES, RULER_GAP_EXAMPLE)),
+    }
+    assert required <= {str(p) for p in published}
     for path in published:
         assert _canonical(str(path)) == _packaged(str(path)), path
 
 
 @pytest.mark.parametrize("name", EXAMPLES)
-def test_shipped_example_is_valid(name: str) -> None:
-    validate_point_cloud_check_body(_example(name))
+@pytest.mark.parametrize("version", ["2.0.0", "2.1.0"])
+def test_shipped_example_is_valid(name: str, version: str) -> None:
+    validate_point_cloud_check_body(_example(name), version)
+
+
+def test_2_1_0_keeps_the_header_summary_contract() -> None:
+    summary = _canonical("vectors", "bodies.json")["summary_cases"][0]["summary"]
+    validate_point_cloud_check_summary(summary, "2.1.0")
+
+
+def test_ruler_gap_example_requires_2_1_0() -> None:
+    body = _example(RULER_GAP_EXAMPLE)
+    assert body["check"]["reference"] == "user-surface"
+    layer = body["files"][0]
+    assert (layer["check_id"], layer["format"]) == ("ruler-gap", "laz")
+    validate_point_cloud_check_body(body, "2.1.0")
+    with pytest.raises(PointCloudCheckError) as error:
+        validate_point_cloud_check_body(body, "2.0.0")
+    assert error.value.path == "files/0/format"
+
+
+@pytest.mark.parametrize(
+    ("version", "layer_format", "valid"),
+    [
+        ("2.0.0", "laz", False),
+        ("2.1.0", "las", True),
+        ("2.1.0", "laz", True),
+        ("2.1.0", "copc", True),
+        ("2.1.0", "ply", False),
+    ],
+)
+def test_result_layer_format_is_versioned(version: str, layer_format: str, valid: bool) -> None:
+    body = _example()
+    body["files"][0]["format"] = layer_format
+    accepted, path = _outcome(lambda: validate_point_cloud_check_body(body, version))
+    assert (accepted, path) == (valid, None if valid else "files/0/format")
 
 
 def test_examples_show_the_three_shapes() -> None:
@@ -162,21 +216,26 @@ def test_examples_show_the_three_shapes() -> None:
     assert old_path["measurements"][0]["extra"] == {"points_checked": 250000, "points_failed": 120, "pass_rate": 0.9995}
 
 
-def test_shared_vectors_pass_or_are_refused_at_the_named_path() -> None:
-    vectors = _canonical("vectors", "bodies.json")
+@pytest.mark.parametrize("name", VECTOR_FILES)
+def test_shared_vectors_pass_or_are_refused_at_the_named_path(name: str) -> None:
+    vectors = _canonical("vectors", name)
+    version = vectors.get("body_version", POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0)
     assert vectors["schema"] == "point-cloud-check-bodies/v1"
     names = {case["name"] for case in vectors["cases"]}
     assert len(names) == len(vectors["cases"])
-    assert REQUIRED_REFUSALS <= names
+    if name == "bodies.json":
+        assert REQUIRED_REFUSALS <= names
+    elif name == "bodies-2.1.0.json":
+        assert version == "2.1.0"
     examples = {name: _example(name) for name in vectors["examples"]}
     for case in vectors["cases"]:
         body = _apply(json.loads(json.dumps(examples[case["base"]])), case.get("set"), case.get("remove"))
-        accepted, path = _outcome(lambda: validate_point_cloud_check_body(body))  # noqa: B023 — run at once
+        accepted, path = _outcome(lambda: validate_point_cloud_check_body(body, version))  # noqa: B023 — run at once
         assert accepted is case["valid"], (case["name"], path)
         if not case["valid"]:
             assert path == case["path"], case["name"]
     for case in vectors["summary_cases"]:
-        accepted, path = _outcome(lambda: validate_point_cloud_check_summary(case["summary"]))  # noqa: B023
+        accepted, path = _outcome(lambda: validate_point_cloud_check_summary(case["summary"], version))  # noqa: B023
         assert accepted is case["valid"], (case["name"], path)
         if not case["valid"]:
             assert path == case["path"], case["name"]
@@ -278,6 +337,7 @@ def test_error_is_a_value_error_with_a_path_and_the_surface_is_exported() -> Non
         "POINT_CLOUD_CHECK_SCHEMA_VERSION",
         "POINT_CLOUD_CHECK_SCHEMA_VERSIONS",
         "POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0",
+        "POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0",
         "DEVIATION_REPORT_KIND",
         "DEVIATION_SCALAR_KIND",
         "DEVIATION_HISTOGRAM_BINS_MM",

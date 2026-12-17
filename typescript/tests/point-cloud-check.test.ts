@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import AjvModule, { type ValidateFunction } from "ajv";
@@ -16,6 +16,7 @@ import {
   POINT_CLOUD_CHECK_SCHEMA_VERSION,
   POINT_CLOUD_CHECK_SCHEMA_VERSIONS,
   POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0,
+  POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0,
   PointCloudCheckError,
   deviationHistogramBinIndex,
   validatePointCloudCheckBody,
@@ -36,12 +37,13 @@ type Case = {
   path?: string;
 };
 type SummaryCase = { name: string; summary: unknown; valid: boolean; path?: string };
-type Vectors = { schema: string; examples: string[]; cases: Case[]; summary_cases: SummaryCase[] };
+type Vectors = { schema: string; body_version?: string; examples: string[]; cases: Case[]; summary_cases: SummaryCase[] };
 type SchemaWithBins = { definitions: { histogram_bins_mm: { "const": number[] } } };
 
 const load = <T>(...parts: string[]): T => JSON.parse(readFileSync(join(CANONICAL, ...parts), "utf8")) as T;
 const example = (name: string): Body => load<Body>("examples", name) as Body;
 const vectors = load<Vectors>("vectors", "bodies.json");
+const vectorFiles = readdirSync(join(CANONICAL, "vectors")).filter((name) => name.endsWith(".json")).sort();
 
 /** `path` steps walk objects and arrays; returns the parent container and the last step. */
 function parent(body: unknown, path: string): { container: Record<string, unknown> | unknown[]; key: string } {
@@ -100,7 +102,7 @@ describe("point_cloud_check.check embedded schema 2.0.0 (#353)", () => {
     expect(sdk.POINT_CLOUD_CHECK_SCHEMA).toBe("point_cloud_check.check");
     expect(sdk.POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0).toBe(POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0);
     expect(sdk.POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0).toBe("2.0.0");
-    expect([...POINT_CLOUD_CHECK_SCHEMA_VERSIONS]).toEqual(["2.0.0"]);
+    expect([...POINT_CLOUD_CHECK_SCHEMA_VERSIONS]).toEqual(["2.0.0", "2.1.0"]);
     expect(POINT_CLOUD_CHECK_SCHEMA_VERSION).toBe(POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0);
     expect(sdk.POINT_CLOUD_CHECK_SCHEMA_VERSION).toBe(POINT_CLOUD_CHECK_SCHEMA_VERSION);
     expect(sdk.POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0).toBe(POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0);
@@ -116,6 +118,39 @@ describe("point_cloud_check.check embedded schema 2.0.0 (#353)", () => {
     expect(sdk.validatePointCloudCheckBody).toBe(validatePointCloudCheckBody);
     expect(sdk.validatePointCloudCheckSummary).toBe(validatePointCloudCheckSummary);
     expect(sdk.deviationHistogramBinIndex).toBe(deviationHistogramBinIndex);
+  });
+});
+
+describe("point_cloud_check.check embedded schema 2.1.0", () => {
+  it("is exported from the package root and matches the strict Ajv schema", () => {
+    expect(sdk.POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0).toBe(POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0);
+    expect(sdk.POINT_CLOUD_CHECK_BODY_SCHEMA_2_1_0).toEqual(load("2.1.0.json"));
+    const validate = new Ajv().compile(sdk.POINT_CLOUD_CHECK_BODY_SCHEMA_2_1_0);
+    expect(validate(example("scan-to-ifc-2.0.0.json"))).toBe(true);
+  });
+
+  it.each(vectors.examples)("accepts the 2.0.0 example %s", (name) => {
+    expect(() => validatePointCloudCheckBody(example(name), "2.1.0")).not.toThrow();
+  });
+
+  it("keeps the header summary contract", () => {
+    const { summary } = vectors.summary_cases[0]!;
+    expect(() => validatePointCloudCheckSummary(summary, "2.1.0")).not.toThrow();
+  });
+
+  it.each([
+    ["2.0.0", "laz", false],
+    ["2.1.0", "las", true],
+    ["2.1.0", "laz", true],
+    ["2.1.0", "copc", true],
+    ["2.1.0", "ply", false],
+  ] as const)("validates %s result-layer format %s (valid: %s)", (version, format, valid) => {
+    const body = apply(example("scan-to-ifc-2.0.0.json"), { "files/0/format": format });
+    const validateSchema = new Ajv().compile(load<object>(`${version}.json`));
+    expect(validateSchema(body)).toBe(valid);
+    const result = outcome(() => validatePointCloudCheckBody(body, version));
+    expect(result.ok, result.message).toBe(valid);
+    expect(result.path).toBe(valid ? null : "files/0/format");
   });
 });
 
@@ -169,31 +204,56 @@ describe("point_cloud_check.check examples and vectors in TypeScript", () => {
     expect(strictValidate(example(name))).toBe(true);
   });
 
-  it("runs every body vector and is refused at the named path", () => {
-    expect(vectors.schema).toBe("point-cloud-check-bodies/v1");
-    const names = vectors.cases.map((c) => c.name);
-    expect(new Set(names).size).toBe(names.length);
-    for (const required of ["per_point_deviations_in_extra", "scalar_scan_file_ids", "old_path_without_verdict"]) {
-      expect(names).toContain(required);
-    }
-    for (const c of vectors.cases) {
-      const body = apply(structuredClone(example(c.base)), c.set, c.remove);
-      const result = outcome(() => validatePointCloudCheckBody(body));
-      expect(result.ok, `${c.name}: ${result.message}`).toBe(c.valid);
-      if (!c.valid) expect(result.path, c.name).toBe(c.path);
-    }
+  it("accepts the Ruler Gap LAZ example only from 2.1.0", () => {
+    const body = example("ruler-gap-2.1.0.json");
+    expect(body.check).toMatchObject({ reference: "user-surface" });
+    expect(body.files).toMatchObject([{ check_id: "ruler-gap", format: "laz" }]);
+    expect(() => validatePointCloudCheckBody(body, "2.1.0")).not.toThrow();
+    const result = outcome(() => validatePointCloudCheckBody(body, "2.0.0"));
+    expect(result).toMatchObject({ ok: false, path: "files/0/format" });
   });
 
-  it("runs every summary vector", () => {
-    for (const c of vectors.summary_cases) {
-      const result = outcome(() => validatePointCloudCheckSummary(c.summary));
-      expect(result.ok, `${c.name}: ${result.message}`).toBe(c.valid);
-      if (!c.valid) expect(result.path, c.name).toBe(c.path);
-    }
+  it("ships both versions of the vectors", () => {
+    expect(vectorFiles).toEqual(expect.arrayContaining(["bodies.json", "bodies-2.1.0.json"]));
+    expect(load<Vectors>("vectors", "bodies-2.1.0.json").body_version).toBe("2.1.0");
+  });
+
+  describe.each(vectorFiles)("shared vectors: %s", (name) => {
+    const cases = load<Vectors>("vectors", name);
+    const version = cases.body_version ?? POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0;
+
+    it("runs every body vector and is refused at the named path", () => {
+      expect(cases.schema).toBe("point-cloud-check-bodies/v1");
+      const names = cases.cases.map((c) => c.name);
+      expect(new Set(names).size).toBe(names.length);
+      if (name === "bodies.json") {
+        for (const required of ["per_point_deviations_in_extra", "scalar_scan_file_ids", "old_path_without_verdict"]) {
+          expect(names).toContain(required);
+        }
+      }
+      for (const c of cases.cases) {
+        const body = apply(example(c.base), c.set, c.remove);
+        const result = outcome(() => validatePointCloudCheckBody(body, version));
+        expect(result.ok, `${c.name}: ${result.message}`).toBe(c.valid);
+        if (!c.valid) expect(result.path, c.name).toBe(c.path);
+      }
+    });
+
+    it("runs every summary vector", () => {
+      for (const c of cases.summary_cases) {
+        const result = outcome(() => validatePointCloudCheckSummary(c.summary, version));
+        expect(result.ok, `${c.name}: ${result.message}`).toBe(c.valid);
+        if (!c.valid) expect(result.path, c.name).toBe(c.path);
+      }
+    });
   });
 
   it("refuses an unknown version", () => {
     expect(() => validatePointCloudCheckBody(example(vectors.examples[0]!), "9.9.9")).toThrowError(/Unsupported point_cloud_check.check body version '9.9.9'/);
+    const { summary } = vectors.summary_cases[0]!;
+    expect(() => validatePointCloudCheckSummary(summary, "9.9.9")).toThrowError(
+      /Unsupported point_cloud_check\.check body version '9\.9\.9'/,
+    );
   });
 
   it("names the unexpected key in its path", () => {

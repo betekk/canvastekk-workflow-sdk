@@ -613,7 +613,7 @@ Write a run's result as one standard JSON file with `write_result_file(...)` and
 
 ### Point Cloud Checker result body (#353)
 
-The SDK publishes the `point_cloud_check.check` 2.0.0 body schema, the header `summary` definition and the shared histogram edges, with validators that state the schema plus the rules a schema cannot:
+The SDK publishes the `point_cloud_check.check` 2.0.0 and 2.1.0 body schemas, the header `summary` definition and the shared histogram edges. The validators default to 2.0.0; pass `version="2.1.0"` for files whose header declares that version, which also supports LAZ and COPC result layers.
 
 ```python
 from canvastekk_workflow_sdk.point_cloud_check import (
