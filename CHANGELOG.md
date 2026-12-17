@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.25.0] - 2026-12-17
+
+### Features
+
+- **point-cloud-check**: Add result body 2.1.0 with LAZ and COPC layers (#411)
+
+
 ## [1.24.1] - 2026-12-08
 
 ### Bug Fixes
