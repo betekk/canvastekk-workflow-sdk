@@ -1,0 +1,68 @@
+{
+  "schema": "point-cloud-check-bodies/v1",
+  "body_version": "2.1.0",
+  "examples": [
+    "scan-to-ifc-2.0.0.json",
+    "absolute-deviation-surfaces-2.0.0.json",
+    "absolute-deviation-old-path-2.0.0.json",
+    "ruler-gap-2.1.0.json"
+  ],
+  "cases": [
+    {
+      "name": "scan_to_ifc_las",
+      "base": "scan-to-ifc-2.0.0.json",
+      "valid": true
+    },
+    {
+      "name": "absolute_deviation_surfaces_las",
+      "base": "absolute-deviation-surfaces-2.0.0.json",
+      "valid": true
+    },
+    {
+      "name": "absolute_deviation_old_path_las",
+      "base": "absolute-deviation-old-path-2.0.0.json",
+      "valid": true
+    },
+    {
+      "name": "ruler_gap_laz",
+      "base": "ruler-gap-2.1.0.json",
+      "valid": true
+    },
+    {
+      "name": "ruler_gap_copc",
+      "base": "ruler-gap-2.1.0.json",
+      "set": {
+        "files/0/format": "copc",
+        "files/0/file_name": "ruler-gap.copc.laz"
+      },
+      "valid": true
+    },
+    {
+      "name": "unknown_result_layer_format",
+      "base": "ruler-gap-2.1.0.json",
+      "set": {
+        "files/0/format": "ply"
+      },
+      "valid": false,
+      "path": "files/0/format"
+    }
+  ],
+  "summary_cases": [
+    {
+      "name": "ruler_gap_summary",
+      "summary": {
+        "check_id": "ruler-gap",
+        "scalar_field": "deviation_mm",
+        "label": "Ruler Gap",
+        "short_label": "Ruler Gap",
+        "points_total": 100,
+        "points_measured": 4,
+        "coverage_share": 0.04,
+        "p95_abs_deviation_mm": 0,
+        "max_abs_deviation_mm": 0,
+        "surfaces_measured": 1
+      },
+      "valid": true
+    }
+  ]
+}

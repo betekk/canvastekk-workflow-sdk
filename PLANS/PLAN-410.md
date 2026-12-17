@@ -8,8 +8,8 @@
 - [x] `point_cloud_check.check` 2.1.0 exists in `schemas/`, the Python package data and the TypeScript embed; drift tests cover it.
 - [x] 2.1.0 accepts result-layer `format` `las`, `laz` and `copc` and rejects anything else; 2.0.0 is unchanged and still rejects `laz` (Python, TypeScript, Ajv parity).
 - [x] Every existing 2.0.0 example also validates against 2.1.0.
-- [ ] A Ruler Gap 2.1.0 example and vectors pass both stacks.
-- [ ] Docs updated (2.1.0 subsection, examples/vectors paragraphs, module headers).
+- [x] A Ruler Gap 2.1.0 example and vectors pass both stacks.
+- [x] Docs updated (2.1.0 subsection, examples/vectors paragraphs, module headers).
 
 ## Post-merge actions (orchestrator, not executor)
 - Cut the minor release per README "Cutting a release" (`README.md:867-893`): a release PR labelled `release` + `minor` with a conventional-commit title; merging the feat PR never releases by itself (`.github/workflows/reusable-release.yml:100-103`). Ticket AC "minor release published" is met by that release.
@@ -57,18 +57,21 @@
     — **Done:** Verified canonical drift, strict Ajv agreement, old examples and summary selection; 10 expected pre-edit failures, then 1696 Vitest passes and both test typechecks green; files: `typescript/tests/point-cloud-check.test.ts`; fixes: unset `TMPDIR` for Vitest because two existing workflow runner tests require `/tmp`.
 
 ### Phase 3: Examples, vectors and docs
-- [ ] **3.1** Add a Ruler Gap 2.1.0 example body (surface reference `user-surface`, `check_id: ruler-gap`, LAZ result layer) in both example directories.
+- [x] **3.1** Add a Ruler Gap 2.1.0 example body (surface reference `user-surface`, `check_id: ruler-gap`, LAZ result layer) in both example directories.
     — **Why:** the new Ruler Gap V2 node (CPCA#689) will publish this shape; an example pins it for producers and readers.
     — **Done when:** the example validates in both stacks at 2.1.0 and fails at 2.0.0 (because of `laz`).
     — **Consumers affected:** Python + TS example tests.
-- [ ] **3.2** Add `vectors/bodies-2.1.0.json` (both copies) carrying a `body_version: "2.1.0"` key (precedent `schemas/result-body/model_check.check/vectors/elements.json:3`), with cases based on the 2.0.0 examples and the Ruler Gap example: LAZ valid, COPC valid, an unknown format invalid; keep `vectors/bodies.json` unchanged; both test suites load every vectors file and validate at the file's `body_version` (default 2.0.0 when absent).
+    — **Done:** Both stacks accept the LAZ example at 2.1.0 and reject it at `files/0/format` at 2.0.0; files: both schema folders' `examples/ruler-gap-2.1.0.json`, `python/tests/test_point_cloud_check.py`, `typescript/tests/point-cloud-check.test.ts`; fixes: none.
+- [x] **3.2** Add `vectors/bodies-2.1.0.json` (both copies) carrying a `body_version: "2.1.0"` key (precedent `schemas/result-body/model_check.check/vectors/elements.json:3`), with cases based on the 2.0.0 examples and the Ruler Gap example: LAZ valid, COPC valid, an unknown format invalid; keep `vectors/bodies.json` unchanged; both test suites load every vectors file and validate at the file's `body_version` (default 2.0.0 when absent).
     — **Why:** vectors are the shared conformance cases both validators run.
     — **Done when:** both stacks run the 2.1.0 vectors green; 2.0.0 vectors unchanged in the diff.
     — **Consumers affected:** Python + TS vector tests.
-- [ ] **3.3** Document 2.1.0: a `point_cloud_check.check` 2.1.0 subsection in `docs/RESULT-FILE.md` following the `model_check.check` 2.1.0 pattern (additive: every 2.0.0 body is valid; format enum; producers opt in via `result_schema_version`); update the examples/vectors paragraph there (`docs/RESULT-FILE.md:433-441`); add the 2.1.0 row and update the examples paragraph in `schemas/result-body/README.md` (`:44-50`).
+    — **Done:** Both suites discover versioned vectors and agree on all outcomes; two pre-edit fixture failures per stack, then green; both released vector copies are unchanged and the built wheel contains the new files byte-for-byte; files: both schema folders' `vectors/bodies-2.1.0.json`, `python/tests/test_point_cloud_check.py`, `typescript/tests/point-cloud-check.test.ts`; fixes: none.
+- [x] **3.3** Document 2.1.0: a `point_cloud_check.check` 2.1.0 subsection in `docs/RESULT-FILE.md` following the `model_check.check` 2.1.0 pattern (additive: every 2.0.0 body is valid; format enum; producers opt in via `result_schema_version`); update the examples/vectors paragraph there (`docs/RESULT-FILE.md:433-441`); add the 2.1.0 row and update the examples paragraph in `schemas/result-body/README.md` (`:44-50`).
     — **Why:** downstream repos (CPCA, CWE, CFN) read these docs to adopt the version.
     — **Done when:** both docs mention 2.1.0 and the format enum, and no paragraph still counts three examples or names only `vectors/bodies.json`.
     — **Consumers affected:** none (docs).
+    — **Done:** Documented producer opt-in, the unchanged default, the new format enum and both sets of vectors; checked the links; files: `docs/RESULT-FILE.md`, `schemas/result-body/README.md`, `python/README.md`, `typescript/README.md`; fixes: none.
 
 ## Technical Notes
 - Precedent for additive versions in both stacks: `model_check.check` 2.1.0–2.3.0 (`typescript/src/check-verdict.ts:24`, `:451`).
@@ -90,3 +93,5 @@ GATE c29be9c tier=light lint=t typecheck=t build=- unit=t e2e=- — Phase 1: Pyt
 LOG Phase 2 escalated to a full TypeScript gate because it changes the package entry point and the embedded schema.
 LOG Phase 2 gate retry: use the system temporary directory for Vitest as documented in `docs/runbooks.md`; no test changes required for the retry.
 GATE 35a8dd9 tier=full lint=t typecheck=t build=t unit=t e2e=n.a — Phase 2: all TypeScript gates, 1696 Vitest tests, Python Ruff and 59 affected pytest tests; SDK changes have no browser target.
+LOG Phase 3 ran the full exit gate across both SDKs for the versioned examples and vectors; no browser target applies.
+GATE 2b274b9 tier=full lint=t typecheck=t build=t unit=t e2e=n.a — Phase 3 exit: 2716 pytest and 1700 Vitest tests; Python Ruff, TypeScript lint, source and test typechecks, and build passed.

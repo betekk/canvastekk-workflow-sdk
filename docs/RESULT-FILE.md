@@ -431,16 +431,31 @@ as, for example `not measured`; `no_data` in 1.0.0) and `replaced_source`
 (true when the scan already had a column of that name). `file_id` is filled
 in by the publisher.
 
+### Body 2.1.0: LAZ and COPC result layers
+
+[Body 2.1.0](../schemas/result-body/point_cloud_check.check/2.1.0.json) is
+additive: every 2.0.0 body remains valid. The result layer's `files[0].format`
+accepts `las`, `laz` and `copc`. `copc` means LAZ 1.4 with a COPC index. The
+rest of the body and the header summary follow the 2.0.0 contract.
+
+Producers opt in by setting `result_schema_version` to `"2.1.0"` in the
+result file header. Pass that version to the body and summary validators.
+Both SDKs still default to 2.0.0, which accepts only `las`.
+
 ### Examples and vectors
 
-Three synthetic bodies under
-[`schemas/result-body/point_cloud_check.check/examples/`](../schemas/result-body/point_cloud_check.check/examples/):
-a Scan-to-IFC report, an Absolute Deviation report on user surfaces, and the
-old-input path. [`vectors/bodies.json`](../schemas/result-body/point_cloud_check.check/vectors/bodies.json)
-holds the accept and refuse cases (per-point arrays, a scalar
-`scan_file_ids`, a missing `files`, a tolerance on a report, histogram
-order, row rules, the old path without a verdict, summary cases) that the
-Python and TypeScript validators both run.
+The synthetic bodies under
+[`schemas/result-body/point_cloud_check.check/examples/`](../schemas/result-body/point_cloud_check.check/examples/)
+include a Scan-to-IFC report, an Absolute Deviation report on user surfaces,
+the old-input path, and a [2.1.0 Ruler Gap report with a LAZ result layer](../schemas/result-body/point_cloud_check.check/examples/ruler-gap-2.1.0.json).
+Both SDKs run the shared accept and refuse cases:
+
+- [2.0.0 vectors](../schemas/result-body/point_cloud_check.check/vectors/bodies.json):
+  body and summary rules, including per-point arrays, histogram order,
+  report tolerance, and the old path without a verdict.
+- [2.1.0 vectors](../schemas/result-body/point_cloud_check.check/vectors/bodies-2.1.0.json):
+  legacy LAS examples, Ruler Gap with LAZ or COPC, and an unknown format
+  refused at `files/0/format`.
 
 A deviation run passes two other published files between its nodes: the
 [surface bundle metadata](#surface-bundle-metadata-100-353) (the triangles a
