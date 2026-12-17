@@ -1,0 +1,77 @@
+# PLAN: point_cloud_check.check 2.1.0 result format accepts las, laz and copc
+
+**Branch**: feat/410
+**Issue**: https://github.com/betekk/canvastekk-workflow-sdk/issues/410
+**Base**: dev
+
+## Acceptance Criteria
+- [ ] `point_cloud_check.check` 2.1.0 exists in `schemas/`, the Python package data and the TypeScript embed; drift tests cover it.
+- [ ] 2.1.0 accepts result-layer `format` `las`, `laz` and `copc` and rejects anything else; 2.0.0 is unchanged and still rejects `laz` (Python, TypeScript, Ajv parity).
+- [ ] Every existing 2.0.0 example also validates against 2.1.0.
+- [ ] A Ruler Gap 2.1.0 example and vectors pass both stacks.
+- [ ] Docs updated; the feat commit yields a minor release with both SDKs at parity (release tooling generates the CHANGELOG).
+
+## Dependency & Consumer Map
+
+| Node (file/module) | Depends on (must precede) | Consumers (who depends on this) | Change risk |
+|---------------------|---------------------------|---------------------------------|-------------|
+| `schemas/result-body/point_cloud_check.check/2.1.0.json` (new) | 2.0.0 schema (copied, unchanged) | Python data copy, TS embed, drift tests; downstream CPCA publisher, CFN schema copy | low (additive file) |
+| `python/canvastekk_workflow_sdk/data/schemas/result-body/point_cloud_check.check/2.1.0.json` (new) | the schemas/ file | `point_cloud_check.py` loader | low |
+| `python/canvastekk_workflow_sdk/point_cloud_check.py` (constants at `:33-35`, loader `:70-76`) | data copy | `python/tests/test_point_cloud_check.py`; CPCA `validate_result_body` | med (version list; default must stay 2.0.0) |
+| `typescript/src/point-cloud-check.ts` (constants `:30-36`, embed `:118`, format `:458`, validator `:520`, `:614`) | schemas/ file | `typescript/src/index.ts:304` exports; `typescript/tests/point-cloud-check.test.ts`; CFN | med (version list; default must stay 2.0.0) |
+| `schemas/.../examples/*` and `vectors/*` (both copies) | 2.1.0 schema | Python + TS tests | low |
+| `docs/RESULT-FILE.md` §`point_cloud_check.check`, `schemas/result-body/README.md` table | schema | readers of the docs | low |
+
+## Implementation Phases
+
+### Phase 1: 2.1.0 schema and Python support
+- [ ] **1.1** Add `schemas/result-body/point_cloud_check.check/2.1.0.json` as a copy of 2.0.0 with `$id`/`title` at 2.1.0 and the result layer's `format` widened to the enum `las`, `laz`, `copc` (description: copc = LAZ 1.4 with a COPC index).
+    — **Why:** released schemas are never edited in place (`schemas/result-body/README.md:26`); every later step reads this file.
+    — **Done when:** the new file parses as JSON; a structural diff against 2.0.0 shows only `$id`, `title`, the result-layer `format` and its description changed; `git diff origin/dev -- schemas/result-body/point_cloud_check.check/2.0.0.json` is empty.
+    — **Consumers affected:** Python data copy, TS embed (later steps).
+- [ ] **1.2** Add the Python data copy of 2.1.0 and register it: a 2.1.0 version constant, the versions tuple listing 2.0.0 and 2.1.0, default version unchanged at 2.0.0; loader and validators accept either version.
+    — **Why:** CPCA validates published bodies through this module; producers must be able to opt into 2.1.0 without changing today's default.
+    — **Done when:** `load_point_cloud_check_schema("2.1.0")` returns the 2.1.0 schema and the default call still returns 2.0.0 (checked in 1.3's tests).
+    — **Consumers affected:** CPCA publisher/check nodes (opt-in only); existing Python callers unchanged.
+- [ ] **1.3** Extend `python/tests/test_point_cloud_check.py`: 2.1.0 accepts `laz` and `copc` result layers, rejects another format; 2.0.0 still rejects `laz`; every 2.0.0 example validates under 2.1.0; the data copy equals the `schemas/` file.
+    — **Why:** proves additivity and drift protection for the new version.
+    — **Done when:** the new tests fail on the pre-edit tree (no 2.1.0) and pass after 1.1–1.2; full `pytest` and `ruff` green.
+    — **Consumers affected:** none.
+
+### Phase 2: TypeScript parity
+- [ ] **2.1** Embed the 2.1.0 schema in `typescript/src/point-cloud-check.ts`: 2.1.0 version constant and exported body schema, versions list with both, default unchanged at 2.0.0; `validatePointCloudCheckBody` and the summary validator select the schema by version; export new names from `typescript/src/index.ts`.
+    — **Why:** the frontend validates result files with the TS package; Python/TS parity is a release requirement.
+    — **Done when:** TS validation of a `laz` result layer passes at 2.1.0 and fails at 2.0.0 (2.2's tests); `npm run typecheck` and `npm run lint` green.
+    — **Consumers affected:** CFN result-file parsers (opt-in by version); existing TS callers unchanged.
+- [ ] **2.2** Extend `typescript/tests/point-cloud-check.test.ts` with the same cases as 1.3, including a drift check that the embedded 2.1.0 equals `schemas/.../2.1.0.json`.
+    — **Why:** parity proof between stacks.
+    — **Done when:** the new tests fail before 2.1 and pass after; `npm test` and `npm run typecheck:tests` green.
+    — **Consumers affected:** none.
+
+### Phase 3: Examples, vectors and docs
+- [ ] **3.1** Add a Ruler Gap 2.1.0 example body (surface reference `user-surface`, `check_id: ruler-gap`, LAZ result layer) in both example directories.
+    — **Why:** the new Ruler Gap V2 node (CPCA#689) will publish this shape; an example pins it for producers and readers.
+    — **Done when:** the example validates in both stacks at 2.1.0 and fails at 2.0.0 (because of `laz`).
+    — **Consumers affected:** Python + TS example tests.
+- [ ] **3.2** Add 2.1.0 vectors (both copies): LAZ valid, COPC valid, an unknown format invalid; keep 2.0.0 vectors unchanged (add a new vectors file if the format is per-version).
+    — **Why:** vectors are the shared conformance cases both validators run.
+    — **Done when:** both stacks run the 2.1.0 vectors green; 2.0.0 vectors unchanged in the diff.
+    — **Consumers affected:** Python + TS vector tests.
+- [ ] **3.3** Document 2.1.0 in `docs/RESULT-FILE.md` (additive note: every 2.0.0 body is valid; format enum; producers opt in via `result_schema_version`) and add the 2.1.0 row to `schemas/result-body/README.md`.
+    — **Why:** downstream repos (CPCA, CWE, CFN) read these docs to adopt the version.
+    — **Done when:** both docs mention 2.1.0 and the format enum; no other doc sections changed.
+    — **Consumers affected:** none (docs).
+
+## Technical Notes
+- Precedent for additive versions in both stacks: `model_check.check` 2.1.0–2.3.0 (`typescript/src/check-verdict.ts:24`, `:451`).
+- Do not hand-edit `CHANGELOG.md`; release tooling (git-cliff) writes it from the conventional commits.
+- No commitlint config in this repo; ticket refs still go only in a `Refs: #410` footer.
+
+## Dependencies
+None.
+
+## Risks & Mitigation
+- Changing the default version would silently move producers to 2.1.0 → keep the default at 2.0.0 and test it.
+- Editing 2.0.0 by accident → 1.1's empty-diff check.
+
+## Trace
