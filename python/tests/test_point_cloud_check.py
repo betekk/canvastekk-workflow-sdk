@@ -131,6 +131,9 @@ def test_version_constants_name_the_published_version_and_the_unknown_is_refused
         load_point_cloud_check_schema("9.9.9")
     with pytest.raises(PointCloudCheckError, match="Unsupported"):
         validate_point_cloud_check_body(_example(), "9.9.9")
+    summary = _canonical("vectors", "bodies.json")["summary_cases"][0]["summary"]
+    with pytest.raises(PointCloudCheckError, match=r"Unsupported point_cloud_check\.check body version '9\.9\.9'"):
+        validate_point_cloud_check_summary(summary, "9.9.9")
 
 
 def test_every_object_definition_closes_additional_properties() -> None:

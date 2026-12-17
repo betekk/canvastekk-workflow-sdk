@@ -95,3 +95,5 @@ LOG Phase 2 gate retry: use the system temporary directory for Vitest as documen
 GATE 35a8dd9 tier=full lint=t typecheck=t build=t unit=t e2e=n.a — Phase 2: all TypeScript gates, 1696 Vitest tests, Python Ruff and 59 affected pytest tests; SDK changes have no browser target.
 LOG Phase 3 ran the full exit gate across both SDKs for the versioned examples and vectors; no browser target applies.
 GATE 2b274b9 tier=full lint=t typecheck=t build=t unit=t e2e=n.a — Phase 3 exit: 2716 pytest and 1700 Vitest tests; Python Ruff, TypeScript lint, source and test typechecks, and build passed.
+LOG review fixes: named LAS, LAZ and COPC in both 2.1.0 result-layer descriptions across all schema copies, and pinned the existing unknown-version summary errors in both SDKs. The focused refusal assertions passed against the existing validators; the full gate rechecked schema drift and compatibility.
+GATE 84b0008 tier=full lint=t typecheck=t build=t unit=t e2e=n.a — Review fixes: 2716 pytest and 1700 Vitest tests; Python Ruff, TypeScript lint, source and test typechecks, and build passed.

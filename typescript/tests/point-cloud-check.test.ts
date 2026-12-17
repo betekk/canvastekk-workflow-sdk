@@ -250,6 +250,10 @@ describe("point_cloud_check.check examples and vectors in TypeScript", () => {
 
   it("refuses an unknown version", () => {
     expect(() => validatePointCloudCheckBody(example(vectors.examples[0]!), "9.9.9")).toThrowError(/Unsupported point_cloud_check.check body version '9.9.9'/);
+    const { summary } = vectors.summary_cases[0]!;
+    expect(() => validatePointCloudCheckSummary(summary, "9.9.9")).toThrowError(
+      /Unsupported point_cloud_check\.check body version '9\.9\.9'/,
+    );
   });
 
   it("names the unexpected key in its path", () => {

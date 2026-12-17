@@ -513,6 +513,16 @@ const bodySchema2_1_0 = {
   ...bodySchema,
   $id: "urn:canvastekk:result-body:point_cloud_check.check:2.1.0",
   title: "point_cloud_check.check body 2.1.0",
+  description:
+    "Body of a Point Cloud Checker result file. A deviation-report (check.kind deviation-report) holds one measurements[] row per IFC element or user surface with signed deviation statistics on the shared histogram_bins_mm edges; it carries no verdict and no tolerance, and records parameters.scan_file_ids as a list. The Absolute Deviation old-input path is written in the same shape with check.kind deviation-scalar, keeping its verdict, overall_pass, 1.0.0 counts and tolerance parameter until that path is phased out. Never per-point data: every point lives in the single result layer described by files[], in LAS, LAZ or COPC as recorded in format. The header summary carries the flat counts (definitions.summary).",
+  properties: {
+    ...bodySchema.properties,
+    files: {
+      ...bodySchema.properties.files,
+      description:
+        "Exactly one entry: the result layer, a full copy of the scan with the added columns, in LAS, LAZ or COPC as recorded in format.",
+    },
+  },
   definitions: {
     ...bodySchema.definitions,
     file: {
