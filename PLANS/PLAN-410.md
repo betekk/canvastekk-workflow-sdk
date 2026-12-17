@@ -5,9 +5,9 @@
 **Base**: dev
 
 ## Acceptance Criteria
-- [ ] `point_cloud_check.check` 2.1.0 exists in `schemas/`, the Python package data and the TypeScript embed; drift tests cover it.
-- [ ] 2.1.0 accepts result-layer `format` `las`, `laz` and `copc` and rejects anything else; 2.0.0 is unchanged and still rejects `laz` (Python, TypeScript, Ajv parity).
-- [ ] Every existing 2.0.0 example also validates against 2.1.0.
+- [x] `point_cloud_check.check` 2.1.0 exists in `schemas/`, the Python package data and the TypeScript embed; drift tests cover it.
+- [x] 2.1.0 accepts result-layer `format` `las`, `laz` and `copc` and rejects anything else; 2.0.0 is unchanged and still rejects `laz` (Python, TypeScript, Ajv parity).
+- [x] Every existing 2.0.0 example also validates against 2.1.0.
 - [ ] A Ruler Gap 2.1.0 example and vectors pass both stacks.
 - [ ] Docs updated (2.1.0 subsection, examples/vectors paragraphs, module headers).
 
@@ -45,14 +45,16 @@
     — **Done:** Verified schema drift, format rules, legacy examples and opt-in summaries; 11 expected pre-edit test failures, then 2714 pytest passes and clean Ruff; files: `python/tests/test_point_cloud_check.py`; fixes: none.
 
 ### Phase 2: TypeScript parity
-- [ ] **2.1** Embed the 2.1.0 schema in `typescript/src/point-cloud-check.ts`: 2.1.0 version constant and exported body schema, versions list with both, default unchanged at 2.0.0; `validatePointCloudCheckBody` and the summary validator select the schema by version; export new names from `typescript/src/index.ts`; add the TS-only 2.1.0 body-schema constant to `python/tests/test_parity.py` `TS_ONLY` (as `POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0` is); update the file header comment to name 2.0.0 and 2.1.0.
+- [x] **2.1** Embed the 2.1.0 schema in `typescript/src/point-cloud-check.ts`: 2.1.0 version constant and exported body schema, versions list with both, default unchanged at 2.0.0; `validatePointCloudCheckBody` and the summary validator select the schema by version; export new names from `typescript/src/index.ts`; add the TS-only 2.1.0 body-schema constant to `python/tests/test_parity.py` `TS_ONLY` (as `POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0` is); update the file header comment to name 2.0.0 and 2.1.0.
     — **Why:** the frontend validates result files with the TS package; Python/TS parity is a release requirement.
     — **Done when:** TS validation of a `laz` result layer passes at 2.1.0 and fails at 2.0.0 (2.2's tests); `npm run typecheck` and `npm run lint` green.
     — **Consumers affected:** CFN result-file parsers (opt-in by version); existing TS callers unchanged.
-- [ ] **2.2** Extend `typescript/tests/point-cloud-check.test.ts` with the same cases as 1.3, including a drift check that the embedded 2.1.0 equals `schemas/.../2.1.0.json`.
+    — **Done:** Exported the 2.1.0 schema and version, selected both validators by version, and verified source lint/typecheck and mirror parity; files: `typescript/src/{point-cloud-check,index}.ts`, `python/tests/test_parity.py`; fixes: none.
+- [x] **2.2** Extend `typescript/tests/point-cloud-check.test.ts` with the same cases as 1.3, including a drift check that the embedded 2.1.0 equals `schemas/.../2.1.0.json`.
     — **Why:** parity proof between stacks.
     — **Done when:** the new tests fail before 2.1 and pass after; `npm test` and `npm run typecheck:tests` green.
     — **Consumers affected:** none.
+    — **Done:** Verified canonical drift, strict Ajv agreement, old examples and summary selection; 10 expected pre-edit failures, then 1696 Vitest passes and both test typechecks green; files: `typescript/tests/point-cloud-check.test.ts`; fixes: unset `TMPDIR` for Vitest because two existing workflow runner tests require `/tmp`.
 
 ### Phase 3: Examples, vectors and docs
 - [ ] **3.1** Add a Ruler Gap 2.1.0 example body (surface reference `user-surface`, `check_id: ruler-gap`, LAZ result layer) in both example directories.
@@ -85,3 +87,6 @@ None.
 SKIP-ADJUST 1.2 TS version constant added in Phase 1 to keep `test_parity.py` green; rest of TS work stays in 2.1.
 LOG Gate SHAs identify staged, verified trees before each phase's PLAN update; the resulting phase commits contain the memos and the identical implementation files.
 GATE c29be9c tier=light lint=t typecheck=t build=- unit=t e2e=- — Phase 1: Python Ruff and 2714 pytest tests; TypeScript lint and source typecheck.
+LOG Phase 2 escalated to a full TypeScript gate because it changes the package entry point and the embedded schema.
+LOG Phase 2 gate retry: use the system temporary directory for Vitest as documented in `docs/runbooks.md`; no test changes required for the retry.
+GATE 35a8dd9 tier=full lint=t typecheck=t build=t unit=t e2e=n.a — Phase 2: all TypeScript gates, 1696 Vitest tests, Python Ruff and 59 affected pytest tests; SDK changes have no browser target.

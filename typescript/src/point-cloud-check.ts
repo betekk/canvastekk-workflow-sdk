@@ -1,9 +1,9 @@
 /**
- * `point_cloud_check.check` result body schema 2.0.0 (#353).
+ * `point_cloud_check.check` result body schemas 2.0.0 and 2.1.0.
  *
  * TypeScript mirror of the Python `point_cloud_check` module: the label, its
- * published body version, the schema itself, the shared histogram edges and
- * the validators. The schema constant equals the canonical file under
+ * published body versions, the schemas, the shared histogram edges and the
+ * validators. The schema constants equal the canonical files under
  * `schemas/result-body/point_cloud_check.check/` (a test pins that), the way
  * `model-check-suggestion.ts` embeds its body schemas.
  *
@@ -14,7 +14,7 @@
  * Deviation old-input path is written in the same shape with `check.kind`
  * `deviation-scalar`, keeping its verdict and its 1.0.0 counts until that path
  * is phased out. Never per-point data: every point lives in the one
- * result-layer LAS the body's `files[]` describes.
+ * result layer the body's `files[]` describes (LAS, or LAZ/COPC in 2.1.0).
  */
 
 import AjvModule from "ajv";
@@ -33,9 +33,12 @@ export const POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0 = "2.0.0";
 export const POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0 = "2.1.0";
 
 /** Every body version this SDK ships. */
-export const POINT_CLOUD_CHECK_SCHEMA_VERSIONS: readonly string[] = [POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0];
+export const POINT_CLOUD_CHECK_SCHEMA_VERSIONS: readonly string[] = [
+  POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0,
+  POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0,
+];
 
-/** The version a validator runs when none is named: the latest. */
+/** The version a validator runs when none is named. New versions are opt-in. */
 export const POINT_CLOUD_CHECK_SCHEMA_VERSION = POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0;
 
 /** `check.kind` of a deviation report: statistics only. */
@@ -506,24 +509,47 @@ const bodySchema = {
 /** Published `point_cloud_check.check` 2.0.0 contract. */
 export const POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0: Readonly<Record<string, unknown>> = bodySchema;
 
+const bodySchema2_1_0 = {
+  ...bodySchema,
+  $id: "urn:canvastekk:result-body:point_cloud_check.check:2.1.0",
+  title: "point_cloud_check.check body 2.1.0",
+  definitions: {
+    ...bodySchema.definitions,
+    file: {
+      ...bodySchema.definitions.file,
+      properties: {
+        ...bodySchema.definitions.file.properties,
+        format: { enum: ["las", "laz", "copc"], description: "COPC is LAZ 1.4 with a COPC index." },
+      },
+    },
+  },
+};
+
+/** Published `point_cloud_check.check` 2.1.0 contract. */
+export const POINT_CLOUD_CHECK_BODY_SCHEMA_2_1_0: Readonly<Record<string, unknown>> = bodySchema2_1_0;
+
+const bodySchemas = new Map<string, { definitions: Record<string, unknown> }>([
+  [POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0, bodySchema],
+  [POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0, bodySchema2_1_0],
+]);
 const validators = new Map<string, ValidateFunction>();
-let summaryValidator: ValidateFunction | undefined;
+const summaryValidators = new Map<string, ValidateFunction>();
 
 function compiled(version: string): ValidateFunction {
-  const known = compiledVersion(version);
-  let validate = validators.get(known);
+  let validate = validators.get(version);
   if (!validate) {
-    validate = new Ajv({ allErrors: true, strict: false }).compile(withoutId(POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0));
-    validators.set(known, validate);
+    validate = new Ajv({ allErrors: true, strict: false }).compile(withoutId(bodySchemaFor(version)));
+    validators.set(version, validate);
   }
   return validate;
 }
 
-function compiledVersion(version: string): string {
-  if (!POINT_CLOUD_CHECK_SCHEMA_VERSIONS.includes(version)) {
+function bodySchemaFor(version: string): { definitions: Record<string, unknown> } {
+  const schema = bodySchemas.get(version);
+  if (!schema) {
     throw new PointCloudCheckError(`Unsupported point_cloud_check.check body version '${version}'`);
   }
-  return version;
+  return schema;
 }
 
 function withoutId(schema: Record<string, unknown>): Record<string, unknown> {
@@ -533,14 +559,15 @@ function withoutId(schema: Record<string, unknown>): Record<string, unknown> {
 }
 
 function compiledSummary(version: string): ValidateFunction {
-  compiledVersion(version);
-  if (!summaryValidator) {
-    summaryValidator = new Ajv({ allErrors: true, strict: false }).compile({
+  let validate = summaryValidators.get(version);
+  if (!validate) {
+    validate = new Ajv({ allErrors: true, strict: false }).compile({
       allOf: [{ $ref: "#/definitions/summary" }],
-      definitions: (POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0 as { definitions: Record<string, unknown> }).definitions,
+      definitions: bodySchemaFor(version).definitions,
     });
+    summaryValidators.set(version, validate);
   }
-  return summaryValidator;
+  return validate;
 }
 
 /** The location a schema error is about, with an unexpected or missing key named as its own last step. */
@@ -593,7 +620,7 @@ export function deviationHistogramBinIndex(valueMm: number): number | null {
 }
 
 /**
- * Check a result file's header `summary` against the 2.0.0 definition.
+ * Check a result file's header `summary` against the selected version's definition.
  *
  * @throws {PointCloudCheckError} Naming the first problem found, by path
  */
@@ -601,7 +628,8 @@ export function validatePointCloudCheckSummary(
   summary: unknown,
   version: string = POINT_CLOUD_CHECK_SCHEMA_VERSION,
 ): void {
-  if (!compiledSummary(version)(summary)) throw firstError(compiledSummary(version), "summary");
+  const validate = compiledSummary(version);
+  if (!validate(summary)) throw firstError(validate, "summary");
 }
 
 /**

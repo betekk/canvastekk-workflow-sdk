@@ -225,8 +225,9 @@ TS_ONLY = {
     "applyRegistryDiff",
     "buildEngineRequest",
     "probeManifest",
-    # #353 embedded schema constants (py keeps the JSON file as the source and loads it).
+    # Embedded schema constants (py keeps the JSON file as the source and loads it).
     "POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0",
+    "POINT_CLOUD_CHECK_BODY_SCHEMA_2_1_0",
     "SURFACE_BUNDLE_SCHEMA_1_0_0",
     # #400 embedded schema constant (py keeps the JSON file as the source and loads it).
     "POINT_CLOUD_CONTOURS_BODY_SCHEMA_1_0_0",

@@ -16,6 +16,7 @@ import {
   POINT_CLOUD_CHECK_SCHEMA_VERSION,
   POINT_CLOUD_CHECK_SCHEMA_VERSIONS,
   POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0,
+  POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0,
   PointCloudCheckError,
   deviationHistogramBinIndex,
   validatePointCloudCheckBody,
@@ -100,7 +101,7 @@ describe("point_cloud_check.check embedded schema 2.0.0 (#353)", () => {
     expect(sdk.POINT_CLOUD_CHECK_SCHEMA).toBe("point_cloud_check.check");
     expect(sdk.POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0).toBe(POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0);
     expect(sdk.POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0).toBe("2.0.0");
-    expect([...POINT_CLOUD_CHECK_SCHEMA_VERSIONS]).toEqual(["2.0.0"]);
+    expect([...POINT_CLOUD_CHECK_SCHEMA_VERSIONS]).toEqual(["2.0.0", "2.1.0"]);
     expect(POINT_CLOUD_CHECK_SCHEMA_VERSION).toBe(POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0);
     expect(sdk.POINT_CLOUD_CHECK_SCHEMA_VERSION).toBe(POINT_CLOUD_CHECK_SCHEMA_VERSION);
     expect(sdk.POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0).toBe(POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0);
@@ -116,6 +117,39 @@ describe("point_cloud_check.check embedded schema 2.0.0 (#353)", () => {
     expect(sdk.validatePointCloudCheckBody).toBe(validatePointCloudCheckBody);
     expect(sdk.validatePointCloudCheckSummary).toBe(validatePointCloudCheckSummary);
     expect(sdk.deviationHistogramBinIndex).toBe(deviationHistogramBinIndex);
+  });
+});
+
+describe("point_cloud_check.check embedded schema 2.1.0", () => {
+  it("is exported from the package root and matches the strict Ajv schema", () => {
+    expect(sdk.POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0).toBe(POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0);
+    expect(sdk.POINT_CLOUD_CHECK_BODY_SCHEMA_2_1_0).toEqual(load("2.1.0.json"));
+    const validate = new Ajv().compile(sdk.POINT_CLOUD_CHECK_BODY_SCHEMA_2_1_0);
+    expect(validate(example("scan-to-ifc-2.0.0.json"))).toBe(true);
+  });
+
+  it.each(vectors.examples)("accepts the 2.0.0 example %s", (name) => {
+    expect(() => validatePointCloudCheckBody(example(name), "2.1.0")).not.toThrow();
+  });
+
+  it("keeps the header summary contract", () => {
+    const { summary } = vectors.summary_cases[0]!;
+    expect(() => validatePointCloudCheckSummary(summary, "2.1.0")).not.toThrow();
+  });
+
+  it.each([
+    ["2.0.0", "laz", false],
+    ["2.1.0", "las", true],
+    ["2.1.0", "laz", true],
+    ["2.1.0", "copc", true],
+    ["2.1.0", "ply", false],
+  ] as const)("validates %s result-layer format %s (valid: %s)", (version, format, valid) => {
+    const body = apply(example("scan-to-ifc-2.0.0.json"), { "files/0/format": format });
+    const validateSchema = new Ajv().compile(load<object>(`${version}.json`));
+    expect(validateSchema(body)).toBe(valid);
+    const result = outcome(() => validatePointCloudCheckBody(body, version));
+    expect(result.ok, result.message).toBe(valid);
+    expect(result.path).toBe(valid ? null : "files/0/format");
   });
 });
 
