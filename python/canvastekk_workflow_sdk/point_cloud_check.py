@@ -1,4 +1,4 @@
-"""Loader and validator for the ``point_cloud_check.check`` result body (2.0.0, #353).
+"""Loader and validator for the ``point_cloud_check.check`` result body (2.0.0 and 2.1.0).
 
 A Point Cloud Checker result file carries one body of this kind. A
 deviation-report (``check.kind`` ``deviation-report``) holds one
@@ -7,7 +7,7 @@ statistics on shared histogram bins, and takes no verdict and no tolerance.
 The Absolute Deviation old-input path is written in the same shape with
 ``check.kind`` ``deviation-scalar``, keeping its verdict and its 1.0.0 counts
 until that path is phased out. Never per-point data: every point lives in the
-one result-layer LAS the body's ``files[]`` describes.
+one result layer the body's ``files[]`` describes (LAS, or LAZ/COPC in 2.1.0).
 
 The SDK neither writes nor reads the file in a node. It publishes the body
 schema, the header-summary definition and the histogram edges so the
@@ -31,7 +31,8 @@ from canvastekk_workflow_sdk.surface_triangles import SurfaceSplitError, split_i
 
 POINT_CLOUD_CHECK_SCHEMA = "point_cloud_check.check"
 POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0 = "2.0.0"
-POINT_CLOUD_CHECK_SCHEMA_VERSIONS = (POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0,)
+POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0 = "2.1.0"
+POINT_CLOUD_CHECK_SCHEMA_VERSIONS = (POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0, POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0)
 POINT_CLOUD_CHECK_SCHEMA_VERSION = POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0
 
 DEVIATION_REPORT_KIND = "deviation-report"
@@ -123,7 +124,7 @@ def deviation_histogram_bin_index(value_mm: float) -> int | None:
 def validate_point_cloud_check_summary(
     summary: Mapping[str, Any], version: str = POINT_CLOUD_CHECK_SCHEMA_VERSION
 ) -> None:
-    """Check a result file's header ``summary`` against the 2.0.0 definition.
+    """Check a result file's header ``summary`` against the selected version's definition.
 
     Raises:
         PointCloudCheckError: Naming the first problem found, by path.
@@ -243,6 +244,7 @@ __all__ = [
     "POINT_CLOUD_CHECK_SCHEMA_VERSION",
     "POINT_CLOUD_CHECK_SCHEMA_VERSIONS",
     "POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0",
+    "POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0",
     "PointCloudCheckError",
     "deviation_histogram_bin_index",
     "load_point_cloud_check_schema",

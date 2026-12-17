@@ -28,18 +28,21 @@
 ## Implementation Phases
 
 ### Phase 1: 2.1.0 schema and Python support
-- [ ] **1.1** Add `schemas/result-body/point_cloud_check.check/2.1.0.json` as a copy of 2.0.0 with `$id`/`title` at 2.1.0 and the result layer's `format` widened to the enum `las`, `laz`, `copc` (description: copc = LAZ 1.4 with a COPC index).
+- [x] **1.1** Add `schemas/result-body/point_cloud_check.check/2.1.0.json` as a copy of 2.0.0 with `$id`/`title` at 2.1.0 and the result layer's `format` widened to the enum `las`, `laz`, `copc` (description: copc = LAZ 1.4 with a COPC index).
     — **Why:** released schemas are never edited in place (`schemas/result-body/README.md:26`); every later step reads this file.
     — **Done when:** the new file parses as JSON; a structural diff against 2.0.0 shows only `$id`, `title`, the result-layer `format` and its description changed; `git diff origin/dev -- schemas/result-body/point_cloud_check.check/2.0.0.json` is empty.
     — **Consumers affected:** Python data copy, TS embed (later steps).
-- [ ] **1.2** Add the Python data copy of 2.1.0 and register it: a 2.1.0 version constant, the versions tuple listing 2.0.0 and 2.1.0, default version unchanged at 2.0.0; loader and validators accept either version; add the new public names to the module `__all__`, add the 2.1.0 version constant pair to `python/tests/test_parity.py` `MIRROR_PAIRS`, and update the module docstring header to name 2.0.0 and 2.1.0.
+    — **Done:** Parsed and structurally compared the two schemas; released schema diff empty; files: `schemas/result-body/point_cloud_check.check/2.1.0.json`; fixes: none.
+- [x] **1.2** Add the Python data copy of 2.1.0 and register it: a 2.1.0 version constant, the versions tuple listing 2.0.0 and 2.1.0, default version unchanged at 2.0.0; loader and validators accept either version; add the new public names to the module `__all__`, add the 2.1.0 version constant pair to `python/tests/test_parity.py` `MIRROR_PAIRS`, and update the module docstring header to name 2.0.0 and 2.1.0.
     — **Why:** CPCA validates published bodies through this module; producers must be able to opt into 2.1.0 without changing today's default.
     — **Done when:** `load_point_cloud_check_schema("2.1.0")` returns the 2.1.0 schema and the default call still returns 2.0.0 (checked in 1.3's tests); `test_parity.py` and the exported-set assertion pass.
     — **Consumers affected:** CPCA publisher/check nodes (opt-in only); existing Python callers unchanged.
-- [ ] **1.3** Extend `python/tests/test_point_cloud_check.py`: 2.1.0 accepts `laz` and `copc` result layers, rejects another format; 2.0.0 still rejects `laz`; every 2.0.0 example validates under 2.1.0; the data copy equals the `schemas/` file.
+    — **Done:** Registered the packaged schema, retained 2.0.0 as the default, and verified both exports with the parity guard; files: `python/canvastekk_workflow_sdk/{point_cloud_check.py,data/schemas/result-body/point_cloud_check.check/2.1.0.json}`, `python/tests/test_parity.py`, `typescript/src/point-cloud-check.ts`; fixes: none.
+- [x] **1.3** Extend `python/tests/test_point_cloud_check.py`: 2.1.0 accepts `laz` and `copc` result layers, rejects another format; 2.0.0 still rejects `laz`; every 2.0.0 example validates under 2.1.0; the data copy equals the `schemas/` file.
     — **Why:** proves additivity and drift protection for the new version.
     — **Done when:** the new tests fail on the pre-edit tree (no 2.1.0) and pass after 1.1–1.2; full `pytest` and `ruff` green.
     — **Consumers affected:** none.
+    — **Done:** Verified schema drift, format rules, legacy examples and opt-in summaries; 11 expected pre-edit test failures, then 2714 pytest passes and clean Ruff; files: `python/tests/test_point_cloud_check.py`; fixes: none.
 
 ### Phase 2: TypeScript parity
 - [ ] **2.1** Embed the 2.1.0 schema in `typescript/src/point-cloud-check.ts`: 2.1.0 version constant and exported body schema, versions list with both, default unchanged at 2.0.0; `validatePointCloudCheckBody` and the summary validator select the schema by version; export new names from `typescript/src/index.ts`; add the TS-only 2.1.0 body-schema constant to `python/tests/test_parity.py` `TS_ONLY` (as `POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0` is); update the file header comment to name 2.0.0 and 2.1.0.
@@ -78,3 +81,7 @@ None.
 - Editing 2.0.0 by accident → 1.1's empty-diff check.
 
 ## Trace
+
+SKIP-ADJUST 1.2 TS version constant added in Phase 1 to keep `test_parity.py` green; rest of TS work stays in 2.1.
+LOG Gate SHAs identify staged, verified trees before each phase's PLAN update; the resulting phase commits contain the memos and the identical implementation files.
+GATE c29be9c tier=light lint=t typecheck=t build=- unit=t e2e=- — Phase 1: Python Ruff and 2714 pytest tests; TypeScript lint and source typecheck.

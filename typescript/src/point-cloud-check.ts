@@ -29,6 +29,9 @@ export const POINT_CLOUD_CHECK_SCHEMA = "point_cloud_check.check";
 /** First published body version: deviation-report and the old-input path in one shape. */
 export const POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0 = "2.0.0";
 
+/** Body version that also accepts LAZ and COPC result layers. */
+export const POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0 = "2.1.0";
+
 /** Every body version this SDK ships. */
 export const POINT_CLOUD_CHECK_SCHEMA_VERSIONS: readonly string[] = [POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0];
 

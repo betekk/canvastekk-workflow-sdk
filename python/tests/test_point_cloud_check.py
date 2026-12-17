@@ -1,4 +1,4 @@
-"""``point_cloud_check.check`` body schema 2.0.0: shipped copies, examples, vectors and rules (#353)."""
+"""``point_cloud_check.check`` body schemas: shipped copies, examples, vectors and rules."""
 
 from __future__ import annotations
 
@@ -113,9 +113,17 @@ def test_shipped_schema_is_the_packaged_canonical_copy() -> None:
     Draft7Validator.check_schema(schema)
 
 
+def test_2_1_0_schema_is_the_packaged_canonical_copy() -> None:
+    schema = load_point_cloud_check_schema("2.1.0")
+    assert schema["$id"] == f"urn:canvastekk:result-body:{LABEL}:2.1.0"
+    assert schema == _canonical("2.1.0.json") == _packaged("2.1.0.json")
+    Draft7Validator.check_schema(schema)
+
+
 def test_version_constants_name_the_published_version_and_the_unknown_is_refused() -> None:
     assert POINT_CLOUD_CHECK_SCHEMA == LABEL
-    assert POINT_CLOUD_CHECK_SCHEMA_VERSIONS == (POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0,) == ("2.0.0",)
+    assert POINT_CLOUD_CHECK_SCHEMA_VERSIONS == ("2.0.0", "2.1.0")
+    assert point_cloud_check.POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0 == "2.1.0"
     assert POINT_CLOUD_CHECK_SCHEMA_VERSION == POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0
     with pytest.raises(PointCloudCheckError, match="Unsupported"):
         load_point_cloud_check_schema("9.9.9")
@@ -139,8 +147,31 @@ def test_published_copy_matches_the_wheel_copy() -> None:
 
 
 @pytest.mark.parametrize("name", EXAMPLES)
-def test_shipped_example_is_valid(name: str) -> None:
-    validate_point_cloud_check_body(_example(name))
+@pytest.mark.parametrize("version", ["2.0.0", "2.1.0"])
+def test_shipped_example_is_valid(name: str, version: str) -> None:
+    validate_point_cloud_check_body(_example(name), version)
+
+
+def test_2_1_0_keeps_the_header_summary_contract() -> None:
+    summary = _canonical("vectors", "bodies.json")["summary_cases"][0]["summary"]
+    validate_point_cloud_check_summary(summary, "2.1.0")
+
+
+@pytest.mark.parametrize(
+    ("version", "layer_format", "valid"),
+    [
+        ("2.0.0", "laz", False),
+        ("2.1.0", "las", True),
+        ("2.1.0", "laz", True),
+        ("2.1.0", "copc", True),
+        ("2.1.0", "ply", False),
+    ],
+)
+def test_result_layer_format_is_versioned(version: str, layer_format: str, valid: bool) -> None:
+    body = _example()
+    body["files"][0]["format"] = layer_format
+    accepted, path = _outcome(lambda: validate_point_cloud_check_body(body, version))
+    assert (accepted, path) == (valid, None if valid else "files/0/format")
 
 
 def test_examples_show_the_three_shapes() -> None:
@@ -278,6 +309,7 @@ def test_error_is_a_value_error_with_a_path_and_the_surface_is_exported() -> Non
         "POINT_CLOUD_CHECK_SCHEMA_VERSION",
         "POINT_CLOUD_CHECK_SCHEMA_VERSIONS",
         "POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0",
+        "POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0",
         "DEVIATION_REPORT_KIND",
         "DEVIATION_SCALAR_KIND",
         "DEVIATION_HISTOGRAM_BINS_MM",
