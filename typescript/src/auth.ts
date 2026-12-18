@@ -123,7 +123,7 @@ export class TekkNodeAuth {
    * verify endpoint (cached, fail-closed per DA-1949 — transport failures
    * answer 503 and are never cached). Mirrors the Python `_CentralAuth`.
    *
-   * @param opts - Central mode options (verify endpoint, cache, legacy leg)
+   * @param opts - Central mode options (verify endpoint and cache)
    * @returns Express middleware function
    */
   static central(opts?: {
@@ -131,33 +131,21 @@ export class TekkNodeAuth {
     verifyPath?: string;
     cacheTtlMs?: number;
     timeoutMs?: number;
+    /** @deprecated Ignored. Omit it to use central node-token auth. */
     legacyKeyEnvVar?: string | null;
   }): AuthMiddleware {
+    if (opts?.legacyKeyEnvVar != null) {
+      process.emitWarning(
+        "legacyKeyEnvVar is deprecated and ignored; omit it to use central node-token auth.",
+        "DeprecationWarning",
+        TekkNodeAuth.central,
+      );
+    }
     const verifyBaseUrlEnvVar = opts?.verifyBaseUrlEnvVar ?? "CWE_API_BASE_URL";
     const verifyPath = opts?.verifyPath ?? "/api/nodes/verify-token";
     const cacheTtlMs = opts?.cacheTtlMs ?? 60_000;
     const timeoutMs = opts?.timeoutMs ?? 5_000;
-    const legacyKeyEnvVar =
-      opts?.legacyKeyEnvVar !== undefined ? opts.legacyKeyEnvVar : "CANVASTEKK_API_KEY";
     const verdictCache = new Map<string, { valid: boolean; claims?: NodeTokenClaims; expiresAt: number }>();
-
-    /**
-     * Constant-time match against the legacy static key (dual-accept
-     * transition); inert when the env var is unset — retirement happens by
-     * env removal (#3838).
-     */
-    function legacyMatches(provided: string): boolean {
-      if (!legacyKeyEnvVar) return false;
-      const expectedKeys = [
-        process.env[legacyKeyEnvVar] ?? "",
-        process.env[`${legacyKeyEnvVar}_NEXT`] ?? "",
-      ].filter((key) => key.length > 0);
-      const providedBuf = Buffer.from(provided);
-      return expectedKeys.some((key) => {
-        const expected = Buffer.from(key);
-        return expected.length === providedBuf.length && timingSafeEqual(providedBuf, expected);
-      });
-    }
 
     /**
      * Calls the engine verify endpoint; resolves to the verdict.
@@ -203,11 +191,6 @@ export class TekkNodeAuth {
       const provided = header(req, "x-api-key") ?? "";
       if (!provided) {
         unauthorized(res, "Missing API key");
-        return;
-      }
-
-      if (legacyMatches(provided)) {
-        next();
         return;
       }
 

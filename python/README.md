@@ -163,6 +163,11 @@ curl http://localhost:8001/metrics
 
 ## FastAPI Endpoint Deep Dive
 
+For an engine-dispatched node, use `NodeAuth.central()` or
+`create_authed_workflow_node_app(node)`. Omit the deprecated
+`legacy_key_env_var` argument. An [offline authenticated probe](../docs/NODE-TOKEN-CONTRACT.md#offline-authenticated-probes)
+can use `CWE_API_BASE_URL` to point the app at a loopback verifier.
+
 ### How It Works
 
 When you call `node.create_app()`, the SDK creates a FastAPI application with these endpoints:

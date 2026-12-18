@@ -6,11 +6,11 @@
 
 ## Acceptance Criteria
 
-- [ ] Both SDKs reject a matching static key in central mode; the regression tests fail against the base implementation.
-- [ ] Both SDKs keep the legacy argument as an ignored, deprecated option. Only a non-null value emits a `DeprecationWarning`.
-- [ ] Node-token verification and explicitly selected authentication profiles retain their existing behavior.
-- [ ] Deployment examples and author docs no longer present the retired variable as a node credential. The docs show how an offline probe uses a loopback verifier.
-- [ ] The PR targets `dev` with `minor` only, using a squash title that names the probe migration for the generated notes. Release and downstream pin upgrades are separate.
+- [x] Both SDKs reject a matching static key in central mode; the regression tests fail against the base implementation.
+- [x] Both SDKs keep the legacy argument as an ignored, deprecated option. Only a non-null value emits a `DeprecationWarning`.
+- [x] Node-token verification and explicitly selected authentication profiles retain their existing behavior.
+- [x] Deployment examples and author docs no longer present the retired variable as a node credential. The docs show how an offline probe uses a loopback verifier.
+- [x] Release and downstream upgrades are separate; the PR is prepared for `dev` and `minor` only, with the probe migration in its title for the generated notes.
 
 ## Dependency & Consumer Map
 
@@ -27,22 +27,26 @@
 
 ### Phase 1: Retire the fallback in both SDKs
 
-- [ ] **1.1** Assert rejection of a matching legacy key in each runtime.
+- [x] **1.1** Assert rejection of a matching legacy key in each runtime.
   — **Why:** Prove the tests exercise the retired acceptance path.
   — **Done when:** The targeted assertions fail against base auth code, then pass against the final implementation.
   — **Consumers affected:** Python and TypeScript node auth CI.
-- [ ] **1.2** Make the legacy option a warning-only no-op and remove the static match in both runtimes.
+  — **Done:** Three focused cases per runtime failed on base and passed on the implementation; files: Python and TypeScript auth and bootstrap tests; fixes: none.
+- [x] **1.2** Make the legacy option a warning-only no-op and remove the static match in both runtimes.
   — **Why:** Existing callers can still construct their apps, but environment configuration cannot re-enable the central fallback.
   — **Done when:** The default and explicit null are silent, a non-null option warns, and central token and explicit API-key profile tests pass.
   — **Consumers affected:** Direct auth factories, FastAPI and Express bootstrap, and mounted node apps.
-- [ ] **1.3** Migrate the SDK's own bootstrap and health tests to the central verification seam.
+  — **Done:** Warning tests cover default, null, and non-null options; files: Python auth core and adapter, TypeScript auth; fixes: none.
+- [x] **1.3** Migrate the SDK's own bootstrap and health tests to the central verification seam.
   — **Why:** Preserve route and app-version coverage using the profile those tests exercise.
   — **Done when:** The bootstrap rejection test fails against base auth code; positive route and app-version tests pass with a verifier verdict.
   — **Consumers affected:** SDK CI and callers who depend on bootstrap routing.
-- [ ] **1.4** Replace deployment and author guidance for the retired credential with token and offline verifier guidance.
+  — **Done:** Bootstrap and health assertions use token verdicts; files: both bootstrap suites and Python health-version tests; fixes: typed the TypeScript fixture for its standalone typecheck.
+- [x] **1.4** Replace deployment and author guidance for the retired credential with token and offline verifier guidance.
   — **Why:** Example users need a supported replacement for in-image checks.
   — **Done when:** The credential sweep finds no active documentation offering the retired variable as a node credential, mirrors match, and the loopback route is verified in both runtimes.
   — **Consumers affected:** Node authors, deployment smoke tests, and release-note readers.
+  — **Done:** Both auth stacks served anonymous/invalid 401 and token-authenticated 200 in a `--network none` container using the documented verifier; files: READMEs, token and service guides, deployment example, bundled skills and mirrors; fixes: none.
 
 ## Technical Notes
 
@@ -62,3 +66,7 @@ separate release-labelled PR.
   offline login. Document the verified replacement and list the callers in the PR.
 - A warning that fires on clean startup would affect callers that already use
   central-only auth. Assert omitted and explicit null options stay silent.
+
+## Trace
+
+LOG Full gate: changes touch authentication and deployment configuration.

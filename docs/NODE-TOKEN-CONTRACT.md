@@ -1,10 +1,10 @@
 # Node Token Contract (engine → node authentication)
 
-Status: **v1 — normative** (SDK v0.54.0, tracker #3825). The normative
+Status: **v1 — normative** (tracker #3825). The normative
 implementation is `python/canvastekk_workflow_sdk/node_token.py`
-(mint/verify) and `_CentralAuth` in
-`python/canvastekk_workflow_sdk/auth.py` (node-side validation); the
-TypeScript mirror is `typescript/src/node-token.ts` + `NodeAuth.central`.
+(mint/verify) and `TekkCentralAuth` in
+`python/canvastekk_workflow_sdk/auth/core.py` (node-side validation); the
+TypeScript mirror is `typescript/src/node-token.ts` + `TekkNodeAuth.central()`.
 The workflow engine (#3826) implements the issuer and verify endpoint
 against this document.
 
@@ -39,7 +39,7 @@ Responsibilities:
 |---|---|
 | Engine (mint) | `mint_node_token(run_id, node_id, signing_key, ttl_seconds)` at dispatch; inject as `X-API-Key` |
 | Engine (verify endpoint) | `verify_node_token(token, signing_key)` locally; answer the HTTP protocol below |
-| Node | shape-check (`is_node_token`), delegate to verify endpoint, cache verdict, fail closed |
+| Node | Delegate to the verify endpoint, cache the verdict, fail closed |
 
 ## Verify protocol (node → engine)
 
@@ -80,7 +80,7 @@ path where an unverifiable request is accepted.
 ## Canonical bootstrap (sdk#220)
 
 `create_authed_workflow_node_app` is the blessed factory wrapping `create_workflow_node_app` +
-`NodeAuth.central()` — central-only by default (`legacy_key_env_var=None`).
+`NodeAuth.central()`.
 Dual-purpose services mount the node under a prefix on their own app via
 `mount_workflow_node`; lambda-hosted services dispatch dual events via
 `create_workflow_node_lambda_handler` (python-only — parity exception). Layered layout
@@ -88,26 +88,75 @@ standard and engine-contract decisions (serverless health, long-run
 execution): [`NODE-SERVICE-LAYOUT.md`](NODE-SERVICE-LAYOUT.md). Python and
 TypeScript ship the factory + mount in the same change.
 
-## Dual-accept transition (rollout window)
+## Migrating off the static-key fallback
 
-`NodeAuth.central()` (default `legacy_key_env_var="CANVASTEKK_API_KEY"`)
-first attempts a constant-time match against the legacy static key
-(including `<env>_NEXT` rotation); a match is accepted as
-`auth_mode: "legacy_api_key"`. The legacy leg is **inert when the env
-var is unset** — retirement (#3838) is env removal, not a code change.
-Pass `legacy_key_env_var=None` (Python) / `{ legacyKeyEnvVar: null }`
-(TS) for central-only.
+Central auth no longer accepts static keys. Drop `legacy_key_env_var`
+(Python) or `legacyKeyEnvVar` (TypeScript) from the central-auth and bootstrap
+calls. The option is still accepted for compatibility; any non-null value
+emits `DeprecationWarning` and has no effect.
 
-Rollout order is fixed by epic #3824: nodes dual-accept → engine
-dual-sends → env-by-env cutover (dev → uat → prod) → purge the entire
-node-api-key family.
+### Offline authenticated probes
+
+Keep central auth on the candidate app. Run the verifier on `127.0.0.1` in
+the same container, including under Docker `--network none`, and set
+`CWE_API_BASE_URL` to that loopback URL before starting the app. The probe
+can mint a short-lived token with a disposable signing key. Only the probe
+verifier needs that key; the app validates the token through the ordinary
+HTTP protocol. Leave `CANVASTEKK_DEV_MODE` off so the anonymous check still
+proves that authentication is enforced.
+
+For example, run this verifier in the probe process, then start or import
+the candidate app and send the request under test:
+
+```python
+import json
+import os
+import secrets
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+
+from canvastekk_workflow_sdk.node_token import mint_node_token, verify_node_token
+
+signing_key = secrets.token_hex(32)
+
+class ProbeVerifier(BaseHTTPRequestHandler):
+    def do_POST(self):
+        if self.path != "/api/nodes/verify-token":
+            self.send_error(404)
+            return
+        payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        claims = verify_node_token(payload["token"], signing_key)
+        verdict = {"valid": False} if claims is None else {
+            "valid": True, "run_id": claims.run_id, "node_id": claims.node_id, "exp": claims.exp,
+        }
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(verdict).encode())
+
+with ThreadingHTTPServer(("127.0.0.1", 0), ProbeVerifier) as verifier:
+    thread = Thread(target=verifier.serve_forever, daemon=True)
+    thread.start()
+    try:
+        os.environ["CWE_API_BASE_URL"] = f"http://127.0.0.1:{verifier.server_port}"
+        headers = {"X-API-Key": mint_node_token("image-probe", "example-node", signing_key, 60)}
+        # Start the candidate with this environment. Assert /health is 401
+        # without headers and 200 with headers, then check app_version.
+    finally:
+        verifier.shutdown()
+        thread.join()
+```
+
+The Express SDK uses the same URL and protocol. A Node-only test can serve
+the verify endpoint with `node:http` and return a valid verdict only for a
+designated fixture token. For a unit test, inject the verifier response at
+the HTTP client boundary; make the fixture token valid and an unknown
+credential invalid. Keep checks for anonymous 401 and authenticated success.
 
 ## Local development, CI, and external authors
 
-- `NodeAuth.api_key()` (static profile) remains the documented mode for
-  local dev, CI conformance fixtures (e.g. ML `ci.yml`'s
-  `ci-conformance-key`), and tests. Mode is selected by environment, not
-  code.
+- Applications that explicitly select the separate `NodeAuth.api_key()`
+  profile, such as standalone local fixtures, retain that profile's behavior.
 - `CANVASTEKK_DEV_MODE` bypasses all layers as before — never in
   production.
 - External node authors use central mode in org deployments; their own

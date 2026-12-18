@@ -2,7 +2,7 @@
 Framework-free node authentication core.
 
 The verify standard (credential contract, verdict caching, fail-closed,
-dual-accept, JWKS rotation) lives here with **zero framework imports** —
+JWKS rotation) lives here with **zero framework imports** —
 no fastapi, no starlette. Hosts extract the credential from their own
 request object and call ``verify(<header value>)``; the FastAPI adapter
 (:mod:`canvastekk_workflow_sdk.auth.fastapi`, behind the ``[fastapi]``
@@ -34,6 +34,7 @@ import hmac
 import logging
 import os
 import time as _time
+import warnings
 from abc import ABC, abstractmethod
 from typing import Any
 
@@ -215,11 +216,6 @@ class TekkCentralAuth(TekkAuthBackend):
     dispatch; this backend delegates verification to the engine's verify
     endpoint and caches verdicts by token hash.
 
-    Dual-accept transition: when ``legacy_key_env_var`` names a set env var,
-    a constant-time static-key match is accepted first (``auth_mode`` =
-    ``legacy_api_key``); the legacy leg is inert when the env var is unset —
-    retirement happens by env removal, not code change (#3838).
-
     Fail-closed law (DA-1949): a definitive ``valid: false`` verdict is a
     401 (:class:`TekkAuthInvalidCredential`); any transport failure
     (unreachable engine, timeout, malformed response) is a 503
@@ -235,7 +231,7 @@ class TekkCentralAuth(TekkAuthBackend):
         verify_path: str = "/api/nodes/verify-token",
         cache_ttl: float = 60.0,
         timeout: float = 5.0,
-        legacy_key_env_var: str | None = "CANVASTEKK_API_KEY",
+        legacy_key_env_var: str | None = None,
     ) -> None:
         """Initialize the backend with verify-endpoint and cache settings.
 
@@ -245,26 +241,20 @@ class TekkCentralAuth(TekkAuthBackend):
             cache_ttl: Verdict cache lifetime in seconds (also bounds valid
                 verdicts by the token's own expiry).
             timeout: Verify-endpoint call timeout in seconds.
-            legacy_key_env_var: Env var holding the legacy static key
-                (dual-accept transition); ``None`` disables the legacy leg.
+            legacy_key_env_var: Deprecated and ignored. Any non-``None``
+                value emits a ``DeprecationWarning``.
         """
+        if legacy_key_env_var is not None:
+            warnings.warn(
+                "legacy_key_env_var is deprecated and ignored; omit it to use central node-token auth.",
+                DeprecationWarning,
+                skip_file_prefixes=(os.path.dirname(os.path.dirname(__file__)) + os.sep,),
+            )
         self._verify_base_url_env_var = verify_base_url_env_var
         self._verify_path = verify_path
         self._cache_ttl = cache_ttl
         self._timeout = timeout
-        self._legacy_key_env_var = legacy_key_env_var
         self._verdict_cache: dict[str, tuple[bool, dict[str, Any] | None, float]] = {}
-
-    def _legacy_matches(self, provided: str) -> bool:
-        """Return True when the credential matches the configured legacy key."""
-        if not self._legacy_key_env_var:
-            return False
-        keys = (
-            os.environ.get(self._legacy_key_env_var, ""),
-            os.environ.get(f"{self._legacy_key_env_var}_NEXT", ""),
-        )
-        expected = [key for key in keys if key]
-        return any(hmac.compare_digest(provided.encode(), key.encode()) for key in expected)
 
     def _cache_expiry(self, valid: bool, claims: dict[str, Any] | None) -> float:
         """Return the monotonic instant a cached verdict expires."""
@@ -337,16 +327,13 @@ class TekkCentralAuth(TekkAuthBackend):
         return claims if valid else None
 
     def verify(self, credential: str) -> dict[str, Any]:
-        """Validate the ``X-API-Key`` token (or legacy key) centrally."""
+        """Validate the ``X-API-Key`` node token centrally."""
         if _is_dev_mode():
             logger.debug("Dev mode: skipping central token authentication")
             return {"auth_mode": "dev_bypass"}
 
         if not credential:
             raise TekkAuthMissingCredential("Missing API key")
-
-        if self._legacy_matches(credential):
-            return {"auth_mode": "legacy_api_key"}
 
         try:
             claims = self._validated_claims(credential)
@@ -619,7 +606,7 @@ class TekkNodeAuth:
         verify_path: str = "/api/nodes/verify-token",
         cache_ttl: float = 60.0,
         timeout: float = 5.0,
-        legacy_key_env_var: str | None = "CANVASTEKK_API_KEY",
+        legacy_key_env_var: str | None = None,
     ) -> TekkCentralAuth:
         """Create a central-validation auth backend (engine-issued tokens).
 
@@ -632,9 +619,8 @@ class TekkNodeAuth:
             verify_path: Path of the verify endpoint on the engine.
             cache_ttl: Verdict cache lifetime in seconds.
             timeout: Verify-endpoint call timeout in seconds.
-            legacy_key_env_var: Env var holding the legacy static key —
-                dual-accept transition; set ``None`` for central-only (the
-                legacy leg is inert whenever the env var is unset).
+            legacy_key_env_var: Deprecated and ignored. Any non-``None``
+                value emits a ``DeprecationWarning``.
 
         Returns:
             A ``TekkCentralAuth`` instance whose ``verify`` takes the

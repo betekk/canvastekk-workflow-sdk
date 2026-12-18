@@ -28,11 +28,8 @@ spec:
               value: INFO
             - name: CANVASTEKK_LOG_FORMAT
               value: json
-            - name: CANVASTEKK_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: node-secrets
-                  key: api-key
+            - name: CWE_API_BASE_URL
+              value: https://workflow-engine.example.com
           volumeMounts:
             - name: output-data
               mountPath: /data/outputs

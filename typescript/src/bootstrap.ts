@@ -2,8 +2,7 @@
  * Canonical node-service bootstrap (sdk#220) — TypeScript parity.
  *
  * Mirrors `python/canvastekk_workflow_sdk/bootstrap.py`:
- * - `createAuthedWorkflowNodeApp` — `createWorkflowNodeApp` + `TekkNodeAuth.central()` (central-only
- *   by default; `legacyKeyEnvVar` keeps a dual-accept window alive).
+ * - `createAuthedWorkflowNodeApp` — `createWorkflowNodeApp` + `TekkNodeAuth.central()`.
  * - `mountWorkflowNode` — dual-purpose services: your routes stay on the root
  *   express app; the authed node sub-app mounts under a prefix.
  *
@@ -17,7 +16,7 @@ import { TekkNodeAuth } from "./auth.js";
 import type { WorkflowNodeBase } from "./workflow-node-base.js";
 
 export interface AuthedWorkflowNodeAppOptions extends CreateNodeAppOptions {
-  /** Env var holding the legacy static key during a dual-accept window. `null` (default) = central-only. */
+  /** @deprecated Ignored. Non-null values emit a `DeprecationWarning`. */
   legacyKeyEnvVar?: string | null;
 }
 

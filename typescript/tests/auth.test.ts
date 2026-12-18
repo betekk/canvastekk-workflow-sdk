@@ -132,7 +132,7 @@ describe("TekkNodeAuth.central", () => {
     expect(res.statusCode).toBe(503);
   });
 
-  it("answers 401 when no engine URL is configured and no legacy key matches", async () => {
+  it("answers 401 when no engine URL is configured", async () => {
     delete process.env.CWE_API_BASE_URL;
     const middleware = TekkNodeAuth.central();
     const res = await run(middleware, makeReq(VALID_TOKEN));
@@ -146,28 +146,17 @@ describe("TekkNodeAuth.central", () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it("accepts the legacy static key during dual-accept (incl. _NEXT rotation)", async () => {
-    process.env.CANVASTEKK_API_KEY = "legacy-secret";
-    const middleware = TekkNodeAuth.central();
-    const res = await run(middleware, makeReq("legacy-secret"));
-    expect(res.statusCode).toBe(0);
-    expect(fetchMock).not.toHaveBeenCalled();
-
-    delete process.env.CANVASTEKK_API_KEY;
-    process.env.CANVASTEKK_API_KEY_NEXT = "rotating-secret";
-    const resNext = await run(middleware, makeReq("rotating-secret"));
-    expect(resNext.statusCode).toBe(0);
-  });
-
-  it("legacy leg inert when env unset — token path proceeds", async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ valid: false }), { status: 200 }),
-    );
-    const middleware = TekkNodeAuth.central();
-    const res = await run(middleware, makeReq("legacy-secret"));
-    expect(res.statusCode).toBe(401);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
+  it.each(["CANVASTEKK_API_KEY", "CANVASTEKK_API_KEY_NEXT"])(
+    "rejects a matching static key from %s",
+    async (envVar) => {
+      process.env[envVar] = "legacy-secret";
+      fetchMock.mockResolvedValue(Response.json({ valid: false }));
+      const middleware = TekkNodeAuth.central();
+      const res = await run(middleware, makeReq("legacy-secret"));
+      expect(res.statusCode).toBe(401);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("dev mode bypasses everything", async () => {
     process.env.CANVASTEKK_DEV_MODE = "true";
@@ -177,15 +166,22 @@ describe("TekkNodeAuth.central", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("central-only mode disables the legacy leg entirely", async () => {
-    process.env.CANVASTEKK_API_KEY = "legacy-secret";
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ valid: false }), { status: 200 }),
-    );
-    const middleware = TekkNodeAuth.central({ legacyKeyEnvVar: null });
-    const res = await run(middleware, makeReq("legacy-secret"));
-    expect(res.statusCode).toBe(401);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+  it("warns only when the legacy option is non-null", () => {
+    const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+    try {
+      TekkNodeAuth.central();
+      TekkNodeAuth.central({ legacyKeyEnvVar: null });
+      expect(warn).not.toHaveBeenCalled();
+
+      TekkNodeAuth.central({ legacyKeyEnvVar: "" });
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining("legacyKeyEnvVar is deprecated and ignored"),
+        "DeprecationWarning",
+        TekkNodeAuth.central,
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 
