@@ -1,12 +1,14 @@
 """Tests for authentication module (Phase 2)."""
 
 import json
+import warnings
 from typing import Any
 
 import pytest
 from fastapi import HTTPException
 
 from canvastekk_workflow_sdk.auth import NodeAuth, _ApiKeyAuth, _is_dev_mode, _JwtAuth, _KeycloakAuth
+from canvastekk_workflow_sdk.auth.core import TekkCentralAuth, TekkNodeAuth
 
 
 def _raise_import_error(message: str):
@@ -548,23 +550,11 @@ class TestCentralAuth:
         result = auth.authenticate(self._request_with_key("cwnt_v1.abc.def"))
         assert result["auth_mode"] == "central"
 
-    def test_legacy_key_accepted_when_env_set(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("CANVASTEKK_API_KEY", "legacy-secret")
-        auth = self._auth()
-        result = auth.authenticate(self._request_with_key("legacy-secret"))
-        assert result == {"auth_mode": "legacy_api_key"}
-
-    def test_legacy_rotation_next_key_accepted(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("CANVASTEKK_API_KEY", "")
-        monkeypatch.setenv("CANVASTEKK_API_KEY_NEXT", "rotating-secret")
-        auth = self._auth()
-        result = auth.authenticate(self._request_with_key("rotating-secret"))
-        assert result == {"auth_mode": "legacy_api_key"}
-
-    def test_legacy_leg_inert_when_env_unset(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    @pytest.mark.parametrize("env_var", ["CANVASTEKK_API_KEY", "CANVASTEKK_API_KEY_NEXT"])
+    def test_matching_static_key_is_rejected(self, monkeypatch: pytest.MonkeyPatch, env_var: str) -> None:
         monkeypatch.setenv("CWE_API_BASE_URL", "http://engine.example")
-        monkeypatch.delenv("CANVASTEKK_API_KEY", raising=False)
-        monkeypatch.delenv("CANVASTEKK_API_KEY_NEXT", raising=False)
+        monkeypatch.setenv("CANVASTEKK_DEV_MODE", "false")
+        monkeypatch.setenv(env_var, "legacy-secret")
         auth = self._auth()
         counter: dict[str, int] = {}
         monkeypatch.setattr(type(auth), "_remote_verify", self._stub_verify([(False, None)], counter))
@@ -573,9 +563,8 @@ class TestCentralAuth:
         assert exc.value.status_code == 401
         assert counter["calls"] == 1
 
-    def test_missing_base_url_and_no_legacy_match_is_401(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_missing_base_url_is_401(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("CWE_API_BASE_URL", raising=False)
-        monkeypatch.delenv("CANVASTEKK_API_KEY", raising=False)
         auth = self._auth()
         with pytest.raises(HTTPException) as exc:
             auth.authenticate(self._request_with_key("cwnt_v1.abc.def"))
@@ -689,19 +678,29 @@ class TestCentralAuth:
         assert len(auth._verdict_cache) <= auth._CACHE_MAX_ENTRIES
 
     def test_central_factory_defaults(self) -> None:
-        auth = NodeAuth.central()
+        with warnings.catch_warnings(record=True) as emitted:
+            warnings.simplefilter("always", DeprecationWarning)
+            auth = NodeAuth.central()
+        assert not emitted
         from canvastekk_workflow_sdk.auth import _CentralAuth
 
         assert isinstance(auth, _CentralAuth)
         assert auth._verify_base_url_env_var == "CWE_API_BASE_URL"
         assert auth._verify_path == "/api/nodes/verify-token"
         assert auth._cache_ttl == 60.0
-        assert auth._legacy_key_env_var == "CANVASTEKK_API_KEY"
 
-    def test_central_factory_central_only(self) -> None:
-        auth = NodeAuth.central(legacy_key_env_var=None)
-        assert auth._legacy_key_env_var is None
-        assert auth._legacy_matches("anything") is False
+    @pytest.mark.parametrize("factory", [TekkCentralAuth, TekkNodeAuth.central, NodeAuth.central])
+    def test_legacy_argument_warns_only_for_non_none(self, factory: Any) -> None:
+        with warnings.catch_warnings(record=True) as emitted:
+            warnings.simplefilter("always", DeprecationWarning)
+            factory()
+            factory(legacy_key_env_var=None)
+        assert not emitted
+
+        with pytest.warns(DeprecationWarning, match="legacy_key_env_var is deprecated and ignored") as recorded:
+            factory(legacy_key_env_var="")
+        assert len(recorded) == 1
+        assert recorded[0].filename == __file__
 
     def test_valid_verdict_missing_claims_fails_closed(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Parity with TS: valid:true without well-formed claims is malformed → 503."""

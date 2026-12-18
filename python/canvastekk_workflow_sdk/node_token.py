@@ -2,9 +2,8 @@
 
 A node token is a self-contained, HMAC-signed credential minted by the
 workflow engine at dispatch time and presented to nodes in the
-``X-API-Key`` header slot (wire-compatible with the legacy static key;
-only the semantics change). Nodes never hold the signing key — they
-shape-check the token and delegate verification to the engine's verify
+``X-API-Key`` header slot. Nodes never hold the signing key; central auth
+delegates verification to the engine's verify
 endpoint (``NodeAuth.central()``); the engine verifies locally with
 ``verify_node_token`` (see ``docs/NODE-TOKEN-CONTRACT.md``).
 
@@ -190,8 +189,7 @@ def is_node_token(value: str) -> bool:
 
     Returns:
         True when the value has the node-token shape (prefix + two
-        well-formed segments); this routes the dual-accept decision only —
-        it proves nothing about validity.
+        well-formed segments); it proves nothing about validity.
     """
     if not isinstance(value, str) or not value.startswith(NODE_TOKEN_PREFIX):
         return False

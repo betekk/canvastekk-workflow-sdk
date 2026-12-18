@@ -18,6 +18,22 @@ from canvastekk_workflow_sdk import (
     create_workflow_node_lambda_handler,
     mount_workflow_node,
 )
+from canvastekk_workflow_sdk.auth.core import TekkCentralAuth
+
+NODE_TOKEN = "cwnt_v1.test.signature"
+
+
+@pytest.fixture
+def central_verifier(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CWE_API_BASE_URL", "http://engine.example")
+    monkeypatch.setenv("CANVASTEKK_DEV_MODE", "false")
+
+    def verify(_auth: TekkCentralAuth, token: str, _url: str) -> tuple[bool, dict[str, Any] | None]:
+        if token == NODE_TOKEN:
+            return True, {"run_id": "r1", "node_id": "n1", "exp": 9_999_999_999}
+        return False, None
+
+    monkeypatch.setattr(TekkCentralAuth, "_remote_verify", verify)
 
 
 class EchoNode(WorkflowNodeBase):
@@ -62,24 +78,23 @@ def _execute_body() -> dict[str, Any]:
 
 class TestCreateAuthedApp:
     def test_central_only_default_fail_closed(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """No verify base URL + no legacy window: every request fails closed."""
+        """With no verify base URL, a static key cannot authenticate."""
         monkeypatch.delenv("CWE_API_BASE_URL", raising=False)
         monkeypatch.setenv("CANVASTEKK_API_KEY", "legacy-value")
         app = create_authed_workflow_node_app(EchoNode())
         client = TestClient(app)
-        # Even a matching legacy key is INERT: legacy_key_env_var=None by default.
         resp = client.post("/execute", json=_execute_body(), headers={"X-API-Key": "legacy-value"})
         assert resp.status_code == 401
 
-    def test_legacy_window_passthrough(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """legacy_key_env_var keeps the static-key leg live during dual-accept."""
+    def test_explicit_legacy_env_var_does_not_reenable_static_key(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("CWE_API_BASE_URL", raising=False)
+        monkeypatch.setenv("CANVASTEKK_DEV_MODE", "false")
         monkeypatch.setenv("BOOTSTRAP_TEST_KEY", "static-key-1")
-        app = create_authed_workflow_node_app(EchoNode(), legacy_key_env_var="BOOTSTRAP_TEST_KEY")
+        with pytest.warns(DeprecationWarning, match="legacy_key_env_var is deprecated and ignored"):
+            app = create_authed_workflow_node_app(EchoNode(), legacy_key_env_var="BOOTSTRAP_TEST_KEY")
         client = TestClient(app)
-        ok = client.post("/execute", json=_execute_body(), headers={"X-API-Key": "static-key-1"})
-        assert ok.status_code == 200
-        assert ok.json()["outputs"]["message"] == "hi"
+        denied = client.post("/execute", json=_execute_body(), headers={"X-API-Key": "static-key-1"})
+        assert denied.status_code == 401
 
     def test_extra_routes_rejected(self) -> None:
         """extra_routes bypass the auth dependency in create_workflow_node_app — refused."""
@@ -90,24 +105,21 @@ class TestCreateAuthedApp:
 
 
 class TestMountNode:
-    def test_dual_purpose_auth_boundary(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    @pytest.mark.usefixtures("central_verifier")
+    def test_dual_purpose_auth_boundary(self) -> None:
         """Root routes stay open; node sub-app routes carry central auth."""
-        monkeypatch.delenv("CWE_API_BASE_URL", raising=False)
-        monkeypatch.setenv("BOOTSTRAP_TEST_KEY", "static-key-1")
         root = FastAPI()
 
         @root.get("/ping")
         async def ping() -> dict[str, str]:
             return {"ping": "pong"}
 
-        mount_workflow_node(root, EchoNode(), legacy_key_env_var="BOOTSTRAP_TEST_KEY")
+        mount_workflow_node(root, EchoNode())
         client = TestClient(root)
 
         assert client.get("/ping").status_code == 200  # root face: no node auth
         assert client.get("/node/manifest").status_code == 401  # node face: auth required
-        ok = client.post(
-            "/node/execute", json=_execute_body(), headers={"X-API-Key": "static-key-1"}
-        )
+        ok = client.post("/node/execute", json=_execute_body(), headers={"X-API-Key": NODE_TOKEN})
         assert ok.status_code == 200  # node face: authed succeeds
         denied = client.post("/node/execute", json=_execute_body())
         assert denied.status_code == 401  # node face: anonymous denied
@@ -131,13 +143,12 @@ class TestMountNode:
             pass  # entering the client runs the root lifespan
         assert StartupFlagNode.startup_ran is True
 
-    def test_custom_prefix(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("BOOTSTRAP_TEST_KEY", "static-key-1")
-        monkeypatch.delenv("CWE_API_BASE_URL", raising=False)
+    @pytest.mark.usefixtures("central_verifier")
+    def test_custom_prefix(self) -> None:
         root = FastAPI()
-        mount_workflow_node(root, EchoNode(), prefix="/cw", legacy_key_env_var="BOOTSTRAP_TEST_KEY")
+        mount_workflow_node(root, EchoNode(), prefix="/cw")
         client = TestClient(root)
-        ok = client.post("/cw/execute", json=_execute_body(), headers={"X-API-Key": "static-key-1"})
+        ok = client.post("/cw/execute", json=_execute_body(), headers={"X-API-Key": NODE_TOKEN})
         assert ok.status_code == 200
         missing = client.post("/node/execute", json=_execute_body())
         assert missing.status_code == 404

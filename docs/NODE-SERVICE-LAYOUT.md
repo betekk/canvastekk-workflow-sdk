@@ -41,11 +41,10 @@ contentious becomes a placement question with a mechanical answer:
 from canvastekk_workflow_sdk import create_authed_workflow_node_app, mount_workflow_node, create_workflow_node_lambda_handler
 ```
 
-- **`create_authed_workflow_node_app(node, *, legacy_key_env_var=None, **kwargs)`** — the
+- **`create_authed_workflow_node_app(node, **kwargs)`** — the
   canonical authed factory: `create_workflow_node_app` + `NodeAuth.central()`.
-  Central-only by default (`legacy_key_env_var=None`): greenfield services are
-  secretless by construction. Existing fleets pass their key env var during a
-  dual-accept window; retirement (#3838 shape) is env removal, not code change.
+  The deprecated `legacy_key_env_var` argument is ignored; omit it in new
+  code. The node needs only the verifier URL.
 - **`mount_workflow_node(root_app, node, *, prefix="/node", …)`** — dual-purpose
   services: your own routes on the root app, the node sub-app mounted under
   `prefix` with its auth boundary intact.
@@ -62,7 +61,7 @@ The SDK lets the end user choose the deployment framework — it never
 decides for them. Four clauses:
 
 1. **Root = framework-free core, including auth.** The verify standard
-   (credential contract, verdict cache, fail-closed 503, dual-accept,
+   (credential contract, verdict cache, fail-closed 503,
    JWKS rotation) lives at the root with zero framework imports:
    `python/canvastekk_workflow_sdk/auth/core.py` (CI-enforced — see
    `tests/test_lazy_server.py`) and `typescript/src/auth.ts`.

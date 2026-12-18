@@ -77,7 +77,7 @@ class _CentralAuth(TekkCentralAuth, _AuthBackend):
     """FastAPI face of ``TekkCentralAuth`` — reads ``X-API-Key``."""
 
     def authenticate(self, request: Request) -> dict[str, Any]:
-        """Validate the ``X-API-Key`` token (or legacy key) centrally."""
+        """Validate the ``X-API-Key`` node token centrally."""
         try:
             return self.verify(request.headers.get("X-API-Key", ""))
         except TekkAuthError as exc:
@@ -152,7 +152,7 @@ class NodeAuth:
         verify_path: str = "/api/nodes/verify-token",
         cache_ttl: float = 60.0,
         timeout: float = 5.0,
-        legacy_key_env_var: str | None = "CANVASTEKK_API_KEY",
+        legacy_key_env_var: str | None = None,
     ) -> _CentralAuth:
         """Create a central-validation auth backend (engine-issued tokens).
 
@@ -165,9 +165,8 @@ class NodeAuth:
             verify_path: Path of the verify endpoint on the engine.
             cache_ttl: Verdict cache lifetime in seconds.
             timeout: Verify-endpoint call timeout in seconds.
-            legacy_key_env_var: Env var holding the legacy static key —
-                dual-accept transition; set ``None`` for central-only (the
-                legacy leg is inert whenever the env var is unset).
+            legacy_key_env_var: Deprecated and ignored. Any non-``None``
+                value emits a ``DeprecationWarning``.
 
         Returns:
             A ``_CentralAuth`` instance usable as a FastAPI dependency.

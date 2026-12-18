@@ -625,8 +625,7 @@ Secrets are **never stored in code**. Use your CI/CD provider's secrets store.
 | Secret | When Required | Description |
 |--------|--------------|-------------|
 | `CANVASTEKK_NODE_REGISTRATION_KEY` (deprecated alias: `CANVASTEKK_REGISTRY_TOKEN`, removed at fleet purge tracker#3838) | CI/CD registration | Registry credential for automated registration: a `ctk_` API key riding `Authorization: Bearer` (validated locally by the SDK, #239). Issued by the platform team. |
-| `CANVASTEKK_API_KEY` | Node auth (API Key mode) | Shared secret for authenticating requests to your node. Set via `NodeAuth.api_key()`. Local dev / CI profile; org production nodes use central token mode. |
-| `CWE_API_BASE_URL` | Node auth (central token mode) | Workflow engine base URL for `NodeAuth.central()` token verification (v0.54.0+, `docs/NODE-TOKEN-CONTRACT.md`). |
+| `CWE_API_BASE_URL` | Node auth (central token mode) | Workflow engine base URL for [node-token verification](NODE-TOKEN-CONTRACT.md). |
 | `CANVASTEKK_KEYCLOAK_SERVER_URL` | Node auth (Keycloak mode) | Keycloak base URL. Only needed if using Keycloak auth. |
 | `CANVASTEKK_KEYCLOAK_REALM` | Node auth (Keycloak mode) | Keycloak realm name. |
 | `CANVASTEKK_JWT_SECRET` | Node auth (JWT mode) | HS256 signing secret. Only needed if using JWT auth. |
@@ -636,9 +635,12 @@ Secrets are **never stored in code**. Use your CI/CD provider's secrets store.
 | Auth Mode | Secrets Required | Typical Use Case |
 |-----------|-----------------|------------------|
 | None | None | Local development (`CANVASTEKK_DEV_MODE=true`) |
-| API Key | `CANVASTEKK_API_KEY` | Simple shared-secret protection |
+| Central token | `CWE_API_BASE_URL` (base URL, no shared secret on the node) | Engine-dispatched workflow nodes |
 | Keycloak | `CANVASTEKK_KEYCLOAK_SERVER_URL` + `CANVASTEKK_KEYCLOAK_REALM` | Production SSO integration |
 | JWT | `CANVASTEKK_JWT_SECRET` | Custom token-based auth |
+
+For CI probes of a central-auth node, [run a loopback verifier in the test
+container](NODE-TOKEN-CONTRACT.md#offline-authenticated-probes).
 
 ---
 

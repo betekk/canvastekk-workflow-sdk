@@ -154,7 +154,7 @@ what the verify probes send to an api-key-guarded node.
 
 **Env vars**: `CANVASTEKK_NODE_ENV` (`dev`/`uat`/`production` → manifest
 `mode`), `CANVASTEKK_LOG_LEVEL`, `CANVASTEKK_LOG_FORMAT`
-(`console`/`json`), `CANVASTEKK_API_KEY` / `CANVASTEKK_JWT_SECRET` /
+(`console`/`json`), `CWE_API_BASE_URL` / `CANVASTEKK_JWT_SECRET` /
 `CANVASTEKK_KEYCLOAK_*` (only when the matching auth is configured),
 `CANVASTEKK_DEV_MODE` (auth bypass — never in production).
 

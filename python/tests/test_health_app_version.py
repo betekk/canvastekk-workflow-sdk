@@ -23,6 +23,7 @@ from canvastekk_workflow_sdk import (
     create_workflow_node_app,
     mount_workflow_node,
 )
+from canvastekk_workflow_sdk.auth.core import TekkCentralAuth
 from canvastekk_workflow_sdk.multi_node_router import create_multi_workflow_node_app
 
 ENV_VAR = "CANVASTEKK_APP_VERSION"
@@ -184,13 +185,17 @@ def test_a_mounted_node_reports_it_while_the_multi_node_root_health_does_not(
 
 def test_the_bootstrap_factories_serve_the_supplied_app_version(unsupplied: pytest.MonkeyPatch) -> None:
     """Apps built through the canonical bootstrap compose the same ``/health`` route."""
-    unsupplied.delenv("CWE_API_BASE_URL", raising=False)
-    unsupplied.setenv("APP_VERSION_TEST_KEY", "static-key-1")
+    unsupplied.setenv("CWE_API_BASE_URL", "http://engine.example")
+    unsupplied.setattr(
+        TekkCentralAuth,
+        "_remote_verify",
+        lambda _auth, _token, _url: (True, {"run_id": "r1", "node_id": "n1", "exp": 9_999_999_999}),
+    )
     unsupplied.setenv(ENV_VAR, "1.19.0")
-    headers = {"X-API-Key": "static-key-1"}
+    headers = {"X-API-Key": "cwnt_v1.test.signature"}
 
-    authed = TestClient(create_authed_workflow_node_app(AppVersionNode(), legacy_key_env_var="APP_VERSION_TEST_KEY"))
-    root = mount_workflow_node(FastAPI(), AppVersionNode(), prefix="/node", legacy_key_env_var="APP_VERSION_TEST_KEY")
+    authed = TestClient(create_authed_workflow_node_app(AppVersionNode()))
+    root = mount_workflow_node(FastAPI(), AppVersionNode(), prefix="/node")
 
     assert authed.get("/health", headers=headers).json()["app_version"] == "1.19.0"
     assert TestClient(root).get("/node/health", headers=headers).json()["app_version"] == "1.19.0"

@@ -221,8 +221,8 @@ def create_workflow_node_app(
         extra_routes: Optional list of FastAPI APIRouter instances to mount
             on the application.
         auth: Optional authentication for all endpoints (DA-1890 adoption):
-            ``"api-key"`` constructs ``NodeAuth.api_key()`` (reads
-            ``CANVASTEKK_API_KEY``); any backend built by the
+            ``"api-key"`` constructs the standalone ``NodeAuth.api_key()``
+            profile; any backend built by the
             :class:`NodeAuth` factories (e.g. ``NodeAuth.api_key()``,
             ``NodeAuth.jwt(...)``) is used directly; ``None`` (default)
             leaves authentication unconfigured.

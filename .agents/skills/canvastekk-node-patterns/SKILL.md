@@ -699,18 +699,7 @@ app = UppercaseNode().create_app()
 from canvastekk_workflow_sdk.auth import NodeAuth
 from fastapi import Depends
 
-# Choose one auth layer:
-
-# Layer 1: API Key (simplest)
-auth = NodeAuth.api_key()  # Reads CANVASTEKK_API_KEY env var
-
-# Layer 2: JWT (HMAC-SHA256)
-auth = NodeAuth.jwt()  # Reads CANVASTEKK_JWT_SECRET env var
-
-# Layer 3: Keycloak (enterprise)
-auth = NodeAuth.keycloak()  # Reads CANVASTEKK_KEYCLOAK_* env vars
-
-# Apply:
+auth = NodeAuth.central()  # Reads CWE_API_BASE_URL to verify engine-issued tokens
 app = MyNode().create_app(dependencies=[Depends(auth)])
 ```
 

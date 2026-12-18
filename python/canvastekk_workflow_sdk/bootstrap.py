@@ -4,9 +4,7 @@ The blessed composition of node serving surfaces — promoted from the
 canvastekk-workflow-nodes repo-local factory plus the hand-rolled
 dual-purpose/lambda faces (see ``docs/NODE-SERVICE-LAYOUT.md``):
 
-- :func:`create_authed_workflow_node_app` — ``create_workflow_node_app`` + ``NodeAuth.central()``
-  (central-only by default; ``legacy_key_env_var`` keeps a dual-accept
-  window alive for existing fleets).
+- :func:`create_authed_workflow_node_app` — ``create_workflow_node_app`` + ``NodeAuth.central()``.
 - :func:`mount_workflow_node` — dual-purpose services: the service's own routes stay
   on the root app; the authed node sub-app mounts under a prefix.
 - :func:`create_workflow_node_lambda_handler` — serverless dual dispatch:
@@ -36,17 +34,14 @@ def create_authed_workflow_node_app(
 ) -> Any:
     """Create a node app with central token auth on all node endpoints.
 
-    Central-only by default: the ``X-API-Key`` slot carries engine-minted
+    The ``X-API-Key`` slot carries engine-minted
     run-scoped tokens verified centrally by the engine (fail-closed when the
-    engine cannot answer). Existing fleets mid-transition pass
-    ``legacy_key_env_var="CANVASTEKK_API_KEY"`` to keep the static-key leg
-    live — it is INERT whenever the env vars are unset, so retirement is env
-    removal, not code change.
+    engine cannot answer).
 
     Args:
         node: The workflow node instance.
-        legacy_key_env_var: Env var holding the legacy static key during a
-            dual-accept window. ``None`` (default) = central-only.
+        legacy_key_env_var: Deprecated and ignored. Any non-``None`` value
+            emits a ``DeprecationWarning``.
         **kwargs: Forwarded to ``create_workflow_node_app``.
 
     Returns:
@@ -95,7 +90,8 @@ def mount_workflow_node(
         root_app: The service's FastAPI app (its own routes already on it).
         node: The workflow node instance.
         prefix: Mount path for the node sub-app (default ``/node``).
-        legacy_key_env_var: Passed to :func:`create_authed_workflow_node_app`.
+        legacy_key_env_var: Deprecated and ignored. Any non-``None`` value
+            emits a ``DeprecationWarning``.
         **kwargs: Forwarded to :func:`create_workflow_node_app`.
 
     Returns:

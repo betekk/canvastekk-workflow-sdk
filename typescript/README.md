@@ -1327,23 +1327,27 @@ override async execute(
 
 ## Authentication
 
-The SDK provides three authentication middleware layers:
+### Central node tokens
 
-### API Key
+Use `TekkNodeAuth.central()` for engine-dispatched nodes. It reads
+`CWE_API_BASE_URL` to validate the token in `X-API-Key`. The deprecated
+`legacyKeyEnvVar` option is ignored. In an offline image check, use a
+[loopback verifier](../docs/NODE-TOKEN-CONTRACT.md#offline-authenticated-probes).
+
+### Standalone API key profile
 
 ```typescript
 import { TekkNodeAuth } from "canvastekk-workflow-sdk";
 
 const app = node.createApp({
-  dependencies: [TekkNodeAuth.apiKey()],
+  dependencies: [TekkNodeAuth.apiKey("DEV_NODE_KEY")],
 });
 ```
 
-The middleware reads the key from the `CANVASTEKK_API_KEY` environment variable. Set `CANVASTEKK_DEV_MODE=true` to bypass auth during development.
-
-During a rotation window, `CANVASTEKK_API_KEY_NEXT` is accepted alongside the
-current key (empty = ignored). Python `NodeAuth.api_key()` behaves identically
-via `<key_env_var>_NEXT`.
+For a standalone fixture, set the named environment variable (`DEV_NODE_KEY`
+in this example). During a rotation window, the explicitly selected profile
+also accepts the value in `<key_env_var>_NEXT` if set. This profile is separate
+from central token auth.
 
 ### JWT
 

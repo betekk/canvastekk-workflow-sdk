@@ -1,26 +1,49 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import express from "express";
 import { createAuthedWorkflowNodeApp, mountWorkflowNode } from "../src/bootstrap.js";
 import { WorkflowNodeBase } from "../src/workflow-node-base.js";
-import type { WorkflowNodeManifest } from "../src/workflow-node-manifest.js";
+import { WorkflowNodeManifestSchema } from "../src/workflow-node-manifest.js";
 import type { NodeExecutionContext } from "../src/node-execution-context.js";
 
+const NODE_TOKEN = "cwnt_v1.test.signature";
+
+beforeEach(() => {
+  vi.stubEnv("CANVASTEKK_DEV_MODE", "false");
+  vi.stubEnv("CWE_API_BASE_URL", "http://engine.example");
+  vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init: RequestInit) => {
+    return Response.json(init.body === JSON.stringify({ token: NODE_TOKEN })
+      ? { valid: true, run_id: "r1", node_id: "n1", exp: 9_999_999_999 }
+      : { valid: false });
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
 class TestNode extends WorkflowNodeBase {
-  manifest: WorkflowNodeManifest = {
-    slug: "bootstrap-test-node",
-    version: "1.0.0",
-    name: "Bootstrap Test Node",
-    description: "Parity test node",
-    input_schema: {
-      type: "object",
-      properties: { message: { type: "string" } },
-    },
-    output_schema: {
-      type: "object",
-      properties: { result: { type: "string" } },
-    },
-  };
+  constructor() {
+    super();
+    Object.defineProperty(this, "manifest", {
+      value: WorkflowNodeManifestSchema.parse({
+        slug: "bootstrap-test-node",
+        version: "1.0.0",
+        name: "Bootstrap Test Node",
+        description: "Parity test node",
+        input_schema: {
+          type: "object",
+          properties: { message: { type: "string" } },
+        },
+        output_schema: {
+          type: "object",
+          properties: { result: { type: "string" } },
+        },
+      }),
+    });
+  }
 
   execute(inputs: Record<string, unknown>, _context: NodeExecutionContext): Record<string, unknown> {
     return { result: `echo: ${inputs.message ?? ""}` };
@@ -28,35 +51,35 @@ class TestNode extends WorkflowNodeBase {
 }
 
 describe("createAuthedWorkflowNodeApp", () => {
-  it("fails closed central-only by default (legacy key INERT)", async () => {
-    process.env.BOOTSTRAP_TEST_KEY = "static-key-1";
-    delete process.env.CWE_API_BASE_URL;
+  it("fails closed when the verify endpoint is not configured", async () => {
+    vi.stubEnv("CWE_API_BASE_URL", undefined);
     const app = createAuthedWorkflowNodeApp(new TestNode());
     const res = await request(app)
       .post("/execute")
       .set("X-API-Key", "static-key-1")
       .send({ run_id: "r1", node_id: "n1", inputs: { message: "hi" } });
-    // No CWE_API_BASE_URL -> verify unconfigured; legacy leg is INERT (legacyKeyEnvVar=null).
-    expect([401, 503]).toContain(res.status);
+    expect(res.status).toBe(401);
   });
 
-  it("keeps the legacy static-key leg live when legacyKeyEnvVar is set", async () => {
-    process.env.BOOTSTRAP_TEST_KEY = "static-key-1";
-    delete process.env.CWE_API_BASE_URL;
+  it("rejects the static key even when legacyKeyEnvVar is set", async () => {
+    vi.stubEnv("BOOTSTRAP_TEST_KEY", "static-key-1");
+    const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
     const app = createAuthedWorkflowNodeApp(new TestNode(), { legacyKeyEnvVar: "BOOTSTRAP_TEST_KEY" });
     const res = await request(app)
       .post("/execute")
       .set("X-API-Key", "static-key-1")
       .send({ run_id: "r1", node_id: "n1", inputs: { message: "hi" } });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(401);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("legacyKeyEnvVar is deprecated and ignored"),
+      "DeprecationWarning",
+      expect.any(Function),
+    );
   });
 
   it("APPENDS auth to caller-supplied dependencies (never drops them)", async () => {
-    process.env.BOOTSTRAP_TEST_KEY = "static-key-1";
-    delete process.env.CWE_API_BASE_URL;
     const seen: string[] = [];
     const app = createAuthedWorkflowNodeApp(new TestNode(), {
-      legacyKeyEnvVar: "BOOTSTRAP_TEST_KEY",
       dependencies: [
         (_req, _res, next) => {
           seen.push("caller-dep");
@@ -66,7 +89,7 @@ describe("createAuthedWorkflowNodeApp", () => {
     });
     const res = await request(app)
       .post("/execute")
-      .set("X-API-Key", "static-key-1")
+      .set("X-API-Key", NODE_TOKEN)
       .send({ run_id: "r1", node_id: "n1", inputs: { message: "hi" } });
     expect(res.status).toBe(200);
     expect(seen).toEqual(["caller-dep"]); // caller middleware ran alongside auth
@@ -81,13 +104,11 @@ describe("createAuthedWorkflowNodeApp", () => {
 
 describe("mountWorkflowNode", () => {
   it("dual-purpose: root routes open, node sub-app behind central auth", async () => {
-    process.env.BOOTSTRAP_TEST_KEY = "static-key-1";
-    delete process.env.CWE_API_BASE_URL;
     const root = express();
     root.get("/ping", (_req, res) => {
       res.json({ ping: "pong" });
     });
-    mountWorkflowNode(root, new TestNode(), { legacyKeyEnvVar: "BOOTSTRAP_TEST_KEY" });
+    mountWorkflowNode(root, new TestNode());
 
     expect((await request(root).get("/ping")).status).toBe(200);
 
@@ -98,18 +119,17 @@ describe("mountWorkflowNode", () => {
 
     const ok = await request(root)
       .post("/node/execute")
-      .set("X-API-Key", "static-key-1")
+      .set("X-API-Key", NODE_TOKEN)
       .send({ run_id: "r1", node_id: "n1", inputs: { message: "hi" } });
     expect(ok.status).toBe(200);
   });
 
   it("honors a custom prefix", async () => {
-    process.env.BOOTSTRAP_TEST_KEY = "static-key-1";
     const root = express();
-    mountWorkflowNode(root, new TestNode(), { prefix: "/cw", legacyKeyEnvVar: "BOOTSTRAP_TEST_KEY" });
+    mountWorkflowNode(root, new TestNode(), { prefix: "/cw" });
     const ok = await request(root)
       .post("/cw/execute")
-      .set("X-API-Key", "static-key-1")
+      .set("X-API-Key", NODE_TOKEN)
       .send({ run_id: "r1", node_id: "n1", inputs: { message: "hi" } });
     expect(ok.status).toBe(200);
   });

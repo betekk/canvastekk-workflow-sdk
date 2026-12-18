@@ -609,33 +609,22 @@ manifest = WorkflowNodeManifest(
 )
 ```
 
-### Auth Shorthand
-
-`create_workflow_node_app` accepts an `auth` keyword for one-line DA-1890 adoption:
-
-```python
-app = create_workflow_node_app(node, auth="api-key")  # reads CANVASTEKK_API_KEY
-```
-
-### Central Token Auth (org production mode, v0.54.0)
+### Central Token Auth
 
 Org nodes authenticate engine calls with run-scoped tokens verified by the
-engine — nodes hold no platform credential (`docs/NODE-TOKEN-CONTRACT.md`):
+engine. Nodes hold no platform credential:
 
 ```python
 from canvastekk_workflow_sdk.auth import NodeAuth
 
-# Dual-accept transition (default): legacy static key still honored;
-# the legacy leg goes inert when CANVASTEKK_API_KEY is unset.
-app = create_workflow_node_app(node, auth=NodeAuth.central())          # reads CWE_API_BASE_URL
-
-# Central-only (steady state / post-purge):
-app = create_workflow_node_app(node, auth=NodeAuth.central(legacy_key_env_var=None))
+app = create_workflow_node_app(node, auth=NodeAuth.central())  # reads CWE_API_BASE_URL
 ```
 
-Verdicts are cached ~60s, bounded by token expiry; the validator fails
-closed (unreachable engine → 503, never fail-open). `NodeAuth.api_key()`
-remains the documented mode for local dev, CI fixtures, and tests.
+Verdicts are cached for up to 60 seconds, bounded by token expiry. If the
+verifier is unreachable, the node returns 503. The deprecated
+`legacy_key_env_var` option is ignored. For authenticated image checks
+without external network access, point `CWE_API_BASE_URL` at a
+[loopback verifier](docs/NODE-TOKEN-CONTRACT.md#offline-authenticated-probes).
 
 ### Output Upload Retry
 
@@ -742,7 +731,7 @@ Auth environment variables are only read when the corresponding `NodeAuth` backe
 
 | Variable | Auth Layer | Description |
 |----------|-----------|-------------|
-| `CANVASTEKK_API_KEY` | API Key (`NodeAuth.api_key()`) | Shared secret validated against the `X-API-Key` request header. |
+| `CWE_API_BASE_URL` | Central (`NodeAuth.central()`) | Base URL of the node-token verifier. |
 | `CANVASTEKK_JWT_SECRET` | JWT / HMAC (`NodeAuth.jwt()`) | Signing secret for HS256 JWT token validation. Requires `PyJWT` package. |
 | `CANVASTEKK_KEYCLOAK_SERVER_URL` | Keycloak (`NodeAuth.keycloak()`) | Keycloak base URL (e.g., `https://keycloak.example.com`). Requires `PyJWT` + `cryptography`. |
 | `CANVASTEKK_KEYCLOAK_REALM` | Keycloak | Keycloak realm name. |
