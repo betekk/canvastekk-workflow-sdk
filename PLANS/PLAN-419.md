@@ -69,17 +69,17 @@ before the release (none changes a released file).
 
 ## Acceptance Criteria
 
-- [ ] `point_cloud_check.check` 3.0.0 exists in `schemas/`, the Python package data and the TypeScript embed, byte-identical or deep-equal to the canonical file; drift tests cover it.
-- [ ] The required core is exactly: top level `check`, `files`; `check` `id`, `label`, `short_label`, `scalar_field`, `unit`; `files[]` `role`, `check_id`, `file_name`, `format` (`las | laz | copc`); `measurements[]` `check`, `subject_id`, `kind`, `points`, `max_abs_mm`; summary `check_id`, `label`, `short_label`, `scalar_field`.
-- [ ] Extra keys are allowed at every level; a field the schema defines keeps its type and enum when present.
-- [ ] No statistic is defined anywhere: no mean, std, rms, p50, p95 or histogram, and no file-level max, max_abs, p95, `points_*`, pass rate, coverage or count.
-- [ ] `actual` equals `max_abs_mm` when present, refused at `measurements/<i>/actual` otherwise.
-- [ ] A body with only the required core validates; a body with extra keys validates; a body without `files`, a measurement without `points` or `max_abs_mm`, and a `format` outside the enum fail, at the same path in Python and TypeScript.
-- [ ] Examples ship for Absolute Deviation on surfaces, Scan-to-IFC and Ruler Gap, with shared accept and refuse vectors both stacks run.
-- [ ] 2.0.0 and 2.1.0 files are byte-identical to `origin/dev`, and their tests are unchanged apart from the version-list assertions that must name the new version (two rewritten lines) and additions.
-- [ ] The validators' default version stays 2.0.0 (the 2.1.0 precedent).
-- [ ] Docs name 3.0.0: `docs/RESULT-FILE.md`, `schemas/result-body/README.md`, both package READMEs and the root README.
-- [ ] The full exit gate is green on the final tree (lint, typecheck, both full suites, build, pack smoke).
+- [x] `point_cloud_check.check` 3.0.0 exists in `schemas/`, the Python package data and the TypeScript embed, byte-identical or deep-equal to the canonical file; drift tests cover it.
+- [x] The required core is exactly: top level `check`, `files`; `check` `id`, `label`, `short_label`, `scalar_field`, `unit`; `files[]` `role`, `check_id`, `file_name`, `format` (`las | laz | copc`); `measurements[]` `check`, `subject_id`, `kind`, `points`, `max_abs_mm`; summary `check_id`, `label`, `short_label`, `scalar_field`.
+- [x] Extra keys are allowed at every level; a field the schema defines keeps its type and enum when present.
+- [x] No statistic is defined anywhere: no mean, std, rms, p50, p95 or histogram, and no file-level max, max_abs, p95, `points_*`, pass rate, coverage or count.
+- [x] `actual` equals `max_abs_mm` when present, refused at `measurements/<i>/actual` otherwise.
+- [x] A body with only the required core validates; a body with extra keys validates; a body without `files`, a measurement without `points` or `max_abs_mm`, and a `format` outside the enum fail, at the same path in Python and TypeScript.
+- [x] Examples ship for Absolute Deviation on surfaces, Scan-to-IFC and Ruler Gap, with shared accept and refuse vectors both stacks run.
+- [x] 2.0.0 and 2.1.0 files are byte-identical to `origin/dev`, and their tests are unchanged apart from the version-list assertions that must name the new version (two rewritten lines) and additions.
+- [x] The validators' default version stays 2.0.0 (the 2.1.0 precedent).
+- [x] Docs name 3.0.0: `docs/RESULT-FILE.md`, `schemas/result-body/README.md`, both package READMEs and the root README.
+- [x] The full exit gate is green on the final tree (lint, typecheck, both full suites, build, pack smoke).
 
 ## Post-merge actions (orchestrator, not executor)
 
@@ -172,10 +172,11 @@ Who reads these schemas today, and what this change does to each:
 
 ### Phase 3: Exit gate
 
-- [ ] **3.1** Run the full exit gate on the final tree for both languages, the commands CI runs: Python `ruff check canvastekk_workflow_sdk/ tests/ scripts/` and the whole pytest suite; TypeScript `npx tsc --noEmit`, `npm run lint`, `npx vitest run`, `npm run build` and `bash scripts/pack-test.sh`; the strict per-file typecheck `AGENTS.md` R4 requires for an edited `tests/*.test.ts`; the skill-mirror guard `diff -r .agents/skills python/canvastekk_workflow_sdk/data/skills`.
+- [x] **3.1** Run the full exit gate on the final tree for both languages, the commands CI runs: Python `ruff check canvastekk_workflow_sdk/ tests/ scripts/` and the whole pytest suite; TypeScript `npx tsc --noEmit`, `npm run lint`, `npx vitest run`, `npm run build` and `bash scripts/pack-test.sh`; the strict per-file typecheck `AGENTS.md` R4 requires for an edited `tests/*.test.ts`; the skill-mirror guard `diff -r .agents/skills python/canvastekk_workflow_sdk/data/skills`.
     — **Why:** a schema version ships in the wheel and the npm tarball; the packaging check proves the new files reach both.
     — **Done when:** every command exits 0 and the memo line is appended to `## Trace`.
     — **Consumers affected:** none.
+    — **Done:** Ran every CI command for both languages on the final tree, in CI order, plus the R4 per-file check, the skill-mirror guard and two packaging checks: Python 2,737 passed and the wheel carries the 13 files byte-identical; TypeScript 1,720 passed and 1 skipped as in CI, with the build and the pack smoke green; files: none (verification only); fixes: none.
 - [x] **3.2** Prove the released files are untouched: `git diff --stat origin/dev -- '*2.0.0*' '*2.1.0*' '*bodies.json' '*bodies-2.1.0.json'` prints nothing, and `git diff origin/dev -- python/tests/test_point_cloud_check.py typescript/tests/point-cloud-check.test.ts` shows only additions plus the version-list assertions.
     — **Why:** stored 2.x results must stay valid, and the ticket's criterion says their tests stay unchanged.
     — **Done when:** the first command's output is empty and the second shows no deleted or rewritten 2.x assertion.
@@ -206,4 +207,13 @@ LOG Commit order: after the RED run the new tests and vectors were parked outsid
 LOG Light gate on the validator commit's tree: Python `ruff check canvastekk_workflow_sdk/ tests/ scripts/` clean and the point-cloud and parity files at 61 passed; TypeScript `npx tsc --noEmit`, `npm run lint`, `tests/point-cloud-check.test.ts` at 39 passed and the R4 strict per-file check at 0 diagnostics. A Node check against the transpiled module showed the embed deep-equal to `schemas/.../3.0.0.json`, versions `2.0.0, 2.1.0, 3.0.0`, default `2.0.0`, and a differing `actual` refused at `measurements/0/actual`.
 LOG GREEN 1.1: with the schema and validators in place, the same three files as the RED run (sha256 `4f711fb9…`, `0ddfbf00…`, `a06c6627…`) give 78 passed in Python (`tests/test_point_cloud_check.py`, `tests/test_parity.py`) and 59 passed in Vitest.
 LOG Fix-on-fail 1 of 3 on 1.1: the first GREEN run had one Python failure, the not-additive assertion. The cause is pre-existing and outside this change: when two required keys are missing on one object, `jsonschema` reports one `required` error and the Python validator names the first missing key in schema order (`points`), while Ajv with `allErrors` reports one error per missing key and the TypeScript sort names the alphabetically first path (`max_abs_mm`). Both refuse the body. No shared vector can meet it (each case changes one thing; all 26 body paths and 8 summary outcomes agreed), so the assertion now names the pair. No validator changed.
+LOG First full run, on `fb47c37` at host load 14 to 23: every CI command green, with two lines to account for. `poetry build` exited 1 there because my gate script had run it as `poetry run poetry build`; run directly it builds the wheel. Vitest reported 1,720 passed and no skip, because the baseline's build had left `dist/` in place and `tests/workflow-inputs-browser.test.ts:305` skips itself without those files; rerun without `dist/`, as in CI, it gave 1,719 passed and 1 skipped.
+LOG Step 3.2 then restored three inventory lines that were not version-list assertions, so the gate was run again on the final tree.
+LOG The host's one-minute load reached 84 on 24 cores before the second run, from other sessions. Per `docs/runbooks.md` the gate waited for it to fall below 50 (460 s) and ran at 26 to 47; no timeout was raised and no test was rerun.
+LOG `ruff format --check` is not a gate in this repository (`docs/runbooks.md`). On the three changed Python files it names only the lines it already names on `origin/dev`: the lines it would rewrite are identical before and after this change (19 in `point_cloud_check.py`, 17 in `test_point_cloud_check.py`, 0 in `test_parity.py`), so the change adds no format hunk.
 
+Python: Ruff, Poetry build (the wheel carries all 13 `point_cloud_check.check` files byte-identical to `schemas/`), full pytest with coverage (2,737 passed). TypeScript: ESLint, source and fixture typechecks, the strict per-file point-cloud test typecheck, full Vitest with coverage in CI's order, before the build (1,720 passed, 1 skipped as in CI), package build and isolated install smoke; `dist` carries the 3.0.0 embed and its declaration. The skill-mirror guard passes. No standalone Python type checker, commitlint or e2e is configured.
+
+GATE 63709da tier=full lint=t typecheck=t build=t unit=t e2e=n.a
+
+The memo commit adds only this verification record to the tested tree.
