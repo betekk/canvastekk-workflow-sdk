@@ -31,6 +31,7 @@ from typing import Any
 
 import canvastekk_workflow_sdk
 from canvastekk_workflow_sdk import NodeExecutionContext, WorkflowNodeBase, WorkflowNodeManifest
+from canvastekk_workflow_sdk.bootstrap import create_authed_workflow_node_app
 from canvastekk_workflow_sdk.workflow_node_app import create_workflow_node_app
 from canvastekk_workflow_sdk.workflow_node_manifest import (
     WorkflowNodeContractCapabilities,
@@ -160,11 +161,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="release-verify synthetic Python node")
     parser.add_argument("--port-file", required=True)
     parser.add_argument("--kind", required=True, choices=KINDS)
-    parser.add_argument("--auth", choices=["api-key", "none"], default="none")
+    parser.add_argument("--auth", choices=["central", "none"], default="none")
     args = parser.parse_args()
 
     node = build_node(args.kind)
-    app = create_workflow_node_app(node, **({"auth": "api-key"} if args.auth == "api-key" else {}))
+    app = create_authed_workflow_node_app(node) if args.auth == "central" else create_workflow_node_app(node)
 
     import uvicorn
 

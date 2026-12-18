@@ -302,9 +302,9 @@ class TestExpectationEvaluator:
 
     def test_request_templating(self) -> None:
         case = _case(_suite(), "auth-wrong-key")
-        request = cf.build_request(case, {"SYNTH_API_KEY": "k-1"})
+        request = cf.build_request(case, {"SYNTH_NODE_TOKEN": "node-token"})
         assert request["headers"]["x-api-key"] == "rv-wrong-key"
-        guarded = cf.build_request(_case(_suite(), "auth-missing-key"), {"SYNTH_API_KEY": "k-1"})
+        guarded = cf.build_request(_case(_suite(), "auth-missing-key"), {"SYNTH_NODE_TOKEN": "node-token"})
         assert "x-api-key" not in guarded["headers"]
 
 

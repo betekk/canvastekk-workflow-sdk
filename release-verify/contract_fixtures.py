@@ -34,7 +34,7 @@ expectation; cases carrying them (or a ``known_divergence`` marker) are
 excluded from cross-language divergence detection and are reported as
 intentional language differences.
 
-Each config names its node authentication (``auth``: ``api-key`` or
+Each config names its node authentication (``auth``: ``central`` or
 ``none``); the runner passes it to the synthetic node's app factory.
 """
 
@@ -120,12 +120,12 @@ class CaseOutcome:
 
 
 def config_auth(configs: dict[str, Any], name: str) -> str:
-    """A config's node authentication, ``api-key`` or ``none``.
+    """A config's node authentication, ``central`` or ``none``.
 
-    The default keeps the two original configs as they were: ``guarded`` enables
-    the api key and any other config does not. ``load_suite`` validates the value.
+    By default, only ``guarded`` enables authentication.
+    ``load_suite`` validates the value.
     """
-    return configs[name].get("auth", "api-key" if name == "guarded" else "none")
+    return configs[name].get("auth", "central" if name == "guarded" else "none")
 
 
 def load_suite(path: Path) -> dict[str, Any]:
@@ -152,8 +152,8 @@ def load_suite(path: Path) -> dict[str, Any]:
         raise ValueError("fixture suite: configs must be a non-empty mapping")
     for name in configs:
         auth = config_auth(configs, name)
-        if auth not in ("api-key", "none"):
-            raise ValueError(f"config {name!r}: auth must be 'api-key' or 'none', found {auth!r}")
+        if auth not in ("central", "none"):
+            raise ValueError(f"config {name!r}: auth must be 'central' or 'none', found {auth!r}")
     seen: set[str] = set()
     for case in cases:
         for key in ("id", "config", "node", "request", "expect"):
@@ -211,7 +211,7 @@ def resolve_template(value: str, variables: dict[str, str]) -> str:
     """Replace ``$VAR`` placeholders in a string with runner variable values.
 
     Args:
-        value: Template string (e.g. ``"$SYNTH_API_KEY"``).
+        value: Template string (e.g. ``"$SYNTH_NODE_TOKEN"``).
         variables: Runner variable context.
 
     Returns:
@@ -246,7 +246,7 @@ def build_request(case: dict[str, Any], variables: dict[str, str]) -> dict[str, 
 
     Args:
         case: Fixture case document.
-        variables: Runner variable context ($SYNTH_API_KEY, $FILE_URL, ...).
+        variables: Runner variable context ($SYNTH_NODE_TOKEN, $FILE_URL, ...).
 
     Returns:
         A copy of the request with all placeholders resolved.

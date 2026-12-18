@@ -537,15 +537,15 @@ register_workflow_node(
     tags=["category:utility", "team:platform"],
 )
 
-# With the optional verify probe (api_key is the NODE's own auth — it
-# never authenticates the registry call)
+# With the optional verify probe, pass a token accepted by the node's
+# central verifier. The SDK forwards it as X-API-Key on the probes.
 register_workflow_node(
     node,
     registry_url="https://engine.example.com/api/workflows/nodes/",
     invoke_url="https://my-node.example.com",
     service_token="ctk_your-key-here",
     verify=True,
-    api_key="your-node-invoke-key",
+    api_key=node_run_token,
 )
 
 # Lambda-hosted node — still HTTP-contract: expose the function via its
@@ -569,7 +569,7 @@ register_workflow_node(
 | `registry_url` | `str` | Yes | Engine registry endpoint (e.g., `/api/workflows/nodes/`) |
 | `invoke_url` | `str \| None` | No | URL where the node is reachable |
 | `invoke_type` | `"http" \| "sagemaker" \| "in-process"` | No | Invocation type (default: `"http"`). `"lambda"` is rejected — not a platform surface (Function URL/gateway + `"http"` instead, [#131](https://github.com/betekk/canvastekk-workflow-sdk/issues/131)) |
-| `api_key` | `str \| None` | No | Node-invoke auth — used only by the optional `verify` probe; never authenticates the registry call |
+| `api_key` | `str \| None` | No | Credential sent as `X-API-Key` by the optional `verify` probe |
 | `service_token` | `str \| None` | Yes | Registry credential — a `ctk_` API key (`Authorization: Bearer`, validated locally) |
 | `tags` | `list[str] \| None` | No | Searchable tags for the registry |
 | `invoke_config` | `dict \| None` | No | Extra invocation parameters (e.g., Lambda region) |

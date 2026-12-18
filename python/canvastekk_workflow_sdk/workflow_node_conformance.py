@@ -84,7 +84,7 @@ def verify_node(
         base_url: Node base URL (e.g. ``http://localhost:8001``). Trailing
             slashes are stripped.
         timeout: Per-request timeout in seconds.
-        api_key: Optional API key sent as ``X-API-Key`` on every probe.
+        api_key: Optional credential sent as ``X-API-Key`` on every probe.
         dry_run: Opt in to the positive ``POST /execute`` probe. It fires
             only when the manifest ALSO declares
             ``contract.capabilities.dry_run``; otherwise it is recorded as

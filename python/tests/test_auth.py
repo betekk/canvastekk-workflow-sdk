@@ -7,8 +7,16 @@ from typing import Any
 import pytest
 from fastapi import HTTPException
 
-from canvastekk_workflow_sdk.auth import NodeAuth, _ApiKeyAuth, _is_dev_mode, _JwtAuth, _KeycloakAuth
-from canvastekk_workflow_sdk.auth.core import TekkCentralAuth, TekkNodeAuth
+from canvastekk_workflow_sdk.auth import (
+    NodeAuth,
+    TekkApiKeyAuth,
+    TekkNodeAuth,
+    _ApiKeyAuth,
+    _is_dev_mode,
+    _JwtAuth,
+    _KeycloakAuth,
+)
+from canvastekk_workflow_sdk.auth.core import TekkCentralAuth
 
 
 def _raise_import_error(message: str):
@@ -434,13 +442,29 @@ class TestNodeAuthFactory:
     """Tests for NodeAuth factory class."""
 
     def test_api_key_factory_returns_api_key_auth(self) -> None:
-        auth = NodeAuth.api_key()
+        with pytest.warns(DeprecationWarning, match=r"NodeAuth\.central\(\)") as caught:
+            auth = NodeAuth.api_key()
+        assert len(caught) == 1
+        assert caught[0].filename == __file__
         assert isinstance(auth, _ApiKeyAuth)
 
     def test_api_key_factory_with_custom_env_var(self) -> None:
-        auth = NodeAuth.api_key(key_env_var="MY_KEY")
+        with pytest.warns(DeprecationWarning, match=r"NodeAuth\.central\(\)"):
+            auth = NodeAuth.api_key(key_env_var="MY_KEY")
         assert isinstance(auth, _ApiKeyAuth)
         assert auth._key_env_var == "MY_KEY"
+
+    @pytest.mark.parametrize("factory", [TekkNodeAuth.api_key, TekkApiKeyAuth])
+    def test_framework_free_static_key_warns_once_and_still_works(
+        self, factory, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("CANVASTEKK_DEV_MODE", raising=False)
+        monkeypatch.setenv("MY_KEY", "test-key")
+        with pytest.warns(DeprecationWarning, match=r"TekkNodeAuth\.central\(\)") as caught:
+            auth = factory(key_env_var="MY_KEY")
+            assert auth.verify("test-key") == {"auth_mode": "api_key"}
+        assert len(caught) == 1
+        assert caught[0].filename == __file__
 
     def test_jwt_factory_returns_jwt_auth(self) -> None:
         auth = NodeAuth.jwt()
@@ -758,6 +782,7 @@ class TestTekkAuthErrorTaxonomy:
         assert str(exc) == "Token validator unavailable"
         assert exc.detail == "Token validator unavailable"
 
+    @pytest.mark.filterwarnings("ignore:.* is deprecated; use .*central:DeprecationWarning")
     def test_core_raised_errors_carry_v060_details_through_adapter(self) -> None:
         import os
 
@@ -765,7 +790,6 @@ class TestTekkAuthErrorTaxonomy:
 
         from canvastekk_workflow_sdk.auth import NodeAuth
         from canvastekk_workflow_sdk.auth.core import (
-            TekkApiKeyAuth,
             TekkAuthInvalidCredential,
             TekkAuthMissingCredential,
             TekkAuthNotConfigured,

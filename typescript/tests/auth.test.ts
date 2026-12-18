@@ -195,16 +195,31 @@ describe("TekkNodeAuth.apiKey (regression)", () => {
     delete process.env.CANVASTEKK_API_KEY;
   });
 
-  it("still accepts the configured static key", async () => {
-    const middleware = TekkNodeAuth.apiKey();
-    const res = await run(middleware, makeReq("static-key"));
-    expect(res.statusCode).toBe(0);
+  it("warns once on selection and still accepts the configured static key", async () => {
+    const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+    try {
+      const middleware = TekkNodeAuth.apiKey();
+      const res = await run(middleware, makeReq("static-key"));
+      expect(res.statusCode).toBe(0);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining("TekkNodeAuth.central()"),
+        "DeprecationWarning",
+        TekkNodeAuth.apiKey,
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("still rejects a wrong key with 401", async () => {
-    const middleware = TekkNodeAuth.apiKey();
-    const res = await run(middleware, makeReq("wrong"));
-    expect(res.statusCode).toBe(401);
+    const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+    try {
+      const middleware = TekkNodeAuth.apiKey();
+      const res = await run(middleware, makeReq("wrong"));
+      expect(res.statusCode).toBe(401);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 

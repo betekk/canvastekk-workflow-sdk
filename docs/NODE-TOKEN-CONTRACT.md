@@ -95,6 +95,10 @@ Central auth no longer accepts static keys. Drop `legacy_key_env_var`
 calls. The option is still accepted for compatibility; any non-null value
 emits `DeprecationWarning` and has no effect.
 
+The separate standalone static-key login is also deprecated. For engine
+dispatch, migrate to `NodeAuth.central()` or `create_authed_workflow_node_app`
+in Python and `TekkNodeAuth.central()` in TypeScript.
+
 ### Offline authenticated probes
 
 Keep central auth on the candidate app. Run the verifier on `127.0.0.1` in
@@ -155,12 +159,11 @@ credential invalid. Keep checks for anonymous 401 and authenticated success.
 
 ## Local development, CI, and external authors
 
-- Applications that explicitly select the separate `NodeAuth.api_key()`
-  profile, such as standalone local fixtures, retain that profile's behavior.
+- For local checks that exercise authentication, use the
+  [offline verifier](#offline-authenticated-probes).
 - `CANVASTEKK_DEV_MODE` bypasses all layers as before — never in
   production.
-- External node authors use central mode in org deployments; their own
-  deployments may choose any layer. Registration stays on per-repo `ctk_`
+- External node authors use central mode for engine dispatch. Registration stays on per-repo `ctk_`
   keys (CDS-validated) and is unaffected by this contract.
 
 ## Upgrade path (documented, deliberately not chosen)

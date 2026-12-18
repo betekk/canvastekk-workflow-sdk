@@ -78,10 +78,16 @@ function unauthorized(res: AuthResponse, detail: string): void {
 export class TekkNodeAuth {
   /**
    * Creates API key authentication middleware.
+   * @deprecated Use `TekkNodeAuth.central()` for engine-issued node tokens.
    * @param keyEnvVar - Environment variable name for API key
    * @returns Express middleware function
    */
   static apiKey(keyEnvVar = "CANVASTEKK_API_KEY"): AuthMiddleware {
+    process.emitWarning(
+      "TekkNodeAuth.apiKey() is deprecated; use TekkNodeAuth.central().",
+      "DeprecationWarning",
+      TekkNodeAuth.apiKey,
+    );
     return markAuth((req: AuthRequest, res: AuthResponse, next: AuthNext) => {
       if (isDevMode()) {
         next();

@@ -20,6 +20,11 @@ from canvastekk_workflow_sdk import (
     create_workflow_node_app,
 )
 
+pytestmark = [
+    pytest.mark.filterwarnings(r"ignore:NodeAuth\.api_key\(\) is deprecated:DeprecationWarning"),
+    pytest.mark.filterwarnings('ignore:auth="api-key" is deprecated:DeprecationWarning'),
+]
+
 
 class EchoNode(WorkflowNodeBase):
     """Simple echo node for testing."""
@@ -1069,7 +1074,10 @@ class TestCreateNodeAppAuthParam:
         """auth='api-key' rejects unauthenticated /execute and accepts the key."""
 
         monkeypatch.setenv("CANVASTEKK_API_KEY", "test-key-123")
-        app = create_workflow_node_app(EchoNode(), auth="api-key")
+        with pytest.warns(DeprecationWarning, match="create_authed_workflow_node_app") as caught:
+            app = create_workflow_node_app(EchoNode(), auth="api-key")
+        assert len(caught) == 1
+        assert caught[0].filename == __file__
         client = TestClient(app)
 
         unauthenticated = client.post("/execute", json={"run_id": "r1", "node_id": "n1", "inputs": {}})
@@ -1095,7 +1103,9 @@ class TestCreateNodeAppAuthParam:
         from canvastekk_workflow_sdk.auth import NodeAuth
 
         monkeypatch.setenv("CANVASTEKK_API_KEY", "test-key-123")
-        app = create_workflow_node_app(EchoNode(), auth=NodeAuth.api_key())
+        with pytest.warns(DeprecationWarning, match=r"NodeAuth\.api_key\(\)") as caught:
+            app = create_workflow_node_app(EchoNode(), auth=NodeAuth.api_key())
+        assert len(caught) == 1
         client = TestClient(app)
 
         with_key = client.post(

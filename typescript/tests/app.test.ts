@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import request from "supertest";
 import { createWorkflowNodeApp } from "../src/workflow-node-app.js";
 import { writeFileSync } from "node:fs";
@@ -6,6 +6,15 @@ import { WorkflowNodeBase } from "../src/workflow-node-base.js";
 import type { WorkflowNodeManifest } from "../src/workflow-node-manifest.js";
 import type { NodeExecutionContext } from "../src/node-execution-context.js";
 import { TekkNodeAuth } from "../src/auth.js";
+
+function staticKeyFixture() {
+  const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+  try {
+    return TekkNodeAuth.apiKey();
+  } finally {
+    warn.mockRestore();
+  }
+}
 
 class TestNode extends WorkflowNodeBase {
   manifest: WorkflowNodeManifest = {
@@ -203,7 +212,7 @@ describe("Auth middleware", () => {
     const node = new TestNode();
     process.env.CANVASTEKK_API_KEY = "test-secret-key";
     delete process.env.CANVASTEKK_DEV_MODE;
-    const auth = TekkNodeAuth.apiKey();
+    const auth = staticKeyFixture();
     const app = createWorkflowNodeApp(node, { dependencies: [auth] });
 
     const resp = await request(app)
@@ -217,7 +226,7 @@ describe("Auth middleware", () => {
     const node = new TestNode();
     process.env.CANVASTEKK_API_KEY = "test-secret-key";
     delete process.env.CANVASTEKK_DEV_MODE;
-    const auth = TekkNodeAuth.apiKey();
+    const auth = staticKeyFixture();
     const app = createWorkflowNodeApp(node, { dependencies: [auth] });
 
     const resp = await request(app)
@@ -233,7 +242,7 @@ describe("Auth middleware", () => {
     process.env.CANVASTEKK_API_KEY = "current-key";
     process.env.CANVASTEKK_API_KEY_NEXT = "new-key";
     delete process.env.CANVASTEKK_DEV_MODE;
-    const auth = TekkNodeAuth.apiKey();
+    const auth = staticKeyFixture();
     const app = createWorkflowNodeApp(node, { dependencies: [auth] });
 
     const resp = await request(app)
@@ -250,7 +259,7 @@ describe("Auth middleware", () => {
     process.env.CANVASTEKK_API_KEY = "current-key";
     process.env.CANVASTEKK_API_KEY_NEXT = "";
     delete process.env.CANVASTEKK_DEV_MODE;
-    const auth = TekkNodeAuth.apiKey();
+    const auth = staticKeyFixture();
     const app = createWorkflowNodeApp(node, { dependencies: [auth] });
 
     const resp = await request(app)
@@ -266,7 +275,7 @@ describe("Auth middleware", () => {
     const node = new TestNode();
     process.env.CANVASTEKK_API_KEY = "test-secret-key";
     process.env.CANVASTEKK_DEV_MODE = "true";
-    const auth = TekkNodeAuth.apiKey();
+    const auth = staticKeyFixture();
     const app = createWorkflowNodeApp(node, { dependencies: [auth] });
 
     const resp = await request(app)
@@ -370,7 +379,7 @@ describe("GET /manifest null-key stripping (DA-1955)", () => {
 describe("auth middleware detection (DA-1955 review fix)", () => {
   it("tags TekkNodeAuth middleware with the detection marker", async () => {
     const { CANVASTEKK_AUTH_MARKER } = await import("../src/auth.js");
-    const mw = TekkNodeAuth.apiKey() as unknown as Record<string, unknown>;
+    const mw = staticKeyFixture() as unknown as Record<string, unknown>;
     expect(mw[CANVASTEKK_AUTH_MARKER]).toBe(true);
   });
 

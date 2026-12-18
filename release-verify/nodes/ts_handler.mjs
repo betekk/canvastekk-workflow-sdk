@@ -110,7 +110,7 @@ function parseArgs() {
     else if (args[i] === "--auth") out.auth = args[++i];
   }
   if (!out.portFile || !out.kind || !KINDS.includes(out.kind)) {
-    process.stderr.write(`usage: node ts_handler.mjs --port-file <f> --kind <${KINDS.join("|")}> [--auth api-key|none]\n`);
+    process.stderr.write(`usage: node ts_handler.mjs --port-file <f> --kind <${KINDS.join("|")}> [--auth central|none]\n`);
     process.exit(2);
   }
   return out;
@@ -120,7 +120,7 @@ const { portFile, kind, auth } = parseArgs();
 const node = new BUILDERS[kind]();
 const app = createWorkflowNodeApp(
   node,
-  auth === "api-key" ? { dependencies: [TekkNodeAuth.apiKey()] } : {},
+  auth === "central" ? { dependencies: [TekkNodeAuth.central()] } : {},
 );
 
 const server = app.listen(0, "127.0.0.1", () => {
