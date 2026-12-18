@@ -164,10 +164,11 @@ Who reads these schemas today, and what this change does to each:
 
 ### Phase 2: Documentation
 
-- [ ] **2.1** Document 3.0.0 where 2.1.0 is documented: a "Body 3.0.0" section in `docs/RESULT-FILE.md` (what is required, what is open, what is not defined, the `actual` rule, that it is not additive with 2.x, how a producer opts in) and an updated examples-and-vectors paragraph; the table row and the examples paragraph in `schemas/result-body/README.md`; the Point Cloud Checker sections of `python/README.md` and `typescript/README.md`; the root `README.md` result-body table row and the sentence that says every result body holds rows on fixed histogram bins.
+- [x] **2.1** Document 3.0.0 where 2.1.0 is documented: a "Body 3.0.0" section in `docs/RESULT-FILE.md` (what is required, what is open, what is not defined, the `actual` rule, that it is not additive with 2.x, how a producer opts in) and an updated examples-and-vectors paragraph; the table row and the examples paragraph in `schemas/result-body/README.md`; the Point Cloud Checker sections of `python/README.md` and `typescript/README.md`; the root `README.md` result-body table row and the sentence that says every result body holds rows on fixed histogram bins.
     — **Why:** downstream repositories read these pages to adopt a version (`AGENTS.md` R2: docs move with behaviour).
     — **Done when:** `git grep -n "3\.0\.0" -- README.md python/README.md typescript/README.md docs/RESULT-FILE.md schemas/result-body/README.md` hits each file, no page still says the SDK publishes only 2.0.0 and 2.1.0, and every link resolves.
     — **Consumers affected:** none (docs).
+    — **Done:** Documented 3.0.0 at every site 2.1.0 is documented: a Body 3.0.0 section (the required core, open objects, typed defined fields, no statistic, the `actual` rule, what is kept and what is dropped, how to opt in), the examples-and-vectors list, a Versioning bullet, the schemas README row and paragraph, both package READMEs with an opt-in snippet, and the root README row and sentence; the five files name 3.0.0, no page still lists only 2.0.0 and 2.1.0, and every touched link and anchor resolves; files: `docs/RESULT-FILE.md`, `schemas/result-body/README.md`, `python/README.md`, `typescript/README.md`, `README.md`; fixes: none.
 
 ### Phase 3: Exit gate
 

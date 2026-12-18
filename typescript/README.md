@@ -499,7 +499,7 @@ Write a run's result as one standard JSON file with `writeResultFile(context, ..
 
 ### Point Cloud Checker result body (#353)
 
-The SDK publishes the `point_cloud_check.check` 2.0.0 and 2.1.0 body schemas, the header `summary` definition and the shared histogram edges. The validators default to 2.0.0; pass `"2.1.0"` as the second argument for files whose header declares that version, which also supports LAZ and COPC result layers.
+The SDK publishes the `point_cloud_check.check` 2.0.0, 2.1.0 and 3.0.0 body schemas, the header `summary` definition and the shared histogram edges. The validators default to 2.0.0; pass the file's `result_schema_version` as the second argument for any other (`"2.1.0"` adds LAZ and COPC result layers, `"3.0.0"` is the minimal body below).
 
 ```ts
 import {
@@ -510,7 +510,20 @@ import {
 } from "@betekk/canvastekk-workflow-sdk";
 ```
 
-A deviation-report has no verdict and no tolerance, records `parameters.scan_file_ids` as a list and holds one `measurements[]` row per element or surface on the shared bins; the Absolute Deviation old-input path validates in the same shape. Never per-point data. Examples and vectors: [`schemas/result-body/point_cloud_check.check/`](../schemas/result-body/README.md).
+A 2.x deviation-report has no verdict and no tolerance, records `parameters.scan_file_ids` as a list and holds one `measurements[]` row per element or surface on the shared bins; the Absolute Deviation old-input path validates in the same shape. Never per-point data. Examples and vectors: [`schemas/result-body/point_cloud_check.check/`](../schemas/result-body/README.md).
+
+Body 3.0.0 (#419) is a new major, not additive with 2.x, and the shape every new check should publish: `check` and one `files[]` entry are required, a `measurements[]` row carries `points` and `max_abs_mm` on the row, every object accepts extra keys, and no statistic is defined. `actual` equals `max_abs_mm` when present; the validator refuses a differing value at `measurements/<i>/actual`. A producer opts in per call:
+
+```ts
+import {
+  POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0,
+  validatePointCloudCheckBody,
+  validatePointCloudCheckSummary,
+} from "@betekk/canvastekk-workflow-sdk";
+
+validatePointCloudCheckBody(body, POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0);
+validatePointCloudCheckSummary(summary, "3.0.0");
+```
 
 ### Contour result body (#400)
 
