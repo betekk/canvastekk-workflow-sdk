@@ -9,29 +9,24 @@ FastAPI adapter (:mod:`canvastekk_workflow_sdk.auth.fastapi`, gated behind
 the ``[fastapi]`` extra) exposes the classic ``NodeAuth`` factory and
 FastAPI-compatible backends.
 
-Layers (pick one, or none):
-    Layer 0: No auth (default) — nodes work out of the box
-    Layer 1: API key — shared secret via X-API-Key header
-    Layer 2: JWT (HMAC) — engine-signed HS256 tokens
-    Layer 3: Keycloak — RS256 JWT with JWKS (enterprise)
-
-All layers support a dev-mode bypass via the ``CANVASTEKK_DEV_MODE``
+Use central auth for engine-dispatched nodes. Authentication backends
+support a dev-mode bypass via the ``CANVASTEKK_DEV_MODE``
 environment variable.
 
-Example (FastAPI — unchanged since v0.60.0)::
+Example (FastAPI)::
 
     from fastapi import Depends
     from canvastekk_workflow_sdk.auth import NodeAuth
 
-    auth = NodeAuth.api_key()
+    auth = NodeAuth.central()
     app = create_workflow_node_app(node, dependencies=[Depends(auth)])
 
 Example (framework-free)::
 
     from canvastekk_workflow_sdk.auth.core import TekkNodeAuth
 
-    auth = TekkNodeAuth.api_key()
-    context = auth.verify(provided_api_key)
+    auth = TekkNodeAuth.central()
+    context = auth.verify(node_token)
 """
 
 from __future__ import annotations

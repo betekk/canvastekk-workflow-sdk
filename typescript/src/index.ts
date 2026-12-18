@@ -4,7 +4,7 @@
  * Provides:
  * - WorkflowNodeBase abstract class for creating workflow nodes
  * - Express app creation with createWorkflowNodeApp/createMultiWorkflowNodeApp
- * - Authentication middleware (API key, JWT, Keycloak)
+ * - Authentication middleware (central node tokens, JWT, Keycloak)
  * - Workflow builder and runner for local DAG execution
  * - Contract types for Point3D, Instance, Measurement, Plane
  * - Node registration with CanvasTEKK registry

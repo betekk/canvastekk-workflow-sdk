@@ -20,6 +20,7 @@ import re
 import shutil
 import sys
 import threading
+import warnings
 from collections.abc import Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -28,7 +29,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from pydantic import ValidationError
 
 from canvastekk_workflow_sdk._url import is_dev_mode as _is_dev_mode
-from canvastekk_workflow_sdk.auth import NodeAuth, _AuthBackend
+from canvastekk_workflow_sdk.auth import _ApiKeyAuth, _AuthBackend
 from canvastekk_workflow_sdk.exceptions import NodeExecutionError, NodeTimeoutError, get_http_status_for_error
 from canvastekk_workflow_sdk.logging import configure_logging
 from canvastekk_workflow_sdk.node_call_protocol import (
@@ -220,12 +221,10 @@ def create_workflow_node_app(
             (e.g., ``[Depends(custom_dep)]`` for custom request-scoped logic).
         extra_routes: Optional list of FastAPI APIRouter instances to mount
             on the application.
-        auth: Optional authentication for all endpoints (DA-1890 adoption):
-            ``"api-key"`` constructs the standalone ``NodeAuth.api_key()``
-            profile; any backend built by the
-            :class:`NodeAuth` factories (e.g. ``NodeAuth.api_key()``,
-            ``NodeAuth.jwt(...)``) is used directly; ``None`` (default)
-            leaves authentication unconfigured.
+        auth: Optional authentication for all endpoints. Use ``NodeAuth.central()``
+            or ``create_authed_workflow_node_app`` for engine-dispatched nodes.
+            ``None`` (default) leaves authentication unconfigured.
+            The string shorthand ``"api-key"`` is deprecated.
             When ``dependencies`` already contains an auth backend, the
             ``auth`` argument is skipped with a warning.
         **fastapi_kwargs: Additional arguments passed to FastAPI constructor
@@ -235,11 +234,10 @@ def create_workflow_node_app(
         FastAPI application instance
 
     Example:
-        node = EchoNode()
-        app = create_workflow_node_app(node, auth="api-key")
+        from canvastekk_workflow_sdk.auth import NodeAuth
 
-        # Or with a fully configured backend:
-        # app = create_workflow_node_app(node, auth=NodeAuth.jwt(secret="..."))
+        node = EchoNode()
+        app = create_workflow_node_app(node, auth=NodeAuth.central())
 
         # Run with: uvicorn handler:app --port 8001
     """
@@ -264,9 +262,14 @@ def create_workflow_node_app(
     if auth is None or isinstance(auth, _AuthBackend):
         resolved_auth = auth
     elif auth == "api-key":
-        resolved_auth = NodeAuth.api_key()
+        warnings.warn(
+            'auth="api-key" is deprecated; use create_authed_workflow_node_app or NodeAuth.central().',
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        resolved_auth = _ApiKeyAuth()
     else:
-        raise ValueError(f"Unknown auth shorthand {auth!r}. Use 'api-key', a NodeAuth backend, or None.")
+        raise ValueError(f"Unknown auth shorthand {auth!r}. Use a NodeAuth backend or None; 'api-key' is deprecated.")
 
     router_dependencies = list(dependencies) if dependencies else []
     has_auth_dependency = any(isinstance(getattr(dep, "dependency", dep), _AuthBackend) for dep in router_dependencies)
@@ -302,7 +305,7 @@ def create_workflow_node_app(
             logging.getLogger(__name__).warning(
                 "Node server starting with NO authentication configured. "
                 "Every endpoint (incl. /execute, /metrics) is unauthenticated. "
-                "Pass auth='api-key' (or a NodeAuth via create_workflow_node_app(auth=...)) "
+                "Use create_authed_workflow_node_app or pass auth=NodeAuth.central(), "
                 "or ensure the node is network-isolated."
             )
         async with node._lifespan():

@@ -12,12 +12,13 @@ Example::
     from fastapi import Depends
     from canvastekk_workflow_sdk.auth import NodeAuth
 
-    auth = NodeAuth.api_key()
+    auth = NodeAuth.central()
     app = create_workflow_node_app(node, dependencies=[Depends(auth)])
 """
 
 from __future__ import annotations
 
+import warnings
 from abc import ABC, abstractmethod
 from typing import Any
 
@@ -64,6 +65,10 @@ class _AuthBackend(ABC):
 
 class _ApiKeyAuth(TekkApiKeyAuth, _AuthBackend):
     """FastAPI face of ``TekkApiKeyAuth`` — reads ``X-API-Key``."""
+
+    def __init__(self, key_env_var: str = "CANVASTEKK_API_KEY") -> None:
+        # The public FastAPI entry point that selected this backend owns the warning.
+        self._key_env_var = key_env_var
 
     def authenticate(self, request: Request) -> dict[str, Any]:
         """Validate the ``X-API-Key`` header against the configured env var."""
@@ -121,22 +126,13 @@ class NodeAuth:
 
     Example::
 
-        # Layer 1: API key (simplest)
-        auth = NodeAuth.api_key()
-        app = create_workflow_node_app(node, dependencies=[Depends(auth)])
-
-        # Layer 2: JWT (HMAC)
-        auth = NodeAuth.jwt()
-        app = create_workflow_node_app(node, dependencies=[Depends(auth)])
-
-        # Layer 3: Keycloak (enterprise)
-        auth = NodeAuth.keycloak()
+        auth = NodeAuth.central()
         app = create_workflow_node_app(node, dependencies=[Depends(auth)])
     """
 
     @staticmethod
     def api_key(key_env_var: str = "CANVASTEKK_API_KEY") -> _ApiKeyAuth:
-        """Create an API key authentication backend.
+        """Create the deprecated static-key backend; use ``NodeAuth.central()``.
 
         Args:
             key_env_var: Environment variable name holding the expected API key.
@@ -144,6 +140,11 @@ class NodeAuth:
         Returns:
             An ``_ApiKeyAuth`` instance usable as a FastAPI dependency.
         """
+        warnings.warn(
+            "NodeAuth.api_key() is deprecated; use NodeAuth.central().",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         return _ApiKeyAuth(key_env_var=key_env_var)
 
     @staticmethod

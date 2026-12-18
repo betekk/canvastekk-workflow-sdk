@@ -149,8 +149,9 @@ via the engine-minted session. Never slice/inspect upload targets.
 **Registration** (CI/CD): `register_workflow_node(node, registry_url=…,
 invoke_url=…, invoke_type="http", service_token=…, verify=True)` — `verify`
 probes the served contract first; failures raise before anything registers.
-Exactly one of `service_token`/`api_key` for registry auth; `api_key` is also
-what the verify probes send to an api-key-guarded node.
+Provide a `ctk_` key as `service_token` for registry auth. When probing
+the node, `api_key` is the credential sent in `X-API-Key`; for central
+auth, pass a run token accepted by the node's verifier.
 
 **Env vars**: `CANVASTEKK_NODE_ENV` (`dev`/`uat`/`production` → manifest
 `mode`), `CANVASTEKK_LOG_LEVEL`, `CANVASTEKK_LOG_FORMAT`

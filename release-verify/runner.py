@@ -283,11 +283,10 @@ class _FileServer:
         self._server.server_close()
 
 
-class _CallbackReceiver:
-    """Loopback receiver recording POSTs (progress pings) for one leg run."""
+class _LegReceiver:
+    """Loopback verifier and progress callback receiver for one leg."""
 
-    def __init__(self) -> None:
-        """Record every POST path + parsed body with a timestamp."""
+    def __init__(self, node_token: str) -> None:
         self.records: list[dict[str, Any]] = []
         lock = threading.Lock()
         receiver = self
@@ -300,12 +299,23 @@ class _CallbackReceiver:
                     parsed = json.loads(raw) if raw else None
                 except json.JSONDecodeError:
                     parsed = None
-                with lock:
-                    receiver.records.append({"path": self.path, "body": parsed, "ts": time.time()})
+                if self.path == "/api/nodes/verify-token":
+                    valid = isinstance(parsed, dict) and parsed.get("token") == node_token
+                    verdict: dict[str, Any] = {"valid": valid}
+                    if valid:
+                        verdict.update(run_id="release-verify", node_id="synthetic-node", exp=int(time.time()) + 60)
+                    body = json.dumps(verdict).encode()
+                    content_type = "application/json"
+                else:
+                    with lock:
+                        receiver.records.append({"path": self.path, "body": parsed, "ts": time.time()})
+                    body = b"ok"
+                    content_type = "text/plain"
                 self.send_response(200)
-                self.send_header("content-length", "2")
+                self.send_header("content-type", content_type)
+                self.send_header("content-length", str(len(body)))
                 self.end_headers()
-                self.wfile.write(b"ok")
+                self.wfile.write(body)
 
             def log_message(self, fmt: str, *args: Any) -> None:
                 pass
@@ -451,7 +461,7 @@ def run_leg(
         asset_label: ``candidate`` or ``baseline``.
         config_name: Fixture config name.
         config_env: Resolved-on-boot config environment variables.
-        auth_flag: ``api-key`` or ``none``, the config's node authentication.
+        auth_flag: ``central`` or ``none``, the config's node authentication.
         cases: The config's fixture cases.
         boot_command: Language boot descriptor (see ``run_suite``).
         work_dir: Scratch directory for ports and logs (this leg run).
@@ -468,8 +478,13 @@ def run_leg(
 
     file_server = _FileServer(files_dir)
     file_server.start()
-    receiver = _CallbackReceiver()
+    receiver = _LegReceiver(variables["SYNTH_NODE_TOKEN"])
     receiver.start()
+    if auth_flag == "central":
+        # Older baseline packages still accept a static key in central mode.
+        env.pop("CANVASTEKK_API_KEY", None)
+        env.pop("CANVASTEKK_API_KEY_NEXT", None)
+        env["CWE_API_BASE_URL"] = receiver.base_url
     leg_vars = {
         **variables,
         "FILE_URL": f"{file_server.base_url}/synthetic-file.txt",
@@ -577,7 +592,7 @@ def run_suite(
     for case in suite["cases"]:
         cases_by_config.setdefault(case["config"], []).append(case)
 
-    variables = {"SYNTH_API_KEY": suite["context"]["synthetic_api_key"]}
+    variables = {"SYNTH_NODE_TOKEN": suite["context"]["synthetic_node_token"]}
     outcomes: dict[tuple[str, str, str], CaseOutcome] = {}
     origins: dict[str, str] = {}
     for language in ("python", "typescript"):

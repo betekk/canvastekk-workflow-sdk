@@ -4,6 +4,16 @@ Decisions with a why, newest first (`civiltekk-memory-skill`). A new entry goes
 above the previous newest; an entry a newer one replaces gets a
 `Superseded-by:` line and stays.
 
+## Credential retirements use tickets; ADR 0001 markers are for renames
+Created: 2026-12-18
+**Decision:** The [ADR 0001](adr/0001-explicit-node-naming.md) `DeprecationWarning` marker convention covers renamed API paths and symbols only. Track credential retirements in their tickets (#413, #415); the affected entry points emit runtime warnings when selected.
+**Why:** Consumer tripwires interpret the rename marker as an alias to migrate. Credential retirements change which login to use and have their own rollout and release decisions.
+
+## The SDK leaves the engine verifier URL scheme to the node deployer
+Created: 2026-12-18
+**Decision:** The SDK does not require HTTPS for `CWE_API_BASE_URL`. Deployed values are HTTPS; local verification can use a loopback or Compose service URL over HTTP (#415).
+**Why:** The URL comes from the node's own environment. Whoever sets it already controls the node. Enforcing HTTPS in the SDK would require exceptions for loopback and Compose services without changing who can set the URL.
+
 ## A contour result stores local geometry when its placement cannot be verified, and says so
 Created: 2026-12-08
 **Decision:** `point_cloud.contours` 1.0.0 records `spatial.placement` as `wgs84`, `local` or `needs_review`. Only a verified placement stores WGS84; a scan with no declared CRS is `local`; a declared CRS whose geographic placement cannot be verified is `needs_review`, and the local file stays displayable. The stored file's `crs_space` is `wgs84` exactly when the placement is verified, and the new path carries no Singapore-only guard (#400; approved in betekk/canvastekk-tracker#4451).

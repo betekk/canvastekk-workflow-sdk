@@ -1334,21 +1334,6 @@ Use `TekkNodeAuth.central()` for engine-dispatched nodes. It reads
 `legacyKeyEnvVar` option is ignored. In an offline image check, use a
 [loopback verifier](../docs/NODE-TOKEN-CONTRACT.md#offline-authenticated-probes).
 
-### Standalone API key profile
-
-```typescript
-import { TekkNodeAuth } from "canvastekk-workflow-sdk";
-
-const app = node.createApp({
-  dependencies: [TekkNodeAuth.apiKey("DEV_NODE_KEY")],
-});
-```
-
-For a standalone fixture, set the named environment variable (`DEV_NODE_KEY`
-in this example). During a rotation window, the explicitly selected profile
-also accepts the value in `<key_env_var>_NEXT` if set. This profile is separate
-from central token auth.
-
 ### JWT
 
 ```typescript

@@ -1411,7 +1411,7 @@ print(result["name"])        # dict-like access for backward compat
 | `registry_url` | `str` | Yes | Engine registry endpoint |
 | `invoke_url` | `str \| None` | No | URL where the node is reachable |
 | `invoke_type` | `InvokeType` | No | `"http"`, `"lambda"`, `"sagemaker"`, or `"in-process"` (default: `"http"`) |
-| `api_key` | `str \| None` | No | Node-invoke auth — used only by the optional `verify` probe; never authenticates the registry call |
+| `api_key` | `str \| None` | No | Credential sent as `X-API-Key` by the optional `verify` probe |
 | `service_token` | `str \| None` | Yes | Registry credential — a `ctk_` API key (`Authorization: Bearer`, validated locally) |
 | `tags` | `list[str] \| None` | No | Searchable tags for the registry |
 | `invoke_config` | `dict \| None` | No | Extra invocation parameters (e.g., Lambda region) |

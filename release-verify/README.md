@@ -10,7 +10,7 @@ This answers the question matching version numbers cannot: *what changed on the 
 2. **Downloads the baseline release assets** (wheel + published `.sha256` + tarball) and verifies the wheel checksum.
 3. **Installs each artifact into isolated environments** (throwaway venvs / npm install directories) and boots synthetic nodes **from the installed artifacts** — the boot handshake fails the leg unless the resolved SDK module lives inside the isolated install (an artifact-origin proof; a leg that would import the source tree is a false green — see [docs/decisions.md](../docs/decisions.md#a-release-verification-leg-proves-it-imported-the-installed-artifact-not-the-source-tree)).
 4. **Runs the shared fixture suite** (`fixtures/http-contract-cases.json`, 29 cases) against all four legs — 2 languages × candidate/baseline — in three configurations (each names its node `auth`):
-   - `guarded`: api-key auth enabled, production mode, SSRF URL policy enforced;
+   - `guarded`: central node-token auth with a loopback verifier, production mode, SSRF URL policy enforced;
    - `devmode`: dev mode (auth bypassed by design) so loopback `http://` file inputs download and callback progress pings flow.
    - `appversion`: the `guarded` environment with a deployer-supplied `CANVASTEKK_APP_VERSION` (#380).
 5. **Compares** (`compare.py`) and **renders the release report** (`report.py`).

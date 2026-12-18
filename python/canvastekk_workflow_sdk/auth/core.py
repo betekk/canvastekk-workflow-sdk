@@ -8,21 +8,16 @@ request object and call ``verify(<header value>)``; the FastAPI adapter
 (:mod:`canvastekk_workflow_sdk.auth.fastapi`, behind the ``[fastapi]``
 extra) maps the :class:`TekkAuthError` taxonomy to HTTP responses.
 
-Layers (pick one, or none):
-    Layer 0: No auth (default) — nodes work out of the box
-    Layer 1: API key — shared secret via X-API-Key header
-    Layer 2: JWT (HMAC) — engine-signed HS256 tokens
-    Layer 3: Keycloak — RS256 JWT with JWKS (enterprise)
-
-All layers support a dev-mode bypass via the ``CANVASTEKK_DEV_MODE``
+Use central auth for engine-dispatched nodes. Authentication backends
+support a dev-mode bypass via the ``CANVASTEKK_DEV_MODE``
 environment variable.
 
 Example (framework-free)::
 
     from canvastekk_workflow_sdk.auth.core import TekkNodeAuth
 
-    auth = TekkNodeAuth.api_key()
-    context = auth.verify(provided_api_key)  # raises TekkAuthError on reject
+    auth = TekkNodeAuth.central()
+    context = auth.verify(node_token)  # raises TekkAuthError on reject
 
 The FastAPI face remains ``NodeAuth`` (see ``canvastekk_workflow_sdk.auth``).
 """
@@ -77,8 +72,8 @@ class TekkAuthNotConfigured(TekkAuthError):
     """Authentication is required but no credential source is configured (401).
 
     Cause: the env var holding the expected secret/base URL is unset.
-    Remediation: set the documented env var (e.g. ``CANVASTEKK_API_KEY``,
-    ``CWE_API_BASE_URL``, ``CANVASTEKK_JWT_SECRET``) or disable auth.
+    Remediation: set the documented env var (e.g. ``CWE_API_BASE_URL``
+    for central auth).
     """
 
     status = 401
@@ -104,8 +99,7 @@ class TekkAuthInvalidCredential(TekkAuthError):
 
     Cause: wrong key, invalid/expired-format token, unknown signing key,
     or a definitive ``valid: false`` verdict from the engine.
-    Remediation: present a current credential; check rotation env vars
-    (``<key_env_var>_NEXT``) during key rotation.
+    Remediation: present a current credential.
     """
 
     status = 401
@@ -173,6 +167,8 @@ class TekkAuthBackend(ABC):
 class TekkApiKeyAuth(TekkAuthBackend):
     """Validate a shared ``X-API-Key`` secret (framework-free).
 
+    Deprecated: use ``TekkNodeAuth.central()`` for engine-issued tokens.
+
     The expected key is read from the environment variable specified by
     ``key_env_var`` (defaults to ``CANVASTEKK_API_KEY``). During a rotation
     window, ``<key_env_var>_NEXT`` (defaults to ``CANVASTEKK_API_KEY_NEXT``)
@@ -181,6 +177,11 @@ class TekkApiKeyAuth(TekkAuthBackend):
 
     def __init__(self, key_env_var: str = "CANVASTEKK_API_KEY") -> None:
         """Initialize the backend, remembering the env var holding the expected key."""
+        warnings.warn(
+            "TekkApiKeyAuth (including TekkNodeAuth.api_key()) is deprecated; use TekkNodeAuth.central().",
+            DeprecationWarning,
+            skip_file_prefixes=(os.path.dirname(os.path.dirname(__file__)) + os.sep,),
+        )
         self._key_env_var = key_env_var
 
     def _expected_keys(self) -> list[str]:
@@ -576,20 +577,19 @@ class TekkNodeAuth:
 
     Provides class methods that return :class:`TekkAuthBackend` instances
     whose ``verify(<header value>)`` is pure of any web framework. Hosts
-    on FastAPI should use ``NodeAuth`` (the adapter) instead — same
-    layers, ``Depends``-compatible.
+    on FastAPI should use ``NodeAuth`` for ``Depends`` compatibility.
 
     Example::
 
         from canvastekk_workflow_sdk.auth.core import TekkNodeAuth
 
-        auth = TekkNodeAuth.api_key()
-        context = auth.verify(provided_api_key)
+        auth = TekkNodeAuth.central()
+        context = auth.verify(node_token)
     """
 
     @staticmethod
     def api_key(key_env_var: str = "CANVASTEKK_API_KEY") -> TekkApiKeyAuth:
-        """Create an API key authentication backend.
+        """Create the deprecated static-key backend; use ``TekkNodeAuth.central()``.
 
         Args:
             key_env_var: Environment variable name holding the expected API key.

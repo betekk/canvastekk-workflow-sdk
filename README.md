@@ -449,7 +449,7 @@ register_workflow_node(
 | Caller | When | Credential | Where the credential comes from |
 |--------|------|------------|--------------------------------|
 | SDK verifier (registration-time probes) | `register_workflow_node(..., verify=True)` | `X-API-Key` | the `api_key` parameter you pass to `register_workflow_node` — never serialized into the registry payload |
-| Engine (execution time) | every workflow run that reaches your node | your node's auth posture (e.g. `X-API-Key`) | engine-side invocation config — delivered out-of-band (`invoke_config` at registration, or engine configuration); the registration `api_key` is NOT reused here |
+| Engine (execution time) | every workflow run that reaches your node | engine-issued run token in `X-API-Key` | minted by the engine for each dispatch and checked by the node's central auth |
 | Gateway / workflow consumers | when a workflow step targets your node | same as engine execution time | same channel |
 
 The registration `service_token` authenticates **the engine registry only** — it never travels to your node.
