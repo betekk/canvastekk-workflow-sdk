@@ -135,18 +135,20 @@ Who reads these schemas today, and what this change does to each:
     — **Why:** the owner requires the new tests to fail before the schema exists, so a green run later proves the schema and validators rather than the tests.
     — **Done when:** on a tree with the new tests and no 3.0.0 schema or validator, every new 3.0.0 case fails in both stacks and every 2.x case still passes; the commands and counts are recorded in `## Trace`.
     — **Consumers affected:** none (tests only).
-- [ ] **1.2** Add the three 3.0.0 examples to both example folders: `scan-to-ifc-3.0.0.json`, `absolute-deviation-surfaces-3.0.0.json`, `ruler-gap-3.0.0.json` (the last is the required core plus `file_id`).
+- [x] **1.2** Add the three 3.0.0 examples to both example folders: `scan-to-ifc-3.0.0.json`, `absolute-deviation-surfaces-3.0.0.json`, `ruler-gap-3.0.0.json` (the last is the required core plus `file_id`).
     — **Why:** the acceptance criteria name these three checks, and the shared vectors start from them.
     — **Done when:** each example validates at 3.0.0 in both stacks and is byte-identical in the two folders.
     — **Consumers affected:** Python and TypeScript example tests.
+    — **Done:** Wrote the three examples once per folder in the compact style of the 2.1.0 example and proved each pair byte-identical with `cmp`; all three pass the canonical 3.0.0 schema in strict Ajv; files: `schemas/result-body/point_cloud_check.check/examples/{scan-to-ifc,absolute-deviation-surfaces,ruler-gap}-3.0.0.json` and their `python/.../data/schemas` copies; fixes: none.
 - [ ] **1.3** Add `vectors/bodies-3.0.0.json` to both vector folders: `body_version: "3.0.0"`, accept cases (the three examples, COPC, core only before the layer is stored, core only without `measurements`, no optional keys, extra keys at every level, a row without `actual`, `actual` equal to `max_abs_mm`, verdict with `overall_pass`) and refuse cases (missing `files`, a row without `points`, a row without `max_abs_mm`, `format` outside the enum, `actual` differing from `max_abs_mm`, `points` not a count, a negative `max_abs_mm`, `check` without `unit`, a second file, an unknown `role`, an unknown verdict, an unknown row `kind` and row `check`, a scalar `scan_file_ids`, a column without `source`), plus summary cases. No case has a statistics field as its only subject.
     — **Why:** the vectors are the one set of accept and refuse cases both validators run, so they are the parity proof.
     — **Done when:** both stacks run the file green and agree on every path; the file lists no statistics-only case.
     — **Consumers affected:** Python and TypeScript vector tests.
-- [ ] **1.4** Add `schemas/result-body/point_cloud_check.check/3.0.0.json` and its byte-identical copy under `python/canvastekk_workflow_sdk/data/schemas/result-body/point_cloud_check.check/`, written in the 2.x file style: required exactly the owner's core, every object open, the optional fields of Defaults 5 and 6 typed, no statistics key defined, `actual`'s rule stated in the descriptions of the row and of `actual`.
+- [x] **1.4** Add `schemas/result-body/point_cloud_check.check/3.0.0.json` and its byte-identical copy under `python/canvastekk_workflow_sdk/data/schemas/result-body/point_cloud_check.check/`, written in the 2.x file style: required exactly the owner's core, every object open, the optional fields of Defaults 5 and 6 typed, no statistics key defined, `actual`'s rule stated in the descriptions of the row and of `actual`.
     — **Why:** released schemas are never edited in place (`docs/RESULT-FILE.md:548-549`), so a different shape is a new major file.
     — **Done when:** the file parses, passes `Draft7Validator.check_schema` and Ajv's strict `validateSchema`, a walk finds no `additionalProperties: false` and no statistics key under any `properties`, and `cmp` reports the two copies identical.
     — **Consumers affected:** Python data copy, TypeScript embed.
+    — **Done:** Wrote the schema in the 2.x file style: 10 object schemas, each explicitly open, and no `if`, `then`, `allOf` or `dependencies`; it parses, passes `Draft7Validator.check_schema` and Ajv's strict `validateSchema`, and `cmp` reports the wheel copy identical; files: `schemas/result-body/point_cloud_check.check/3.0.0.json` and its `python/.../data/schemas` copy; fixes: none.
 - [ ] **1.5** Register 3.0.0 in `python/canvastekk_workflow_sdk/point_cloud_check.py`: `POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0`, the versions tuple listing 2.0.0, 2.1.0 and 3.0.0, `__all__`, the module docstring; the default `POINT_CLOUD_CHECK_SCHEMA_VERSION` stays 2.0.0. `validate_point_cloud_check_body` runs the schema, then for 3.0.0 the one `actual` rule and nothing else; the 2.x rules run only for 2.x.
     — **Why:** CPCA validates published bodies through this module; a producer opts in per call and today's callers must see no change.
     — **Done when:** `load_point_cloud_check_schema("3.0.0")` returns the new file, the default call still returns 2.0.0, a 3.0.0 body with a differing `actual` is refused at `measurements/0/actual`, and every 2.x test passes unchanged.
@@ -192,4 +194,7 @@ Who reads these schemas today, and what this change does to each:
 - A reader treating an extra statistics key as checked because it validated → the docs say an undefined key is accepted and not checked.
 
 ## Trace
+
+LOG RED 1.1, tests authored before any 3.0.0 schema or validator existed: `python -m pytest tests/test_point_cloud_check.py tests/test_parity.py` gave 19 failed and 59 passed; `npx vitest run tests/point-cloud-check.test.ts` gave 20 failed and 39 passed. Every failure is a 3.0.0 case refused as `Unsupported point_cloud_check.check body version '3.0.0'`, the missing `3.0.0.json`, or one of the version-list assertions that must name the new version. Every 2.x behavioural test passed in both stacks.
+LOG Commit order: after the RED run the new tests and vectors were parked outside the tree and return in the test commit, so every commit's own tree is green and nothing red is pushed.
 
