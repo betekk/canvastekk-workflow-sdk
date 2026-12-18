@@ -102,7 +102,7 @@ describe("point_cloud_check.check embedded schema 2.0.0 (#353)", () => {
     expect(sdk.POINT_CLOUD_CHECK_SCHEMA).toBe("point_cloud_check.check");
     expect(sdk.POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0).toBe(POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0);
     expect(sdk.POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0).toBe("2.0.0");
-    expect([...POINT_CLOUD_CHECK_SCHEMA_VERSIONS]).toEqual(["2.0.0", "2.1.0"]);
+    expect([...POINT_CLOUD_CHECK_SCHEMA_VERSIONS]).toEqual(["2.0.0", "2.1.0", "3.0.0"]);
     expect(POINT_CLOUD_CHECK_SCHEMA_VERSION).toBe(POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0);
     expect(sdk.POINT_CLOUD_CHECK_SCHEMA_VERSION).toBe(POINT_CLOUD_CHECK_SCHEMA_VERSION);
     expect(sdk.POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0).toBe(POINT_CLOUD_CHECK_BODY_SCHEMA_2_0_0);

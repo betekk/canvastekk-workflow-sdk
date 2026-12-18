@@ -1,13 +1,20 @@
-"""Loader and validator for the ``point_cloud_check.check`` result body (2.0.0 and 2.1.0).
+"""Loader and validator for the ``point_cloud_check.check`` result body (2.0.0, 2.1.0 and 3.0.0).
 
-A Point Cloud Checker result file carries one body of this kind. A
-deviation-report (``check.kind`` ``deviation-report``) holds one
+A Point Cloud Checker result file carries one body of this kind. At 2.0.0 and
+2.1.0 a deviation-report (``check.kind`` ``deviation-report``) holds one
 ``measurements[]`` row per IFC element or user surface with signed deviation
 statistics on shared histogram bins, and takes no verdict and no tolerance.
 The Absolute Deviation old-input path is written in the same shape with
 ``check.kind`` ``deviation-scalar``, keeping its verdict and its 1.0.0 counts
 until that path is phased out. Never per-point data: every point lives in the
 one result layer the body's ``files[]`` describes (LAS, or LAZ/COPC in 2.1.0).
+
+3.0.0 is a new major: the minimal structure any point-cloud check can use.
+``check`` and one ``files[]`` entry are required; a ``measurements[]`` row
+carries ``points`` and ``max_abs_mm`` on the row; every object accepts extra
+keys; no statistic is defined. ``actual`` equals ``max_abs_mm`` when present,
+and the validator checks that. 3.0.0 is not additive with 2.x: a producer opts
+in per call with ``version="3.0.0"`` and the default stays 2.0.0.
 
 The SDK neither writes nor reads the file in a node. It publishes the body
 schema, the header-summary definition and the histogram edges so the
@@ -32,7 +39,12 @@ from canvastekk_workflow_sdk.surface_triangles import SurfaceSplitError, split_i
 POINT_CLOUD_CHECK_SCHEMA = "point_cloud_check.check"
 POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0 = "2.0.0"
 POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0 = "2.1.0"
-POINT_CLOUD_CHECK_SCHEMA_VERSIONS = (POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0, POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0)
+POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0 = "3.0.0"
+POINT_CLOUD_CHECK_SCHEMA_VERSIONS = (
+    POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0,
+    POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0,
+    POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0,
+)
 POINT_CLOUD_CHECK_SCHEMA_VERSION = POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0
 
 DEVIATION_REPORT_KIND = "deviation-report"
@@ -139,10 +151,12 @@ def validate_point_cloud_check_body(
 ) -> None:
     """Check a body against its schema, then the rules a schema cannot state.
 
-    The extra rules: histogram pairs rise by bin index; an element or duplicate
-    row names its element; a user-surface row carries no element identity and
-    records the vertices and triangles the SDK split gives for them; face, edge
-    and vertex point counts add up to the row's points.
+    At 3.0.0 the one extra rule is that ``actual`` equals ``max_abs_mm`` when
+    present. At 2.x the extra rules are: histogram pairs rise by bin index; an
+    element or duplicate row names its element; a user-surface row carries no
+    element identity and records the vertices and triangles the SDK split
+    gives for them; face, edge and vertex point counts add up to the row's
+    points.
 
     Raises:
         PointCloudCheckError: Naming the first problem found, by path.
@@ -150,6 +164,9 @@ def validate_point_cloud_check_body(
     errors = sorted(_validator(version).iter_errors(body), key=_error_path)
     if errors:
         raise _first_error(errors, "body")
+    if version == POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0:
+        _check_minimal_rows(body)
+        return
     if body["check"]["kind"] == DEVIATION_REPORT_KIND:
         for key in body.get("parameters", {}):
             if "tolerance" in key:
@@ -186,6 +203,13 @@ def _first_error(errors: Sequence[Any], what: str) -> PointCloudCheckError:
 
 def _refuse(path: str, message: str) -> PointCloudCheckError:
     return PointCloudCheckError(f"point_cloud_check.check body is invalid at {path}: {message}", path)
+
+
+def _check_minimal_rows(body: Mapping[str, Any]) -> None:
+    """3.0.0's one rule a schema cannot state: ``actual`` equals ``max_abs_mm`` when present."""
+    for index, row in enumerate(body.get("measurements", [])):
+        if "actual" in row and row["actual"] != row["max_abs_mm"]:
+            raise _refuse(f"measurements/{index}/actual", "actual must equal max_abs_mm")
 
 
 def _check_row(row: Mapping[str, Any], where: str) -> None:
@@ -245,6 +269,7 @@ __all__ = [
     "POINT_CLOUD_CHECK_SCHEMA_VERSIONS",
     "POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0",
     "POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0",
+    "POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0",
     "PointCloudCheckError",
     "deviation_histogram_bin_index",
     "load_point_cloud_check_schema",

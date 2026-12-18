@@ -1,5 +1,5 @@
 /**
- * `point_cloud_check.check` result body schemas 2.0.0 and 2.1.0.
+ * `point_cloud_check.check` result body schemas 2.0.0, 2.1.0 and 3.0.0.
  *
  * TypeScript mirror of the Python `point_cloud_check` module: the label, its
  * published body versions, the schemas, the shared histogram edges and the
@@ -7,14 +7,22 @@
  * `schemas/result-body/point_cloud_check.check/` (a test pins that), the way
  * `model-check-suggestion.ts` embeds its body schemas.
  *
- * A Point Cloud Checker result file carries one body of this kind. A
- * deviation-report (`check.kind` `deviation-report`) holds one `measurements[]`
- * row per IFC element or user surface with signed deviation statistics on the
- * shared histogram bins, and takes no verdict and no tolerance. The Absolute
- * Deviation old-input path is written in the same shape with `check.kind`
- * `deviation-scalar`, keeping its verdict and its 1.0.0 counts until that path
- * is phased out. Never per-point data: every point lives in the one
- * result layer the body's `files[]` describes (LAS, or LAZ/COPC in 2.1.0).
+ * A Point Cloud Checker result file carries one body of this kind. At 2.0.0
+ * and 2.1.0 a deviation-report (`check.kind` `deviation-report`) holds one
+ * `measurements[]` row per IFC element or user surface with signed deviation
+ * statistics on the shared histogram bins, and takes no verdict and no
+ * tolerance. The Absolute Deviation old-input path is written in the same
+ * shape with `check.kind` `deviation-scalar`, keeping its verdict and its
+ * 1.0.0 counts until that path is phased out. Never per-point data: every
+ * point lives in the one result layer the body's `files[]` describes (LAS, or
+ * LAZ/COPC in 2.1.0).
+ *
+ * 3.0.0 is a new major: the minimal structure any point-cloud check can use.
+ * `check` and one `files[]` entry are required; a `measurements[]` row carries
+ * `points` and `max_abs_mm` on the row; every object accepts extra keys; no
+ * statistic is defined. `actual` equals `max_abs_mm` when present, and the
+ * validator checks that. 3.0.0 is not additive with 2.x: a producer opts in
+ * per call with `"3.0.0"` and the default stays 2.0.0.
  */
 
 import AjvModule from "ajv";
@@ -32,10 +40,14 @@ export const POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0 = "2.0.0";
 /** Body version that also accepts LAZ and COPC result layers. */
 export const POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0 = "2.1.0";
 
+/** Body version 3.0.0: the minimal structure any point-cloud check can use, with no statistic defined. */
+export const POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0 = "3.0.0";
+
 /** Every body version this SDK ships. */
 export const POINT_CLOUD_CHECK_SCHEMA_VERSIONS: readonly string[] = [
   POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0,
   POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0,
+  POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0,
 ];
 
 /** The version a validator runs when none is named. New versions are opt-in. */
@@ -538,9 +550,263 @@ const bodySchema2_1_0 = {
 /** Published `point_cloud_check.check` 2.1.0 contract. */
 export const POINT_CLOUD_CHECK_BODY_SCHEMA_2_1_0: Readonly<Record<string, unknown>> = bodySchema2_1_0;
 
+const bodySchema3_0_0 = {
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:canvastekk:result-body:point_cloud_check.check:3.0.0",
+  title: "point_cloud_check.check body 3.0.0",
+  description:
+    "Body of a Point Cloud Checker result file, 3.0.0: the minimal structure any point-cloud check can use. Required: check (id, label, short_label, scalar_field, unit) and files (one result layer: role, check_id, file_name, format las, laz or copc). A measurements[] row, when the check has rows, carries check, subject_id, kind, points and max_abs_mm on the row itself; actual, when present, equals max_abs_mm (the validator checks that; a schema cannot). Every object accepts extra keys, so a check adds its own; a key this schema does not define is accepted and not checked. No statistic is defined: no mean, std, rms, p50, p95 or histogram anywhere, and no file-level max, max_abs, p95, points_*, pass rate, coverage or count. Not additive with 2.x: a 2.x body (statistics under extra, closed objects) does not validate here, and a 3.0.0 body does not validate at 2.0.0 or 2.1.0. Never per-point data stays the convention, but 3.0.0 cannot refuse a per-point array an extra key carries. The header summary is definitions.summary.",
+  type: "object",
+  required: ["check", "files"],
+  additionalProperties: true,
+  properties: {
+    check: { "$ref": "#/definitions/check" },
+    verdict: { "$ref": "#/definitions/verdict" },
+    overall_pass: { description: "True only for verdict PASS.", type: "boolean" },
+    parameters: { "$ref": "#/definitions/parameters" },
+    measurements: {
+      description: "One row per element or surface; optional. Never per point, by convention.",
+      type: "array",
+      items: { "$ref": "#/definitions/measurement" },
+    },
+    files: {
+      description:
+        "Exactly one entry: the result layer that holds the check's per-point value in its scalar_field column.",
+      type: "array",
+      minItems: 1,
+      maxItems: 1,
+      items: { "$ref": "#/definitions/file" },
+    },
+  },
+  definitions: {
+    verdict: {
+      description: "The Point Cloud Checker verdict set (1.0.0). Optional: a check that judges states it.",
+      enum: ["PASS", "FAIL", "NOT_EVALUABLE"],
+    },
+    reason: {
+      type: "object",
+      required: ["code"],
+      additionalProperties: true,
+      properties: { code: { type: "string", pattern: "^[A-Z][A-Z0-9_]*$" }, message: { type: "string" } },
+    },
+    ifc_guid: IFC_GUID,
+    source_file_id: SOURCE_FILE_ID,
+    check: {
+      description:
+        "The check this result comes from. The five required keys identify it; the rest is optional and typed when present.",
+      type: "object",
+      required: ["id", "label", "short_label", "scalar_field", "unit"],
+      additionalProperties: true,
+      properties: {
+        id: { type: "string", minLength: 1, maxLength: 64 },
+        label: { type: "string", minLength: 1 },
+        short_label: { type: "string", minLength: 1 },
+        kind: {
+          description:
+            "deviation-report: a report that measures and takes no verdict. deviation-scalar: the Absolute Deviation old-input path, judged against its tolerance. 2.x required this key; 3.0.0 does not.",
+          enum: ["deviation-report", "deviation-scalar"],
+        },
+        scalar_field: {
+          description:
+            "Name of the result layer's column that holds this check's per-point value. 2.x fixed it to deviation_mm; today's checks still write that.",
+          type: "string",
+          minLength: 1,
+          maxLength: 64,
+        },
+        unit: {
+          description: "Unit of scalar_field, for example mm. 2.x fixed it to mm.",
+          type: "string",
+          minLength: 1,
+          maxLength: 16,
+        },
+        sign: {
+          description:
+            "Which side of the reference reads positive. outward-positive: away from the IFC element. normal-positive: the side the anticlockwise user surface normal points to. The old-input path keeps its 1.0.0 text.",
+          enum: ["outward-positive", "normal-positive", "+ above reference, - below"],
+        },
+        reference: { enum: ["ifc-face", "user-surface", "design level"] },
+        color: {
+          description: "Display colour as RGB in 0..1 (1.0.0).",
+          type: "array",
+          minItems: 3,
+          maxItems: 3,
+          items: { type: "number", minimum: 0, maximum: 1 },
+        },
+      },
+    },
+    parameters: {
+      description:
+        "The inputs the result was produced with, as the check names them. The keys below keep their types; any other key is accepted and not checked.",
+      type: "object",
+      additionalProperties: true,
+      properties: {
+        scan_file_ids: {
+          description: "Stored file IDs of the scans measured, a list even for one scan.",
+          type: "array",
+          minItems: 1,
+          uniqueItems: true,
+          items: { type: "integer", minimum: 1 },
+        },
+        ifc_file_ids: {
+          description: "Stored file IDs of the IFC files (IFC reference only).",
+          type: "array",
+          minItems: 1,
+          uniqueItems: true,
+          items: { type: "integer", minimum: 1 },
+        },
+        max_search_distance_mm: {
+          description: "The search distance the node used, recorded for traceability.",
+          type: "number",
+          exclusiveMinimum: 0,
+        },
+        ruler_length_m: { type: "number", exclusiveMinimum: 0 },
+        local_tolerance_mm: { type: "number", exclusiveMinimum: 0 },
+        absolute_tolerance_mm: { type: "number", exclusiveMinimum: 0 },
+        target_z_m: { type: "number" },
+        assessment_mode: { enum: ["planar", "surface"] },
+        zone_boundary: {
+          description: "Plan corners {x, y} in metres, as drawn (old-input path).",
+          type: "array",
+          minItems: 3,
+          maxItems: 1000,
+          items: {
+            type: "object",
+            required: ["x", "y"],
+            additionalProperties: true,
+            properties: { x: { type: "number" }, y: { type: "number" } },
+          },
+        },
+      },
+    },
+    measurement: {
+      description:
+        "One row per element or surface, in the model-check vocabulary. points and max_abs_mm sit on the row; a row that could not be measured carries points 0 and max_abs_mm null. actual, when present, equals max_abs_mm: the validator refuses a differing value at measurements/<i>/actual.",
+      type: "object",
+      required: ["check", "subject_id", "kind", "points", "max_abs_mm"],
+      additionalProperties: true,
+      properties: {
+        check: {
+          description:
+            "What the row measures: element_deviation (an IFC element) or surface_deviation (a user surface); 2.x also wrote duplicate_dropped, absolute_deviation and floor_level rows.",
+          enum: ["element_deviation", "surface_deviation", "duplicate_dropped", "absolute_deviation", "floor_level"],
+        },
+        subject_id: {
+          description: "element_index as text for an IFC element; the surface name or index for a user surface.",
+          type: "string",
+          minLength: 1,
+          maxLength: 256,
+        },
+        kind: {
+          description:
+            "observation: a measured row that is shown, never judged. not_evaluable: a row that could not be measured, with reason. value: a judged row.",
+          enum: ["observation", "not_evaluable", "value"],
+        },
+        points: {
+          description: "Points measured for this row; 0 for a row that could not be measured.",
+          ...COUNT,
+        },
+        max_abs_mm: {
+          description: "Largest absolute deviation in millimetres; null when there are no points.",
+          ...NON_NEGATIVE,
+        },
+        actual: {
+          description:
+            "Equals max_abs_mm when present; the validator refuses a differing value. 2.x used the P95 of the absolute deviation here.",
+          ...NON_NEGATIVE,
+        },
+        unit: { type: "string", minLength: 1, maxLength: 16 },
+        verdict: { "$ref": "#/definitions/verdict" },
+        reason: { "$ref": "#/definitions/reason" },
+        element_name: { type: "string" },
+        element_id: { "$ref": "#/definitions/ifc_guid" },
+        element_id_type: { const: "ifc_guid" },
+        element_id_source_file: { "$ref": "#/definitions/source_file_id" },
+        area_m2: { description: "Area of the measured surface in square metres.", type: "number", minimum: 0 },
+        surface_index: {
+          description: "Index of the surface inside its element (4.x surface grouping).",
+          type: "integer",
+          minimum: 1,
+        },
+      },
+    },
+    column: {
+      description:
+        "One column of the result layer. nan_meaning (no_data in 1.0.0) says what NaN reads as, for example not measured.",
+      type: "object",
+      required: ["name", "source"],
+      additionalProperties: true,
+      properties: {
+        name: { type: "string", minLength: 1 },
+        source: { description: "scan: copied from the scan. check: added by this check.", enum: ["scan", "check"] },
+        type: { description: "Data type as stored in the LAS (1.0.0 shape).", type: "string", minLength: 1 },
+        extra_bytes: { description: "Stored as an extra-bytes dimension (1.0.0 shape).", type: "boolean" },
+        unit: { type: "string", minLength: 1 },
+        description: { type: "string" },
+        nan_meaning: { type: "string", minLength: 1 },
+        no_data: { type: "string", minLength: 1 },
+        replaced_source: {
+          description: "True when the scan already had a column of this name and the check's values replaced it.",
+          type: "boolean",
+        },
+      },
+    },
+    vlr: {
+      type: "object",
+      required: ["user_id", "record_id", "description"],
+      additionalProperties: true,
+      properties: { user_id: { type: "string" }, record_id: { type: "integer" }, description: { type: "string" } },
+    },
+    file: {
+      description:
+        "The result layer. The four required keys describe it; file_id is filled in by the publisher once the layer is stored.",
+      type: "object",
+      required: ["role", "check_id", "file_name", "format"],
+      additionalProperties: true,
+      properties: {
+        role: { enum: ["result-layer"] },
+        check_id: { type: "string", minLength: 1, maxLength: 64 },
+        file_id: {
+          description: "Stored file ID, filled in by the publisher once the layer is stored.",
+          type: "integer",
+          minimum: 1,
+        },
+        file_name: { type: "string", minLength: 1, maxLength: 255 },
+        format: { description: "COPC is LAZ 1.4 with a COPC index.", enum: ["las", "laz", "copc"] },
+        las_version: { type: "string", pattern: "^[0-9]+\\.[0-9]+$" },
+        point_format: { type: "integer", minimum: 0, maximum: 15 },
+        point_count: COUNT,
+        columns: { type: "array", minItems: 1, items: { "$ref": "#/definitions/column" } },
+        vlrs: {
+          description: "Header variable-length records copied from the scan (1.0.0 shape).",
+          type: "array",
+          items: { "$ref": "#/definitions/vlr" },
+        },
+      },
+    },
+    summary: {
+      description:
+        "The header summary of a 3.0.0 result file (flat scalars, read without a download): the check's identity and an optional verdict. No statistic is defined at file level: no max, max_abs, p95, points_*, pass rate, coverage or count. A check may add its own keys; they are accepted and not checked.",
+      type: "object",
+      required: ["check_id", "label", "short_label", "scalar_field"],
+      additionalProperties: true,
+      properties: {
+        check_id: { type: "string", minLength: 1, maxLength: 64 },
+        scalar_field: { description: "The check's scalar_field.", type: "string", minLength: 1, maxLength: 64 },
+        label: { type: "string", minLength: 1 },
+        short_label: { type: "string", minLength: 1 },
+        verdict: { "$ref": "#/definitions/verdict" },
+      },
+    },
+  },
+};
+
+/** Published `point_cloud_check.check` 3.0.0 contract. */
+export const POINT_CLOUD_CHECK_BODY_SCHEMA_3_0_0: Readonly<Record<string, unknown>> = bodySchema3_0_0;
+
 const bodySchemas = new Map<string, { definitions: Record<string, unknown> }>([
   [POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0, bodySchema],
   [POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0, bodySchema2_1_0],
+  [POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0, bodySchema3_0_0],
 ]);
 const validators = new Map<string, ValidateFunction>();
 const summaryValidators = new Map<string, ValidateFunction>();
@@ -645,16 +911,21 @@ export function validatePointCloudCheckSummary(
 /**
  * Check a body against its schema, then the rules a schema cannot state.
  *
- * The extra rules: a report takes no tolerance parameter; histogram pairs rise by bin index; an
- * element or duplicate row names its element; a user-surface row carries no element identity and
- * records the vertices and triangles the SDK split gives for them; face, edge and vertex point
- * counts add up to the row's points.
+ * At 3.0.0 the one extra rule is that `actual` equals `max_abs_mm` when present. At 2.x the extra
+ * rules are: a report takes no tolerance parameter; histogram pairs rise by bin index; an element
+ * or duplicate row names its element; a user-surface row carries no element identity and records
+ * the vertices and triangles the SDK split gives for them; face, edge and vertex point counts
+ * add up to the row's points.
  *
  * @throws {PointCloudCheckError} Naming the first problem found, by path
  */
 export function validatePointCloudCheckBody(body: unknown, version: string = POINT_CLOUD_CHECK_SCHEMA_VERSION): void {
   const validate = compiled(version);
   if (!validate(body)) throw firstError(validate, "body");
+  if (version === POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0) {
+    checkMinimalRows(body as PointCloudCheckBody3_0_0);
+    return;
+  }
   const typed = body as PointCloudCheckBody;
   if (typed.check.kind === DEVIATION_REPORT_KIND) {
     for (const key of Object.keys(typed.parameters ?? {})) {
@@ -692,6 +963,24 @@ interface PointCloudCheckBody {
   check: { kind: string };
   parameters?: Record<string, unknown>;
   measurements: Row[];
+}
+
+interface MinimalRow {
+  actual?: number | null;
+  max_abs_mm: number | null;
+}
+
+interface PointCloudCheckBody3_0_0 {
+  measurements?: MinimalRow[];
+}
+
+/** 3.0.0's one rule a schema cannot state: `actual` equals `max_abs_mm` when present. */
+function checkMinimalRows(body: PointCloudCheckBody3_0_0): void {
+  (body.measurements ?? []).forEach((row, index) => {
+    if (row.actual !== undefined && row.actual !== row.max_abs_mm) {
+      throw refuse(`measurements/${index}/actual`, "actual must equal max_abs_mm");
+    }
+  });
 }
 
 function checkHistogram(pairs: number[][], where: string): void {

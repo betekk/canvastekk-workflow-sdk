@@ -124,8 +124,9 @@ def test_2_1_0_schema_is_the_packaged_canonical_copy() -> None:
 
 def test_version_constants_name_the_published_version_and_the_unknown_is_refused() -> None:
     assert POINT_CLOUD_CHECK_SCHEMA == LABEL
-    assert POINT_CLOUD_CHECK_SCHEMA_VERSIONS == ("2.0.0", "2.1.0")
+    assert POINT_CLOUD_CHECK_SCHEMA_VERSIONS == ("2.0.0", "2.1.0", "3.0.0")
     assert point_cloud_check.POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0 == "2.1.0"
+    assert point_cloud_check.POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0 == "3.0.0"
     assert POINT_CLOUD_CHECK_SCHEMA_VERSION == POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0
     with pytest.raises(PointCloudCheckError, match="Unsupported"):
         load_point_cloud_check_schema("9.9.9")
@@ -338,6 +339,7 @@ def test_error_is_a_value_error_with_a_path_and_the_surface_is_exported() -> Non
         "POINT_CLOUD_CHECK_SCHEMA_VERSIONS",
         "POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0",
         "POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0",
+        "POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0",
         "DEVIATION_REPORT_KIND",
         "DEVIATION_SCALAR_KIND",
         "DEVIATION_HISTOGRAM_BINS_MM",
