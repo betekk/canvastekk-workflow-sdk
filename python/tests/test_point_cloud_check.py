@@ -222,15 +222,19 @@ def test_published_copy_matches_the_wheel_copy() -> None:
     required = {
         "2.0.0.json",
         "2.1.0.json",
-        "3.0.0.json",
         "vectors/bodies.json",
         "vectors/bodies-2.1.0.json",
-        "vectors/bodies-3.0.0.json",
-        *(f"examples/{name}" for name in (*EXAMPLES, RULER_GAP_EXAMPLE, *EXAMPLES_3_0_0)),
+        *(f"examples/{name}" for name in (*EXAMPLES, RULER_GAP_EXAMPLE)),
     }
     assert required <= {str(p) for p in published}
     for path in published:
         assert _canonical(str(path)) == _packaged(str(path)), path
+
+
+def test_3_0_0_files_ship_in_the_wheel_copy() -> None:
+    """The schema, the three examples and the vectors are in both folders; the test above proves them equal."""
+    published = {str(path.relative_to(CANONICAL)) for path in CANONICAL.rglob("*.json")}
+    assert {"3.0.0.json", "vectors/bodies-3.0.0.json", *(f"examples/{name}" for name in EXAMPLES_3_0_0)} <= published
 
 
 @pytest.mark.parametrize("name", EXAMPLES)

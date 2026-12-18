@@ -76,7 +76,7 @@ before the release (none changes a released file).
 - [ ] `actual` equals `max_abs_mm` when present, refused at `measurements/<i>/actual` otherwise.
 - [ ] A body with only the required core validates; a body with extra keys validates; a body without `files`, a measurement without `points` or `max_abs_mm`, and a `format` outside the enum fail, at the same path in Python and TypeScript.
 - [ ] Examples ship for Absolute Deviation on surfaces, Scan-to-IFC and Ruler Gap, with shared accept and refuse vectors both stacks run.
-- [ ] 2.0.0 and 2.1.0 files are byte-identical to `origin/dev`, and their tests are unchanged apart from the three version-list assertions that must name the new version.
+- [ ] 2.0.0 and 2.1.0 files are byte-identical to `origin/dev`, and their tests are unchanged apart from the version-list assertions that must name the new version (two rewritten lines) and additions.
 - [ ] The validators' default version stays 2.0.0 (the 2.1.0 precedent).
 - [ ] Docs name 3.0.0: `docs/RESULT-FILE.md`, `schemas/result-body/README.md`, both package READMEs and the root README.
 - [ ] The full exit gate is green on the final tree (lint, typecheck, both full suites, build, pack smoke).
@@ -176,10 +176,11 @@ Who reads these schemas today, and what this change does to each:
     — **Why:** a schema version ships in the wheel and the npm tarball; the packaging check proves the new files reach both.
     — **Done when:** every command exits 0 and the memo line is appended to `## Trace`.
     — **Consumers affected:** none.
-- [ ] **3.2** Prove the released files are untouched: `git diff --stat origin/dev -- '*2.0.0*' '*2.1.0*' '*bodies.json' '*bodies-2.1.0.json'` prints nothing, and `git diff origin/dev -- python/tests/test_point_cloud_check.py typescript/tests/point-cloud-check.test.ts` shows only additions plus the version-list assertions.
+- [x] **3.2** Prove the released files are untouched: `git diff --stat origin/dev -- '*2.0.0*' '*2.1.0*' '*bodies.json' '*bodies-2.1.0.json'` prints nothing, and `git diff origin/dev -- python/tests/test_point_cloud_check.py typescript/tests/point-cloud-check.test.ts` shows only additions plus the version-list assertions.
     — **Why:** stored 2.x results must stay valid, and the ticket's criterion says their tests stay unchanged.
     — **Done when:** the first command's output is empty and the second shows no deleted or rewritten 2.x assertion.
     — **Consumers affected:** none.
+    — **Done:** The first command prints nothing and `git diff --quiet` exits 0; all 23 tracked paths the four patterns match have the same blob at `origin/dev` and `HEAD`, and no branch commit touches them. The second command showed five rewritten pre-existing lines, three of them inventory lines rather than version-list assertions, so those three were restored and the 3.0.0 inventory moved into two new tests; the two test files now differ from `origin/dev` by the two version-list assertions and 406 added lines; files: `python/tests/test_point_cloud_check.py`, `typescript/tests/point-cloud-check.test.ts`; fixes: restored the 2.x published-copy `required` line and the 2.x vectors-inventory test to their `origin/dev` text.
 
 ## Technical Notes
 

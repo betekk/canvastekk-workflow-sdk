@@ -245,6 +245,11 @@ describe("point_cloud_check.check embedded schema 3.0.0 (#419)", () => {
 });
 
 describe("point_cloud_check.check 3.0.0 contract in TypeScript (#419)", () => {
+  it("ships the 3.0.0 vectors", () => {
+    expect(vectorFiles).toContain("bodies-3.0.0.json");
+    expect(load<Vectors>("vectors", "bodies-3.0.0.json").body_version).toBe("3.0.0");
+  });
+
   it.each(EXAMPLES_3_0_0)("accepts the example %s", (name) => {
     expect(() => validatePointCloudCheckBody(example(name), "3.0.0")).not.toThrow();
   });
@@ -391,12 +396,9 @@ describe("point_cloud_check.check examples and vectors in TypeScript", () => {
     expect(result).toMatchObject({ ok: false, path: "files/0/format" });
   });
 
-  it("ships every version of the vectors", () => {
-    expect(vectorFiles).toEqual(
-      expect.arrayContaining(["bodies.json", "bodies-2.1.0.json", "bodies-3.0.0.json"]),
-    );
+  it("ships both versions of the vectors", () => {
+    expect(vectorFiles).toEqual(expect.arrayContaining(["bodies.json", "bodies-2.1.0.json"]));
     expect(load<Vectors>("vectors", "bodies-2.1.0.json").body_version).toBe("2.1.0");
-    expect(load<Vectors>("vectors", "bodies-3.0.0.json").body_version).toBe("3.0.0");
   });
 
   describe.each(vectorFiles)("shared vectors: %s", (name) => {
