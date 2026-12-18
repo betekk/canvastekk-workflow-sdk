@@ -96,3 +96,7 @@ Installed-artifact verification against v1.25.0: 116/116 requests passed,
 including both guarded rejection cases in all four legs. The final rebuilt
 wheel differs from the verified wheel only in packaged documentation and
 the package metadata that records it.
+
+GATE cbdbb7d tier=full lint=t typecheck=t build=t unit=t e2e=n.a
+
+The memo commit adds only this verification record to the tested tree.
