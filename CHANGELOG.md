@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.26.0] - 2026-12-18
+
+### Features
+
+- **auth**: Deprecate key; probe CWE_API_BASE_URL=http://127.0.0.1:18081 (#414)
+- **auth**: Deprecate the standalone static-key node login (#417)
+
+
 ## [1.25.0] - 2026-12-17
 
 ### Features
