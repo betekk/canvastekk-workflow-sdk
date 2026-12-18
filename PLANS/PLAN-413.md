@@ -70,3 +70,12 @@ separate release-labelled PR.
 ## Trace
 
 LOG Full gate: changes touch authentication and deployment configuration.
+LOG TypeScript's output-size case timed out under host load, passed alone,
+and the unchanged full suite passed after the load dropped, per the runbook.
+GATE ee0d1b7 tier=full lint=t typecheck=t build=t unit=t e2e=n.a
+
+Python: Ruff, Poetry build, and pytest with coverage (2,717 passed).
+TypeScript: ESLint, source and test typechecks, package build and install
+smoke, and Vitest with coverage (1,700 passed). No standalone Python type
+checker or commitlint is configured. The verification memo is the only
+change after the tested commit.
