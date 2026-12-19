@@ -350,7 +350,7 @@ print(result.final_outputs)   # {"result": ...}
 print(result.output_dir)      # Path or None (auto-cleaned temp dir)
 
 # Export for engine
-spec.model_dump(mode="json")  # POSTable to /api/workflows/definitions
+spec.model_dump(mode="json")  # POSTable to /api/workflows/definitions/
 ```
 
 See [`python/README.md`](./python/) for the full workflow builder guide.
@@ -490,7 +490,7 @@ The SDK provides registry-level node definition tools and a local workflow build
 
 Node authors define `WorkflowNodeManifest`. The engine handles `WorkflowDefinitionNode` internally when building workflow definitions.
 
-The SDK's `workflow` module lets end users build, validate, and test-run complete workflow DAGs locally without the engine. `WorkflowDefinitionSpec.model_dump(mode="json")` produces JSON directly POSTable to the engine's `/api/workflows/definitions` endpoint.
+The SDK's `workflow` module lets end users build, validate, and test-run complete workflow DAGs locally without the engine. `WorkflowDefinitionSpec.model_dump(mode="json")` produces JSON directly POSTable to the engine's `/api/workflows/definitions/` endpoint (the canonical slashed path — the unslashed form is a redirect).
 
 **Versioning:** `WorkflowNodeManifest.version` is the node's semantic version string (e.g., `"1.0.0"`). The engine uses this version directly and enforces immutability — re-registering with the same version and changed data is rejected. Bump the version for any schema or metadata changes.
 
@@ -579,10 +579,17 @@ Classification rules:
 - Breaking changes with a non-MAJOR version bump — error
 - Node name mismatch — error (publish a new node instead)
 
-Breaking changes require a MAJOR version bump before registering. On uat/prod
-the engine additionally gates MAJOR bumps with schema diffs — update
-`workflow-definitions.json` and re-run
-`POST /api/internal/reseed?force_upgrade=true` to force the upgrade.
+Breaking changes require a MAJOR version bump before registering. The engine
+applies published definitions through its **Reconcile** workflow, not through
+the retired reseed endpoint. Node deploys trigger it (`nodes-deployed`); to
+run it yourself for an environment:
+
+```bash
+gh workflow run reconcile.yml -R betekk/canvastekk-workflow-engine -f environment=uat
+```
+
+It converges the definitions, restarts the engine, and verifies public
+health, the definitions and a real workflow.
 
 ### SDK Provenance & Docs Fields
 

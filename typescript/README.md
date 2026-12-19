@@ -1054,6 +1054,10 @@ console.log(result.revision_id); // "rev-abc123"
 | `serviceToken` | `string` | Yes | Registry credential — a `ctk_` API key (`Authorization: Bearer`, validated locally; #239) |
 | `tags` | `string[]` | No | Searchable tags for the registry |
 
+A redirect answer is refused, never followed: `registerWorkflowNode` rejects with a
+`WorkflowNodeRegistrationError` that carries the redirect's status and names the `Location`,
+so the credential cannot reach another scheme or host (#424).
+
 ### `exportWorkflowNodeManifest()`
 
 Export a `WorkflowNodeManifest` as a registry-compatible JSON file:

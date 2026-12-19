@@ -10,7 +10,7 @@ From ticket #424:
 
 - [x] AC1a: A test fails on `dev` first because the convergence list URL is unslashed, and passes once it is `/api/workflows/nodes/` (one request, no redirect).
 - [x] AC1b: A test fails on `dev` first because a 3xx answer is followed, and passes once it raises an error naming the Location — for the convergence list call, and by the same rule for `_delete`, `ctk register`, the two httpx registry helpers, the node-token verify and the TypeScript registry, CLI and verify calls.
-- [ ] AC2: The retired reseed route literal (the ticket's AC2 string) is left nowhere in code or README: `git grep` over the tracked tree returns nothing.
+- [x] AC2: The retired reseed route literal (the ticket's AC2 string) is left nowhere in code or README: `git grep` over the tracked tree returns nothing.
 - [ ] AC3: A release is published and its version noted on the ticket — **post-merge follow-up** (see Dependencies); not claimable before merge.
 
 ## Dependency & Consumer Map
@@ -124,20 +124,23 @@ Classified, deliberately unchanged (evidence in Technical Notes): `__main__._man
 
 ### Phase 4: Docs
 
-- [ ] **4.1** Replace the reseed instruction in `README.md` and in the `diff` command's output in `__main__.py` with the engine's **Reconcile** workflow (name, file and input verified on engine `origin/dev` `3e29e7e19`)
+- [x] **4.1** Replace the reseed instruction in `README.md` and in the `diff` command's output in `__main__.py` with the engine's **Reconcile** workflow (name, file and input verified on engine `origin/dev` `3e29e7e19`)
     — **Why:** AC2 — the engine retired the route (tracker#3995) and the `force_upgrade` gate no longer exists anywhere in its app code, so the text is wrong twice
     — **Done when:** `git grep --cached` for the ticket's AC2 string over the staged tree returns nothing (intent: the retired route is named nowhere), and `test_main.py`'s `diff` subprocess tests stay green
     — **Consumers affected:** every reader of the SDK docs; `ctk diff` users
+    — **Done:** README.md and the `diff` output name the engine's Reconcile workflow — name, file, input and the `gh workflow run` command read on engine `origin/dev` `3e29e7e19`; the sentence about a uat/prod `force_upgrade` gate went with the route, since nothing in the engine's app code implements it; fixes: none
 
-- [ ] **4.2** Slash the definitions collection path in the five doc sites (two in `README.md`, two in `python/README.md`, the `workflow_definition.py` docstring)
+- [x] **4.2** Slash the definitions collection path in the five doc sites (two in `README.md`, two in `python/README.md`, the `workflow_definition.py` docstring)
     — **Why:** the engine serves `POST /` and `GET /` on that router, so the unslashed form is a 307 — a reader copying the README would make the very call this ticket removes
     — **Done when:** `git grep --cached` on the staged tree finds the unslashed definitions-collection path nowhere (intent: documented collection URLs are canonical)
     — **Consumers affected:** readers of the docs
+    — **Done:** five doc sites slashed (two in README.md, two in python/README.md, the `workflow_definition.py` docstring); fixes: none
 
-- [ ] **4.3** Add a dated decision entry to `docs/decisions.md` ("a request that carries a credential never follows a redirect") and a rule to `AGENTS.md` naming the helper every new credentialed call must use, in both runtimes
+- [x] **4.3** Add a dated decision entry to `docs/decisions.md` ("a request that carries a credential never follows a redirect") and a rule to `AGENTS.md` naming the helper every new credentialed call must use, in both runtimes
     — **Why:** a standing rule with a reason belongs in the repo's one decision record; eleven call sites defaulted to a redirect-following client, which is the repeat signal that the rule must sit in the repository gate agents load
     — **Done when:** the entry sits above the previous newest and carries `Created: 2026-12-19`; `AGENTS.md` names both helpers
     — **Consumers affected:** future SDK maintainers and agents
+    — **Done:** decision entry at the top of docs/decisions.md and rule R7 in AGENTS.md naming both helpers; the register contract in python/README.md and typescript/README.md now states the refusal and its exit code; fixes: none
 
 ## Technical Notes
 
@@ -178,3 +181,6 @@ GATE pre-commit-tree(9606c58+phase2) tier=full lint=t(py ruff) typecheck=n.a(py 
 GATE d792b41 tier=full lint=t(py ruff) typecheck=n.a(py configures none; ts untouched) build=-(ts untouched) unit=t(py 2756 passed) e2e=n.a — the Phase 2 head of the run recorded above (its first two commits were light-gated one by one)
 LOG Phase 3: full gate — anchor: credential transport (the TypeScript registry, CLI and node-token verify calls).
 GATE pre-commit-tree(d792b41+phase3) tier=full lint=t(py ruff + ts eslint) typecheck=t(ts tsc --noEmit; R4 per-file, zero new errors) build=t(ts tsup, dts pass) unit=t(ts vitest 1733 passed; py parity 15 — no python file changed since the d792b41 full run) e2e=n.a
+GATE 8b83233 tier=full lint=t(py ruff + ts eslint) typecheck=t(ts tsc --noEmit; R4 per-file, zero new errors) build=t(ts tsup, dts pass) unit=t(ts vitest 1733 passed; py parity 15) e2e=n.a — the Phase 3 head of the run recorded above
+LOG Phase 4: light — docs and two text-only Python files (ruff; the tests that read the CLI text, 76 passed). AC2 grep over the whole tree: no hit.
+GATE pre-commit-tree(8b83233+phase4) tier=full lint=t(py ruff + ts eslint) typecheck=t(ts tsc --noEmit; R4 per-file, zero new errors) build=t(ts tsup, dts pass) unit=t(py 2756 passed; ts vitest 1733 passed) e2e=n.a — ticket exit gate

@@ -4,6 +4,12 @@ Decisions with a why, newest first (`civiltekk-memory-skill`). A new entry goes
 above the previous newest; an entry a newer one replaces gets a
 `Superseded-by:` line and stays.
 
+## A request that carries a credential never follows a redirect
+Created: 2026-12-19
+**Decision:** Every SDK request that carries a credential refuses a redirect. The urllib call sites go through `urlopen_refusing_redirects` (`_redirects.py`), the httpx call sites state `follow_redirects=False`, and the TypeScript call sites go through `fetchRefusingRedirects` (`url-policy.ts`). A redirect raises an error that names the `Location`, and engine collections are called on their canonical slashed path (#424).
+**Why:** urllib rebuilds a redirected request from the original headers, `Authorization` included. The engine answered the unslashed nodes collection with a `307` to an `http://` address, so the registry convergence check sent its `ctk_` key over one unencrypted hop on every node deploy that still runs it (the `prod` lanes of three node repos when this was fixed). Node's `fetch` strips the header on a cross-origin redirect but re-sends a POST body, so the TypeScript verify call re-sent the node token. Refusing the redirect, rather than requiring HTTPS, keeps the URL scheme the deployer's choice (the 2026-12-18 entry below) and holds for any future engine change.
+**Alternatives:** require HTTPS for engine URLs (rejected: the scheme is the deployer's choice, and HTTPS alone does not stop a redirect from being followed); allow same-origin redirects (rejected: a canonical URL never needs one, and an origin comparison is easy to get wrong); rely on each client's default (rejected: urllib and `fetch` follow, httpx does not, and nothing tested it).
+
 ## Credential retirements use tickets; ADR 0001 markers are for renames
 Created: 2026-12-18
 **Decision:** The [ADR 0001](adr/0001-explicit-node-naming.md) `DeprecationWarning` marker convention covers renamed API paths and symbols only. Track credential retirements in their tickets (#413, #415); the affected entry points emit runtime warnings when selected.

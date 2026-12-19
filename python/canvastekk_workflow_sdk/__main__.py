@@ -729,9 +729,13 @@ def _run_diff(args: list[str]) -> int:
         if result.breaking:
             print()
             print("Breaking changes require a MAJOR version bump before registering.")
-            print("On uat/prod the engine reseed additionally gates MAJOR+schema-diff upgrades")
-            print("behind force_upgrade (update workflow-definitions.json, then POST")
-            print("/api/internal/reseed?force_upgrade=true).")
+            print("The engine applies published definitions through its Reconcile workflow")
+            print("(canvastekk-workflow-engine, .github/workflows/reconcile.yml): node deploys")
+            print("trigger it, or run it for an environment:")
+            print(
+                "  gh workflow run reconcile.yml -R betekk/canvastekk-workflow-engine "
+                "-f environment=<dev|uat|beta|prod>"
+            )
 
     return 1 if (result.breaking or result.errors) else 0
 

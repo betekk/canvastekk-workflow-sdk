@@ -3,7 +3,8 @@ Workflow Models
 
 Engine-compatible Pydantic models matching the CanvasTEKK Workflow Engine's
 ``SaveWorkflowRequest.spec`` schema. ``WorkflowDefinitionSpec.model_dump(mode="json")``
-produces JSON directly POSTable to ``/api/workflows/definitions``.
+produces JSON directly POSTable to ``/api/workflows/definitions/`` (the canonical
+slashed path; the unslashed form is a redirect).
 """
 
 from __future__ import annotations
