@@ -655,9 +655,7 @@ def register_workflow_node(
     headers[auth_name] = auth_value
 
     try:
-        resp = httpx.post(
-            registry_url, json=manifest, headers=headers, timeout=timeout, follow_redirects=False
-        )
+        resp = httpx.post(registry_url, json=manifest, headers=headers, timeout=timeout, follow_redirects=False)
         resp.raise_for_status()
         response_data = resp.json()
 

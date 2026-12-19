@@ -29,39 +29,25 @@ from email.message import Message
 from typing import IO, NoReturn
 
 
-def redirect_refused_message(url: str, code: int, location: str | None) -> str:
-    """The one refusal text, shared by the urllib and the httpx call sites.
-
-    Args:
-        url: The URL that was answered with a redirect.
-        code: The 3xx status of that answer.
-        location: The ``Location`` header of that answer, if any.
-
-    Returns:
-        A message naming ``url``, ``code`` and the redirect target. It never
-        carries a credential: only the URL and the answer's own header.
-    """
-    target = location or "(no Location header)"
-    return (
-        f"redirect refused — {url} was answered HTTP {code} redirecting to {target}; "
-        "a credential is never resent across a redirect, call the canonical URL instead"
-    )
-
-
 class RedirectRefused(urllib.error.HTTPError):
     """A credentialed request was answered with a redirect; the SDK did not follow it.
 
     An :class:`urllib.error.HTTPError`, so a caller that already handles the
     engine's error statuses sees ``code`` (the 3xx) and ``url`` as if the
     redirect answer itself had been surfaced as an error — which is what
-    refusing to follow it means. ``read()`` returns the refusal text.
+    refusing to follow it means. The message names the ``Location`` and never
+    a credential; ``read()`` returns that message.
 
     Attributes:
         location: The ``Location`` header of the refused answer, or ``None``.
     """
 
-    def __init__(self, url: str, code: int, location: str | None, headers: Message | None = None) -> None:
-        message = redirect_refused_message(url, code, location)
+    def __init__(self, url: str, code: int, location: str | None, headers: Message) -> None:
+        message = (
+            f"redirect refused — {url} was answered HTTP {code} "
+            f"redirecting to {location or '(no Location header)'}; "
+            "a credential is never resent across a redirect, call the canonical URL instead"
+        )
         super().__init__(url, code, message, headers, io.BytesIO(message.encode("utf-8")))
         self.location = location
 

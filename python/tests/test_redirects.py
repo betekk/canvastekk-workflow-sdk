@@ -44,6 +44,16 @@ def test_a_redirect_without_a_location_is_refused_and_says_so(redirect_servers):
     assert "no Location header" in str(exc.value)
 
 
+def test_a_location_in_another_scheme_is_refused_like_any_other(redirect_servers):
+    redirect_servers.respond = lambda request: (307, {"Location": "file:///etc/passwd"}, b"")
+
+    with pytest.raises(RedirectRefused) as exc:
+        urlopen_refusing_redirects(_get(redirect_servers.origin_base), timeout=5)
+
+    assert exc.value.location == "file:///etc/passwd"
+    assert len(redirect_servers.origin_requests) == 1
+
+
 def test_a_non_redirect_answer_passes_through(redirect_servers):
     body = b'{"content": []}'
     redirect_servers.respond = lambda request: (200, {"Content-Type": "application/json"}, body)

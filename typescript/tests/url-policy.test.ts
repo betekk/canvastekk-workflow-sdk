@@ -250,4 +250,13 @@ describe("fetchRefusingRedirects (#424)", () => {
       globalThis.fetch = realFetch;
     }
   });
+
+  it("does not follow a redirect to another scheme either", async () => {
+    servers.respond = () => [307, { Location: "file:///etc/passwd" }, ""];
+
+    await expect(fetchRefusingRedirects(servers.originBase + PATH, { headers: {} })).rejects.toThrow();
+
+    expect(servers.originRequests).toHaveLength(1);
+    expect(servers.targetRequests).toEqual([]);
+  });
 });

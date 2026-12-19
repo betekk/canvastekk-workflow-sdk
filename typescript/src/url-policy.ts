@@ -170,37 +170,22 @@ export async function validateExternalUrl(
 }
 
 /**
- * The one refusal text, shared by every call site that refuses a redirect.
- * @param url - The URL that was answered with a redirect
- * @param status - The 3xx status of that answer
- * @param location - The `Location` header of that answer, if any
- * @returns A message naming `url`, `status` and the redirect target; it never
- *   carries a credential, only the URL and the answer's own header
- */
-export function redirectRefusedMessage(url: string, status: number, location: string | null): string {
-  const target = location ?? "(no Location header)";
-  return (
-    `redirect refused — ${url} was answered HTTP ${status} redirecting to ${target}; ` +
-    "a credential is never resent across a redirect, call the canonical URL instead"
-  );
-}
-
-/**
  * A request that carries a credential was answered with a redirect; the SDK did
- * not follow it (#424).
+ * not follow it (#424). The message names the `Location` and never a credential.
  */
 export class RedirectRefused extends Error {
-  /** The URL that was answered with the redirect. */
-  readonly url: string;
   /** The 3xx status of that answer (0 for a spec-strict opaque redirect). */
   readonly status: number;
   /** The `Location` header of that answer, or null. */
   readonly location: string | null;
 
   constructor(url: string, status: number, location: string | null) {
-    super(redirectRefusedMessage(url, status, location));
+    const target = location ?? "(no Location header)";
+    super(
+      `redirect refused — ${url} was answered HTTP ${status} redirecting to ${target}; ` +
+        "a credential is never resent across a redirect, call the canonical URL instead",
+    );
     this.name = "RedirectRefused";
-    this.url = url;
     this.status = status;
     this.location = location;
   }
