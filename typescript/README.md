@@ -697,7 +697,7 @@ const definition: WorkflowNodeManifest = {
   },
   token_cost: 0.5,
   default_retry: { max_attempts: 3, initial_delay_ms: 1000 },
-  category: "inference",
+  category: "ai",
   timeout_seconds: 60,
   styles: { icon: "Brain", color: "emerald" },
 };
@@ -709,7 +709,7 @@ Optional fields with defaults:
 |-------|---------|-------------|
 | `token_cost` | `0` | Cost per execution |
 | `default_retry` | `{ max_attempts: 1 }` | Retry policy |
-| `category` | `"utility"` | Node category (`transform`, `inference`, `utility`, `control-flow`) |
+| `category` | `"utility"` | Engine-accepted category: `control`, `utility`, `io`, `conversion`, `measurement`, `geometry`, `inspection`, `ai`, `custom`. |
 | `timeout_seconds` | `30` | Max execution time |
 | `styles` | `undefined` | Icon/color for UI |
 | `deprecation` | `undefined` | Optional `WorkflowNodeDeprecationInfo` — advisory migration signal (RFC 9745/8594). Omitted from the registry payload when unset. Distinct from the registry's `node_status`; a deprecated node stays `active` until retired. |
@@ -1304,7 +1304,7 @@ The SDK provides production-ready structured logging out of the box. Configured 
 
 | Variable | Default | Values | Description |
 |----------|---------|--------|-------------|
-| `CANVASTEKK_LOG_FORMAT` | `json` | `json`, `text` | `json` = one JSON object per line (CloudWatch/Datadog/ELK). `text` = human-readable for local dev. |
+| `CANVASTEKK_LOG_FORMAT` | `console` | `console`, `text`, `json` | `console` is human-readable; `text` is its legacy alias. `json` opts into one JSON object per line (CloudWatch/Datadog/ELK). |
 | `CANVASTEKK_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARN`, `ERROR` | SDK-wide log level. |
 
 ### Using the Logger in `execute()`
@@ -1441,7 +1441,7 @@ The variable is read on each request and trimmed; it is never validated, so a `v
 | `CANVASTEKK_OUTPUT_DIR` | `/tmp` | Base output directory |
 | `CANVASTEKK_DEV_MODE` | `false` | Enable development mode |
 | `CANVASTEKK_LOG_LEVEL` | `INFO` | Log level |
-| `CANVASTEKK_LOG_FORMAT` | `json` | Log format (`json` or `text`) |
+| `CANVASTEKK_LOG_FORMAT` | `console` | Human-readable output. `text` is a legacy alias; `json` opts into one JSON object per line. |
 
 ---
 

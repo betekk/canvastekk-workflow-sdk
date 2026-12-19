@@ -230,7 +230,7 @@ manifest = WorkflowNodeManifest(
             },
         },
     },
-    category="inference",
+    category="ai",
     timeout_seconds=120,
     styles=WorkflowNodeStyles(icon="Brain", color="purple"),
 )
@@ -356,7 +356,7 @@ manifest = WorkflowNodeManifest(
             },
         },
     },
-    category="transform",
+    category="measurement",
     timeout_seconds=60,
     styles=WorkflowNodeStyles(icon="Ruler", color="cyan"),
 )
@@ -476,7 +476,7 @@ manifest = WorkflowNodeManifest(
             },
         },
     },
-    category="inference",
+    category="geometry",
     timeout_seconds=90,
     styles=WorkflowNodeStyles(icon="Layers", color="indigo"),
 )
@@ -567,7 +567,7 @@ manifest = WorkflowNodeManifest(
             },
         },
     },
-    category="inference",
+    category="ai",
     timeout_seconds=120,
     token_cost=1.0,
     styles=WorkflowNodeStyles(icon="Cpu", color="emerald"),
@@ -844,7 +844,7 @@ manifest = WorkflowNodeManifest(
             },
         },
     },
-    category="transform",
+    category="conversion",
     timeout_seconds=60,
     styles=WorkflowNodeStyles(icon="FileOutput", color="amber"),
 )

@@ -12,9 +12,9 @@ Environment Variables:
         Accepted values: ``DEBUG``, ``INFO``, ``WARNING``, ``ERROR``, ``CRITICAL``.
 
     CANVASTEKK_LOG_FORMAT
-        Output format.  ``json`` (default) emits one JSON object per line —
-        ideal for CloudWatch Logs, Datadog, ELK.  ``text`` emits human-
-        readable lines for local development.
+        Defaults to human-readable ``console`` output.  ``text`` is a legacy
+        alias for ``console``.  Set ``json`` to opt into one JSON object per
+        line for CloudWatch Logs, Datadog, or ELK.
 
 Usage:
 
@@ -186,8 +186,9 @@ def configure_logging(
     Args:
         level: Override log level (e.g. ``logging.DEBUG``).
             Defaults to ``CANVASTEKK_LOG_LEVEL`` env var or ``INFO``.
-        fmt: Override format (``"json"`` or ``"console"``/``"text"``).
-            Defaults to ``CANVASTEKK_LOG_FORMAT`` env var or ``"console"``.
+        fmt: Override format. Defaults to ``CANVASTEKK_LOG_FORMAT`` or
+            ``"console"``. ``"text"`` is a legacy alias for ``"console"``;
+            ``"json"`` opts into one JSON object per line.
     """
     actual_level = level if level is not None else _get_env_log_level()
     if fmt is not None:

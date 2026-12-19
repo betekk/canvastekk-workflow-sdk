@@ -41,7 +41,7 @@ gating a creation; each row is a hard failure, not a style note.
 | `description` | what the node does, one or two sentences |
 | `input_schema` / `output_schema` | JSON Schema Draft 7, `type: "object"` |
 | inputs a user fills | declared with a `WorkflowInputBuilder` helper (`x-input-type`, `x-allowed`, standard keywords); `description` required; the default valid |
-| `category` | one of `transform`, `inference`, `utility`, `control-flow` |
+| `category` | Engine-accepted category: `control`, `utility`, `io`, `conversion`, `measurement`, `geometry`, `inspection`, `ai`, `custom`. |
 
 **Schema rules (file I/O is URL-based, not binary)**
 
@@ -154,8 +154,9 @@ the node, `api_key` is the credential sent in `X-API-Key`; for central
 auth, pass a run token accepted by the node's verifier.
 
 **Env vars**: `CANVASTEKK_NODE_ENV` (`dev`/`uat`/`production` → manifest
-`mode`), `CANVASTEKK_LOG_LEVEL`, `CANVASTEKK_LOG_FORMAT`
-(`console`/`json`), `CWE_API_BASE_URL` / `CANVASTEKK_JWT_SECRET` /
+`mode`), `CANVASTEKK_LOG_LEVEL`, `CANVASTEKK_LOG_FORMAT` (defaults to
+`console`; `text` is a legacy alias; `json` opts into one JSON object per
+line), `CWE_API_BASE_URL` / `CANVASTEKK_JWT_SECRET` /
 `CANVASTEKK_KEYCLOAK_*` (only when the matching auth is configured),
 `CANVASTEKK_DEV_MODE` (auth bypass — never in production).
 

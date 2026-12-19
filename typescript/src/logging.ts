@@ -107,7 +107,10 @@ function getEnvLogLevel(): LogLevel {
   return map[raw] ?? "info";
 }
 
-/** Reads CANVASTEKK_LOG_FORMAT from env, defaulting to "json". */
+/**
+ * Reads CANVASTEKK_LOG_FORMAT: "console" is the default, "text" is its legacy
+ * alias, and "json" opts into one JSON object per line.
+ */
 function getEnvLogFormat(): string {
   const raw = (process.env.CANVASTEKK_LOG_FORMAT ?? "console").toLowerCase();
   return raw === "json" ? "json" : "console";

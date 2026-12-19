@@ -6,9 +6,9 @@
 
 ## Acceptance Criteria
 
-- [ ] Both SDKs document and demonstrate the configured logging default, legacy alias and JSON opt-in.
-- [ ] The manifest descriptions, READMEs and bundled guidance match the category enum in both CLIs.
-- [ ] Full Python and TypeScript gates pass, the skill directories match byte for byte, and schema generation changes only category documentation.
+- [x] Both SDKs document and demonstrate the configured logging default, legacy alias and JSON opt-in.
+- [x] The manifest descriptions, READMEs and bundled guidance match the category enum in both CLIs.
+- [x] Full Python and TypeScript gates pass, the skill directories match byte for byte, and schema generation changes only category documentation.
 
 ## Dependency & Consumer Map
 
@@ -23,18 +23,21 @@
 
 ### Phase 1: Correct the published references
 
-- [ ] **1.1** Correct the logging format guidance across both SDKs and shared examples.
+- [x] **1.1** Correct the logging format guidance across both SDKs and shared examples.
     — **Why:** Operators need to know what startup emits and how to opt into structured logs.
     — **Done when:** Review every staged environment-variable reference and run both configured formatters with an unset value and each documented value.
     — **Consumers affected:** SDK users, node authors, packaged skill readers.
-- [ ] **1.2** Document the validator's exact category list and correct invalid documentation examples.
+    — **Done:** Staged references checked; both configured formatters emitted console for unset, `console` and `text`, and JSON for `json`; files: READMEs, logging source documentation, deployment example comment, assistant skill mirrors; fixes: none.
+- [x] **1.2** Document the validator's exact category list and correct invalid documentation examples.
     — **Why:** An author who copies a documented category should be able to register the node.
     — **Done when:** Compare both CLI enums with the staged category references and classify generated schema changes.
     — **Consumers affected:** Node authors, schema readers, and packaged skill readers.
-- [ ] **1.3** Verify both SDKs and the mirrored skills on the final tree.
+    — **Done:** Both CLI probes accepted all nine categories and rejected the three old examples; only the description changed in generated schema comparisons; files: manifest schemas, package READMEs and skill mirrors; fixes: none.
+- [x] **1.3** Verify both SDKs and the mirrored skills on the final tree.
     — **Why:** The docs publish in two places and the schema metadata feeds generated artifacts.
     — **Done when:** The recursive skill diff is empty and full package gates are green.
     — **Consumers affected:** Wheel and npm package users, installer users, and CI.
+    — **Done:** Both full suites passed, the recursive skill diff was empty, and the built wheel matched the mirrors; files: this PLAN; fixes: isolated npm pack install prefix and extended pytest command timeout.
 
 ## Technical Notes
 

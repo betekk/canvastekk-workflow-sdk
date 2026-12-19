@@ -365,7 +365,9 @@ const WorkflowNodeManifestObjectSchema = z
     output_schema: z.record(z.string(), z.unknown()),
     token_cost: z.number().min(0.0).default(0.0),
     default_retry: WorkflowNodeRetryConfigSchema.default(WorkflowNodeRetryConfigSchema.parse({})),
-    category: z.string().default("utility"),
+    category: z.string().default("utility").describe(
+      "Engine-accepted category: control, utility, io, conversion, measurement, geometry, inspection, ai, custom.",
+    ),
     timeout_seconds: z.number().int().min(1).default(30),
     hard_max_runtime_seconds: z.number().int().min(1).default(7200),
     role: WorkflowNodeRoleSchema,
