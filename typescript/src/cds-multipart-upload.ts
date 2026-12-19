@@ -8,7 +8,8 @@ import { NodeExecutionError, NodeIOError } from "./exceptions.js";
 /**
  * Multipart upload client for engine upload descriptors (DA-2886; dual
  * contract #196: legacy session or stateless capability) — TypeScript port
- * of the python SDK's `multipart.py`. Redeems an engine-provided descriptor:
+ * of the python SDK's `cds_multipart_upload.py`. Redeems an engine-provided
+ * descriptor:
  *
  *   1. Lazy initiate: POST `initiate_url` with the file size → the engine
  *      creates the S3 multipart upload and mints exactly

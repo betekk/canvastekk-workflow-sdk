@@ -1100,4 +1100,4 @@ def execute(self, inputs: dict, context: NodeExecutionContext) -> dict:
 Rules: pass targets through untouched — no string slicing, concatenation, or
 `startswith("http")` checks; no URL prefetch or persistence. The SDK
 redeems `NodeOutputUploadSession` lazily (initiate → parallel part PUTs → complete,
-resume via status; see `uploads.py` / `multipart.py`).
+resume via status; see `node_output_uploads.py` / `cds_multipart_upload.py`).
