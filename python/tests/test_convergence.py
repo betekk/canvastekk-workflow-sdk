@@ -13,13 +13,14 @@ import json
 import os
 import subprocess
 import urllib.error
-import urllib.request
 from pathlib import Path
 
 import pytest
 
+from canvastekk_workflow_sdk import workflow_node_registry_convergence as convergence
 from canvastekk_workflow_sdk.workflow_node_registry_convergence import (
     DRAIN_ROUNDS,
+    PAGE_SIZE,
     _delete,
     assert_staged,
     canonical_from_invoke_url,
@@ -202,7 +203,7 @@ class TestAuthRouting:
             captured["headers"] = dict(req.headers)
             return _FakeResponse({"content": [], "page": {}})
 
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+        monkeypatch.setattr(convergence, "urlopen_refusing_redirects", fake_urlopen)
         fetch_actives("https://cwe.example", "ctk_" + "t" * 43)
         assert captured["headers"]["Authorization"] == "Bearer " + "ctk_" + "t" * 43
 
@@ -223,15 +224,15 @@ class TestFetchActives:
             seen.append(req.full_url)
             return _FakeResponse(pages[len(seen) - 1])
 
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+        monkeypatch.setattr(convergence, "urlopen_refusing_redirects", fake_urlopen)
         actives = fetch_actives("https://cwe.example", "ctk_" + "t" * 43)
         assert [n["name"] for n in actives] == ["a-lambda", "b-lambda"]
         assert "page=0" in seen[0] and "page=1" in seen[1]
 
     def test_missing_page_fields_default_to_one_page(self, monkeypatch):
         monkeypatch.setattr(
-            urllib.request,
-            "urlopen",
+            convergence,
+            "urlopen_refusing_redirects",
             lambda req, timeout: _FakeResponse({"content": [{"name": "x"}], "page": {}}),
         )
         assert [n["name"] for n in fetch_actives("https://cwe.example", "ctk_" + "t" * 43)] == ["x"]
@@ -242,16 +243,81 @@ class TestDeleteIdempotency:
         def fake_urlopen(req, timeout):
             raise urllib.error.HTTPError(req.full_url, 404, "not found", None, io.BytesIO(b""))
 
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+        monkeypatch.setattr(convergence, "urlopen_refusing_redirects", fake_urlopen)
         _delete("https://cwe.example/api/workflows/nodes/by-name/gone", "ctk_" + "t" * 43)
 
     def test_500_raises(self, monkeypatch):
         def fake_urlopen(req, timeout):
             raise urllib.error.HTTPError(req.full_url, 500, "boom", None, io.BytesIO(b""))
 
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+        monkeypatch.setattr(convergence, "urlopen_refusing_redirects", fake_urlopen)
         with pytest.raises(urllib.error.HTTPError):
             _delete("https://cwe.example/api/workflows/nodes/by-name/x", "ctk_" + "t" * 43)
+
+
+class TestRedirectsAreRefused:
+    """#424: the engine answers an unslashed collection with a 307 to an ``http://``
+    address, and urllib follows a redirect carrying ``Authorization``. The list call
+    is canonical, and a redirect answer is refused rather than followed.
+    """
+
+    def test_lists_actives_from_the_slashed_collection_path(self, redirect_servers):
+        page = _page([{"name": "a-lambda", "invoke_url": None}], 0, 1)
+
+        def engine(request):
+            # The engine's own answer: the unslashed collection redirects to the slashed one.
+            if request.path.startswith("/api/workflows/nodes" + "?"):
+                return 307, {"Location": request.path.replace("nodes?", "nodes/?")}, b""
+            return 200, {"Content-Type": "application/json"}, json.dumps(page).encode()
+
+        redirect_servers.respond = engine
+
+        actives = fetch_actives(redirect_servers.origin_base, TOKEN)
+
+        assert [n["name"] for n in actives] == ["a-lambda"]
+        assert [r.path for r in redirect_servers.origin_requests] == [
+            f"/api/workflows/nodes/?status=active&size={PAGE_SIZE}&page=0"
+        ]
+
+    def test_a_redirect_answer_is_refused_and_the_credential_stays_home(self, redirect_servers):
+        redirect_servers.redirect(307)
+        refused: urllib.error.HTTPError | None = None
+
+        try:
+            fetch_actives(redirect_servers.origin_base, TOKEN)
+        except urllib.error.HTTPError as error:
+            refused = error
+
+        # The leak is asserted first, so a regression shows exactly what was forwarded.
+        assert [r.authorization for r in redirect_servers.target_requests] == []
+        assert len(redirect_servers.origin_requests) == 1
+        assert refused is not None, "the redirect was followed instead of refused"
+        assert refused.code == 307
+
+    def test_the_refusal_names_the_location_and_not_the_credential(self, redirect_servers):
+        from canvastekk_workflow_sdk._redirects import RedirectRefused
+
+        redirect_servers.redirect(307)
+
+        with pytest.raises(RedirectRefused) as exc:
+            fetch_actives(redirect_servers.origin_base, TOKEN)
+
+        listed = f"/api/workflows/nodes/?status=active&size={PAGE_SIZE}&page=0"
+        assert exc.value.location == redirect_servers.target_url(listed)
+        assert exc.value.location in str(exc.value)
+        assert TOKEN not in str(exc.value)
+
+    def test_delete_refuses_a_redirect_too(self, redirect_servers):
+        from canvastekk_workflow_sdk._redirects import RedirectRefused
+
+        redirect_servers.redirect(307)
+        gone = "/api/workflows/nodes/by-name/gone"
+
+        with pytest.raises(RedirectRefused) as exc:
+            _delete(redirect_servers.origin_base + gone, TOKEN)
+
+        assert exc.value.location == redirect_servers.target_url(gone)
+        assert redirect_servers.target_requests == []
 
 
 class TestDrain:
@@ -262,7 +328,7 @@ class TestDrain:
             deleted.append(req.full_url)
             return _FakeResponse({"message": "ok"})
 
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+        monkeypatch.setattr(convergence, "urlopen_refusing_redirects", fake_urlopen)
         records = [{"name": "legacy-old-lambda"}, {"name": "weird/slug"}]
         drain("https://cwe.example", "ctk_" + "t" * 43, records, dry_run=False)
         assert deleted == [
@@ -274,7 +340,7 @@ class TestDrain:
         def fake_urlopen(req, timeout):
             raise AssertionError("dry-run must not hit the API")
 
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+        monkeypatch.setattr(convergence, "urlopen_refusing_redirects", fake_urlopen)
         drain("https://cwe.example", "ctk_" + "t" * 43, [{"name": "legacy-old-lambda"}], dry_run=True)
         assert "would soft-retire" in capsys.readouterr().out
 
@@ -312,7 +378,7 @@ class TestConverge:
     """#333: one run drains every active version of a removed slug."""
 
     def _converge(self, monkeypatch, registry, history, declared, dry_run=False):
-        monkeypatch.setattr(urllib.request, "urlopen", registry)
+        monkeypatch.setattr(convergence, "urlopen_refusing_redirects", registry)
         return converge("https://cwe.example", TOKEN, history, declared, INVOKE_BASE, dry_run)
 
     def test_a_slug_with_several_active_versions_is_drained_in_one_run(self, monkeypatch, capsys):
@@ -388,7 +454,7 @@ class TestMain:
     def test_drains_every_version_then_asserts_the_staged_set(self, monkeypatch, tmp_path, capsys):
         _init_git_repo(tmp_path, ["old\nkept\n", "kept\n"])
         registry = _Registry({"old": ["1.1.6", "1.1.5"], "kept": ["2.0.0"]})
-        monkeypatch.setattr(urllib.request, "urlopen", registry)
+        monkeypatch.setattr(convergence, "urlopen_refusing_redirects", registry)
 
         code = main(
             [
