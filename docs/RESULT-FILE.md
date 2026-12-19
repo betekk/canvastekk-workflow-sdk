@@ -442,12 +442,93 @@ Producers opt in by setting `result_schema_version` to `"2.1.0"` in the
 result file header. Pass that version to the body and summary validators.
 Both SDKs still default to 2.0.0, which accepts only `las`.
 
+### Body 3.0.0: the minimal structure, with no statistics (#419)
+
+[Body 3.0.0](../schemas/result-body/point_cloud_check.check/3.0.0.json) is a
+new major and the shape every new check should publish: the minimal
+structure any point-cloud check can use. It is **not additive** with 2.x. A
+2.x body does not validate at 3.0.0 (its rows keep the statistics under
+`extra` and have no row-level `points`), and a 3.0.0 body does not validate
+at 2.0.0 or 2.1.0. The released 2.0.0 and 2.1.0 files are untouched, so
+stored results stay valid.
+
+**Required core. Nothing else is required.**
+
+| Where | Required |
+|---|---|
+| Body | `check`, `files` |
+| `check` | `id`, `label`, `short_label`, `scalar_field`, `unit` |
+| `files[]` (one `result-layer` entry) | `role`, `check_id`, `file_name`, `format` (`las`, `laz` or `copc`) |
+| `measurements[]` row, when the check has rows | `check`, `subject_id`, `kind`, `points`, `max_abs_mm` |
+| Header `summary` | `check_id`, `label`, `short_label`, `scalar_field` |
+
+**Extra keys are allowed at every level.** Every object in 3.0.0 is open, so
+a check adds its own keys on the body, `check`, a row, a file or the
+summary. A key the schema does not define is accepted and not checked.
+
+**A defined field keeps its type and enum when present.** `format` is `las`,
+`laz` or `copc`; `verdict` is `PASS`, `FAIL` or `NOT_EVALUABLE`; a row's
+`kind` is `observation`, `not_evaluable` or `value`; `role` is
+`result-layer`; a column has a `name` and a `source`. The optional fields
+2.x already had stay typed: `actual`, `unit`, `verdict`, `reason`, the
+element name and ids, `area_m2` and `surface_index` on a row; `file_id`
+(once the layer is stored), `las_version`, `point_format`, `point_count`,
+`columns` and `vlrs` on a file; `kind`, `sign`, `reference` and `color` on
+`check` (`kind` is optional in 3.0.0); `verdict` and `overall_pass` on the
+body; `parameters` as an open object whose 2.x keys keep their types.
+
+**No statistic is defined.** No mean, std, rms, p50, p95 or histogram
+anywhere, and no file-level max, max_abs, p95, `points_*`, pass rate,
+coverage or element and surface count. A producer that still writes one is
+not refused: the key is an extra key, and nothing checks it.
+
+**`points` and `max_abs_mm` sit on the row.** A row that could not be
+measured (`kind` `not_evaluable`) carries `points` `0` and `max_abs_mm`
+`null`. `actual` equals `max_abs_mm` when present: a schema cannot compare
+two values, so the validator refuses a differing `actual` at
+`measurements/<i>/actual`. 2.x used the P95 of the absolute deviation there.
+
+Two more things 3.0.0 keeps from 2.x: the result layer is exactly one
+`result-layer` file, and never per-point data stays the convention. 3.0.0
+can no longer enforce the second, because an extra key may carry anything.
+Two things it drops: `scalar_field` and `unit` are the check's own
+(`deviation_mm` and `mm` for today's checks; 2.x fixed them), and no 2.x
+cross-field rule is carried over, so a report may state a tolerance and no
+row rule ties `element_id` to a row kind.
+
+Producers opt in by setting `result_schema_version` to `"3.0.0"` in the
+result file header. Pass that version to the body and summary validators.
+Both SDKs still default to 2.0.0.
+
+```python
+from canvastekk_workflow_sdk.point_cloud_check import (
+    POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0,
+    validate_point_cloud_check_body,
+    validate_point_cloud_check_summary,
+)
+
+validate_point_cloud_check_body(body, POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0)
+validate_point_cloud_check_summary(summary, "3.0.0")   # the header summary
+```
+
+```ts
+import { POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0, validatePointCloudCheckBody,
+         validatePointCloudCheckSummary } from "@betekk/canvastekk-workflow-sdk";
+
+validatePointCloudCheckBody(body, POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0);
+validatePointCloudCheckSummary(summary, "3.0.0");
+```
+
 ### Examples and vectors
 
 The synthetic bodies under
 [`schemas/result-body/point_cloud_check.check/examples/`](../schemas/result-body/point_cloud_check.check/examples/)
-include a Scan-to-IFC report, an Absolute Deviation report on user surfaces,
-the old-input path, and a [2.1.0 Ruler Gap report with a LAZ result layer](../schemas/result-body/point_cloud_check.check/examples/ruler-gap-2.1.0.json).
+include, at 2.x, a Scan-to-IFC report, an Absolute Deviation report on user
+surfaces, the old-input path, and a [2.1.0 Ruler Gap report with a LAZ result layer](../schemas/result-body/point_cloud_check.check/examples/ruler-gap-2.1.0.json).
+At 3.0.0 they are a [Scan-to-IFC report](../schemas/result-body/point_cloud_check.check/examples/scan-to-ifc-3.0.0.json),
+an [Absolute Deviation report on surfaces](../schemas/result-body/point_cloud_check.check/examples/absolute-deviation-surfaces-3.0.0.json)
+and a [Ruler Gap report](../schemas/result-body/point_cloud_check.check/examples/ruler-gap-3.0.0.json)
+that is the required core plus `file_id`.
 Both SDKs run the shared accept and refuse cases:
 
 - [2.0.0 vectors](../schemas/result-body/point_cloud_check.check/vectors/bodies.json):
@@ -456,6 +537,12 @@ Both SDKs run the shared accept and refuse cases:
 - [2.1.0 vectors](../schemas/result-body/point_cloud_check.check/vectors/bodies-2.1.0.json):
   legacy LAS examples, Ruler Gap with LAZ or COPC, and an unknown format
   refused at `files/0/format`.
+- [3.0.0 vectors](../schemas/result-body/point_cloud_check.check/vectors/bodies-3.0.0.json):
+  the required core alone, extra keys at every level, and the refusals at a
+  named path: a body without `files`, a row without `points` or
+  `max_abs_mm`, `format: "ply"`, an `actual` that differs from `max_abs_mm`,
+  and a second file. No case has a statistics field as its subject, because
+  3.0.0 defines none.
 
 A deviation run passes two other published files between its nodes: the
 [surface bundle metadata](#surface-bundle-metadata-100-353) (the triangles a
@@ -550,6 +637,11 @@ Python and TypeScript validators both run.
 - `result_schema_version` is the app's own version. While it is `0.x` there
   is no compatibility promise. From `1.0.0`: adding a field is a minor
   version, renaming or removing one is a major version.
+- A major is not additive, and a reader takes the schema the file's
+  `result_schema_version` names. `point_cloud_check.check` 3.0.0 is the first
+  published major of a body: it moves fields onto the row and defines none of
+  the 2.x statistics, so a 2.x body does not validate there and a 3.0.0 body
+  does not validate at 2.x.
 
 ## `ifc.consolidation` body 1.0.0 (#300)
 

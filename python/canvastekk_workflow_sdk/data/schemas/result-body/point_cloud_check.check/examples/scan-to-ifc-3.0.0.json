@@ -1,0 +1,93 @@
+{
+  "check": {
+    "id": "scan-to-ifc-deviation",
+    "label": "Scan to IFC deviation",
+    "short_label": "Scan to IFC",
+    "kind": "deviation-report",
+    "scalar_field": "deviation_mm",
+    "unit": "mm",
+    "sign": "outward-positive",
+    "reference": "ifc-face"
+  },
+  "parameters": {
+    "scan_file_ids": [501],
+    "ifc_file_ids": [77, 78],
+    "max_search_distance_mm": 200
+  },
+  "measurements": [
+    {
+      "check": "element_deviation",
+      "subject_id": "1",
+      "kind": "observation",
+      "points": 12480,
+      "max_abs_mm": 12.7,
+      "actual": 12.7,
+      "unit": "mm",
+      "element_id": "2h7VCQmP56uPcWBc9vN$1A",
+      "element_id_type": "ifc_guid",
+      "element_id_source_file": 77,
+      "element_name": "Basic Wall: Wall-1",
+      "ifc_type": "IfcWall",
+      "source_file_name": "architecture.ifc",
+      "geometry": "closed"
+    },
+    {
+      "check": "element_deviation",
+      "subject_id": "2",
+      "kind": "observation",
+      "points": 1500,
+      "max_abs_mm": 5.0,
+      "actual": 5.0,
+      "unit": "mm",
+      "element_id": "2h7VCQmP56uPcWBc9vN$1B",
+      "element_id_type": "ifc_guid",
+      "element_id_source_file": 77,
+      "element_name": "Column: C1",
+      "ifc_type": "IfcColumn",
+      "source_file_name": "architecture.ifc",
+      "geometry": "open"
+    },
+    {
+      "check": "element_deviation",
+      "subject_id": "3",
+      "kind": "not_evaluable",
+      "points": 0,
+      "max_abs_mm": null,
+      "element_id": "2h7VCQmP56uPcWBc9vN$1C",
+      "element_id_type": "ifc_guid",
+      "element_id_source_file": 78,
+      "element_name": "Stair: Stair-2",
+      "reason": {
+        "code": "GEOMETRY_UNREADABLE",
+        "message": "STEP #247 has no triangulable face set"
+      }
+    }
+  ],
+  "files": [
+    {
+      "role": "result-layer",
+      "check_id": "scan-to-ifc-deviation",
+      "file_id": 9001,
+      "file_name": "deviation.las",
+      "format": "las",
+      "las_version": "1.4",
+      "point_format": 7,
+      "point_count": 1200000,
+      "columns": [
+        {"name": "X", "source": "scan"},
+        {"name": "Y", "source": "scan"},
+        {"name": "Z", "source": "scan"},
+        {"name": "intensity", "source": "scan"},
+        {"name": "rgb", "source": "scan"},
+        {"name": "deviation_mm", "source": "check", "unit": "mm", "nan_meaning": "not measured", "replaced_source": false},
+        {"name": "element_index", "source": "check", "nan_meaning": "0: no element", "replaced_source": false},
+        {"name": "surface_index", "source": "check", "nan_meaning": "0: no surface", "replaced_source": false},
+        {"name": "match_type", "source": "check", "nan_meaning": "0: none, 1: face, 2: edge, 3: vertex", "replaced_source": false}
+      ]
+    }
+  ],
+  "producer": {
+    "node": "scan-to-ifc-deviation",
+    "version": "4.2.0"
+  }
+}

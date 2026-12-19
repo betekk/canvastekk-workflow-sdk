@@ -1,0 +1,27 @@
+{
+  "check": {
+    "id": "ruler-gap",
+    "label": "Ruler Gap",
+    "short_label": "Ruler Gap",
+    "scalar_field": "deviation_mm",
+    "unit": "mm"
+  },
+  "measurements": [
+    {
+      "check": "surface_deviation",
+      "subject_id": "Ruler strip",
+      "kind": "observation",
+      "points": 4,
+      "max_abs_mm": 0
+    }
+  ],
+  "files": [
+    {
+      "role": "result-layer",
+      "check_id": "ruler-gap",
+      "file_id": 9003,
+      "file_name": "ruler-gap.laz",
+      "format": "laz"
+    }
+  ]
+}

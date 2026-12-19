@@ -1,0 +1,311 @@
+{
+  "schema": "point-cloud-check-bodies/v1",
+  "body_version": "3.0.0",
+  "description": "Shared accept and refuse cases for the point_cloud_check.check 3.0.0 body, run by the Python and TypeScript validators. A case starts from an example body, applies set (path to value; an array index equal to the length appends) and remove (paths), then must validate or be refused at path. Summary cases validate the header summary directly. No case has a statistics field as its subject: 3.0.0 defines none, so a statistics key is only an extra key.",
+  "examples": [
+    "scan-to-ifc-3.0.0.json",
+    "absolute-deviation-surfaces-3.0.0.json",
+    "ruler-gap-3.0.0.json"
+  ],
+  "cases": [
+    {
+      "name": "scan_to_ifc_las",
+      "base": "scan-to-ifc-3.0.0.json",
+      "valid": true
+    },
+    {
+      "name": "absolute_deviation_surfaces_las",
+      "base": "absolute-deviation-surfaces-3.0.0.json",
+      "valid": true
+    },
+    {
+      "name": "ruler_gap_core",
+      "base": "ruler-gap-3.0.0.json",
+      "valid": true
+    },
+    {
+      "name": "ruler_gap_copc",
+      "base": "ruler-gap-3.0.0.json",
+      "set": {
+        "files/0/format": "copc",
+        "files/0/file_name": "ruler-gap.copc.laz"
+      },
+      "valid": true
+    },
+    {
+      "name": "core_only_before_the_layer_is_stored",
+      "base": "ruler-gap-3.0.0.json",
+      "remove": ["files/0/file_id"],
+      "valid": true
+    },
+    {
+      "name": "core_only_without_measurements",
+      "base": "ruler-gap-3.0.0.json",
+      "remove": ["measurements"],
+      "valid": true
+    },
+    {
+      "name": "without_optional_check_and_file_keys",
+      "base": "scan-to-ifc-3.0.0.json",
+      "remove": [
+        "check/kind",
+        "check/sign",
+        "check/reference",
+        "parameters",
+        "files/0/file_id",
+        "files/0/las_version",
+        "files/0/point_format",
+        "files/0/point_count",
+        "files/0/columns"
+      ],
+      "valid": true
+    },
+    {
+      "name": "extra_keys_at_every_level",
+      "base": "ruler-gap-3.0.0.json",
+      "set": {
+        "producer": {"node": "ruler-gap", "version": "2.0.0"},
+        "check/display_order": 3,
+        "files/0/storage": "standard",
+        "measurements/0/note": "measured along the ruler"
+      },
+      "valid": true
+    },
+    {
+      "name": "row_without_actual",
+      "base": "scan-to-ifc-3.0.0.json",
+      "remove": ["measurements/0/actual"],
+      "valid": true
+    },
+    {
+      "name": "actual_equals_max_abs_mm",
+      "base": "ruler-gap-3.0.0.json",
+      "set": {
+        "measurements/0/actual": 0
+      },
+      "valid": true
+    },
+    {
+      "name": "judged_check_states_its_verdict",
+      "base": "ruler-gap-3.0.0.json",
+      "set": {
+        "verdict": "PASS",
+        "overall_pass": true
+      },
+      "valid": true
+    },
+    {
+      "name": "missing_files",
+      "base": "ruler-gap-3.0.0.json",
+      "remove": ["files"],
+      "path": "files",
+      "valid": false
+    },
+    {
+      "name": "measurement_without_points",
+      "base": "ruler-gap-3.0.0.json",
+      "remove": ["measurements/0/points"],
+      "path": "measurements/0/points",
+      "valid": false
+    },
+    {
+      "name": "measurement_without_max_abs_mm",
+      "base": "ruler-gap-3.0.0.json",
+      "remove": ["measurements/0/max_abs_mm"],
+      "path": "measurements/0/max_abs_mm",
+      "valid": false
+    },
+    {
+      "name": "unknown_result_layer_format",
+      "base": "ruler-gap-3.0.0.json",
+      "set": {
+        "files/0/format": "ply"
+      },
+      "path": "files/0/format",
+      "valid": false
+    },
+    {
+      "name": "actual_differs_from_max_abs_mm",
+      "base": "ruler-gap-3.0.0.json",
+      "set": {
+        "measurements/0/actual": 0.5
+      },
+      "path": "measurements/0/actual",
+      "valid": false
+    },
+    {
+      "name": "points_is_not_a_count",
+      "base": "ruler-gap-3.0.0.json",
+      "set": {
+        "measurements/0/points": [1, 2, 3]
+      },
+      "path": "measurements/0/points",
+      "valid": false
+    },
+    {
+      "name": "max_abs_mm_is_negative",
+      "base": "ruler-gap-3.0.0.json",
+      "set": {
+        "measurements/0/max_abs_mm": -1
+      },
+      "path": "measurements/0/max_abs_mm",
+      "valid": false
+    },
+    {
+      "name": "check_without_unit",
+      "base": "ruler-gap-3.0.0.json",
+      "remove": ["check/unit"],
+      "path": "check/unit",
+      "valid": false
+    },
+    {
+      "name": "second_file",
+      "base": "ruler-gap-3.0.0.json",
+      "set": {
+        "files/1": {
+          "role": "result-layer",
+          "check_id": "ruler-gap",
+          "file_name": "copy.laz",
+          "format": "laz"
+        }
+      },
+      "path": "files",
+      "valid": false
+    },
+    {
+      "name": "unassigned_layer_role",
+      "base": "ruler-gap-3.0.0.json",
+      "set": {
+        "files/0/role": "unassigned-layer"
+      },
+      "path": "files/0/role",
+      "valid": false
+    },
+    {
+      "name": "verdict_outside_the_checker_set",
+      "base": "ruler-gap-3.0.0.json",
+      "set": {
+        "verdict": "WARNING"
+      },
+      "path": "verdict",
+      "valid": false
+    },
+    {
+      "name": "unknown_measurement_kind",
+      "base": "ruler-gap-3.0.0.json",
+      "set": {
+        "measurements/0/kind": "predicate"
+      },
+      "path": "measurements/0/kind",
+      "valid": false
+    },
+    {
+      "name": "unknown_row_check",
+      "base": "ruler-gap-3.0.0.json",
+      "set": {
+        "measurements/0/check": "gap"
+      },
+      "path": "measurements/0/check",
+      "valid": false
+    },
+    {
+      "name": "scalar_scan_file_ids",
+      "base": "scan-to-ifc-3.0.0.json",
+      "set": {
+        "parameters/scan_file_ids": 501
+      },
+      "path": "parameters/scan_file_ids",
+      "valid": false
+    },
+    {
+      "name": "column_without_source",
+      "base": "scan-to-ifc-3.0.0.json",
+      "remove": ["files/0/columns/0/source"],
+      "path": "files/0/columns/0/source",
+      "valid": false
+    }
+  ],
+  "summary_cases": [
+    {
+      "name": "core_summary",
+      "summary": {
+        "check_id": "ruler-gap",
+        "label": "Ruler Gap",
+        "short_label": "Ruler Gap",
+        "scalar_field": "deviation_mm"
+      },
+      "valid": true
+    },
+    {
+      "name": "summary_with_verdict",
+      "summary": {
+        "check_id": "ruler-gap",
+        "label": "Ruler Gap",
+        "short_label": "Ruler Gap",
+        "scalar_field": "deviation_mm",
+        "verdict": "PASS"
+      },
+      "valid": true
+    },
+    {
+      "name": "summary_with_extra_keys",
+      "summary": {
+        "check_id": "ruler-gap",
+        "label": "Ruler Gap",
+        "short_label": "Ruler Gap",
+        "scalar_field": "deviation_mm",
+        "run_label": "S3-EL-01",
+        "producer": "ruler-gap 2.0.0"
+      },
+      "valid": true
+    },
+    {
+      "name": "summary_without_scalar_field",
+      "summary": {
+        "check_id": "ruler-gap",
+        "label": "Ruler Gap",
+        "short_label": "Ruler Gap"
+      },
+      "valid": false,
+      "path": "scalar_field"
+    },
+    {
+      "name": "summary_without_labels",
+      "summary": {
+        "check_id": "ruler-gap",
+        "scalar_field": "deviation_mm"
+      },
+      "valid": false,
+      "path": "label"
+    },
+    {
+      "name": "summary_scalar_field_is_not_text",
+      "summary": {
+        "check_id": "ruler-gap",
+        "label": "Ruler Gap",
+        "short_label": "Ruler Gap",
+        "scalar_field": 7
+      },
+      "valid": false,
+      "path": "scalar_field"
+    },
+    {
+      "name": "summary_verdict_outside_the_checker_set",
+      "summary": {
+        "check_id": "ruler-gap",
+        "label": "Ruler Gap",
+        "short_label": "Ruler Gap",
+        "scalar_field": "deviation_mm",
+        "verdict": "WARNING"
+      },
+      "valid": false,
+      "path": "verdict"
+    },
+    {
+      "name": "summary_not_an_object",
+      "summary": [],
+      "valid": false,
+      "path": ""
+    }
+  ]
+}

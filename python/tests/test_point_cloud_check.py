@@ -38,6 +38,11 @@ EXAMPLES = (
     "absolute-deviation-old-path-2.0.0.json",
 )
 RULER_GAP_EXAMPLE = "ruler-gap-2.1.0.json"
+EXAMPLES_3_0_0 = (
+    "scan-to-ifc-3.0.0.json",
+    "absolute-deviation-surfaces-3.0.0.json",
+    "ruler-gap-3.0.0.json",
+)
 VECTOR_FILES = sorted(path.name for path in (CANONICAL / "vectors").glob("*.json"))
 REQUIRED_REFUSALS = {
     "per_point_deviations_in_extra",
@@ -45,6 +50,41 @@ REQUIRED_REFUSALS = {
     "scalar_scan_file_ids",
     "old_path_without_verdict",
 }
+REQUIRED_REFUSALS_3_0_0 = {
+    "missing_files",
+    "measurement_without_points",
+    "measurement_without_max_abs_mm",
+    "unknown_result_layer_format",
+}
+STATISTICS = frozenset(
+    {
+        "mean_mm",
+        "std_mm",
+        "rms_mm",
+        "p50_mm",
+        "p95_abs_mm",
+        "histogram",
+        "histogram_bins_mm",
+        "face_points",
+        "edge_points",
+        "vertex_points",
+        "p95_abs_deviation_mm",
+        "max_abs_deviation_mm",
+        "max_deviation_mm",
+        "points_total",
+        "points_measured",
+        "points_checked",
+        "points_failed",
+        "pass_rate",
+        "coverage_share",
+        "surfaces_measured",
+        "elements_measured",
+        "elements_without_points",
+        "elements_skipped",
+        "duplicates_dropped",
+    }
+)
+"""Keys 3.0.0 defines nowhere: the 2.x statistics, and the file-level counts and rates."""
 
 
 def _canonical(*parts: str) -> Any:
@@ -122,10 +162,43 @@ def test_2_1_0_schema_is_the_packaged_canonical_copy() -> None:
     Draft7Validator.check_schema(schema)
 
 
+def test_3_0_0_schema_is_the_packaged_canonical_copy() -> None:
+    schema = load_point_cloud_check_schema("3.0.0")
+    assert schema["$id"] == f"urn:canvastekk:result-body:{LABEL}:3.0.0"
+    assert schema == _canonical("3.0.0.json") == _packaged("3.0.0.json")
+    Draft7Validator.check_schema(schema)
+
+
+def test_3_0_0_requires_exactly_the_core_and_stays_open() -> None:
+    """The required core, read off the schema: nothing else is required, and no object closes."""
+    schema = load_point_cloud_check_schema("3.0.0")
+    definitions = schema["definitions"]
+    assert schema["required"] == ["check", "files"]
+    assert definitions["check"]["required"] == ["id", "label", "short_label", "scalar_field", "unit"]
+    assert definitions["measurement"]["required"] == ["check", "subject_id", "kind", "points", "max_abs_mm"]
+    assert definitions["file"]["required"] == ["role", "check_id", "file_name", "format"]
+    assert definitions["file"]["properties"]["format"]["enum"] == ["las", "laz", "copc"]
+    assert definitions["summary"]["required"] == ["check_id", "label", "short_label", "scalar_field"]
+    assert "measurements" in schema["properties"]
+    assert set(definitions["check"]["properties"]) >= {"kind", "sign", "reference", "color"}
+    for node, _ in _walk(schema):
+        if isinstance(node, dict):
+            assert node.get("additionalProperties") is not False, node
+
+
+def test_3_0_0_defines_no_statistic_anywhere() -> None:
+    schema = load_point_cloud_check_schema("3.0.0")
+    assert not STATISTICS & set(schema["definitions"])
+    for node, _ in _walk(schema):
+        if isinstance(node, dict):
+            assert not STATISTICS & set(node.get("properties", {})), node.get("properties")
+
+
 def test_version_constants_name_the_published_version_and_the_unknown_is_refused() -> None:
     assert POINT_CLOUD_CHECK_SCHEMA == LABEL
-    assert POINT_CLOUD_CHECK_SCHEMA_VERSIONS == ("2.0.0", "2.1.0")
+    assert POINT_CLOUD_CHECK_SCHEMA_VERSIONS == ("2.0.0", "2.1.0", "3.0.0")
     assert point_cloud_check.POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0 == "2.1.0"
+    assert point_cloud_check.POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0 == "3.0.0"
     assert POINT_CLOUD_CHECK_SCHEMA_VERSION == POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0
     with pytest.raises(PointCloudCheckError, match="Unsupported"):
         load_point_cloud_check_schema("9.9.9")
@@ -156,6 +229,12 @@ def test_published_copy_matches_the_wheel_copy() -> None:
     assert required <= {str(p) for p in published}
     for path in published:
         assert _canonical(str(path)) == _packaged(str(path)), path
+
+
+def test_3_0_0_files_ship_in_the_wheel_copy() -> None:
+    """The schema, the three examples and the vectors are in both folders; the test above proves them equal."""
+    published = {str(path.relative_to(CANONICAL)) for path in CANONICAL.rglob("*.json")}
+    assert {"3.0.0.json", "vectors/bodies-3.0.0.json", *(f"examples/{name}" for name in EXAMPLES_3_0_0)} <= published
 
 
 @pytest.mark.parametrize("name", EXAMPLES)
@@ -197,6 +276,124 @@ def test_result_layer_format_is_versioned(version: str, layer_format: str, valid
     assert (accepted, path) == (valid, None if valid else "files/0/format")
 
 
+@pytest.mark.parametrize("name", EXAMPLES_3_0_0)
+def test_3_0_0_example_is_valid(name: str) -> None:
+    validate_point_cloud_check_body(_example(name), "3.0.0")
+
+
+def test_3_0_0_examples_show_the_three_checks() -> None:
+    report = _example(EXAMPLES_3_0_0[0])
+    first = report["measurements"][0]
+    assert (first["points"], first["max_abs_mm"], first["actual"]) == (12480, 12.7, 12.7)
+    assert "extra" not in first and "histogram" not in report
+    assert report["measurements"][2]["kind"] == "not_evaluable"
+    assert (report["measurements"][2]["points"], report["measurements"][2]["max_abs_mm"]) == (0, None)
+    surfaces = _example(EXAMPLES_3_0_0[1])
+    assert all(row["check"] == "surface_deviation" and "area_m2" in row for row in surfaces["measurements"])
+    core = _example(EXAMPLES_3_0_0[2])
+    assert set(core["check"]) == {"id", "label", "short_label", "scalar_field", "unit"}
+    assert set(core) == {"check", "measurements", "files"}
+    assert set(core["files"][0]) == {"role", "check_id", "file_id", "file_name", "format"}
+    assert (core["files"][0]["format"], core["measurements"][0]["max_abs_mm"]) == ("laz", 0)
+
+
+def test_3_0_0_core_only_body_validates() -> None:
+    """The required core alone: a check, one row and one stored layer, nothing else."""
+    body = {
+        "check": {
+            "id": "ruler-gap",
+            "label": "Ruler Gap",
+            "short_label": "Ruler Gap",
+            "scalar_field": "deviation_mm",
+            "unit": "mm",
+        },
+        "measurements": [
+            {
+                "check": "surface_deviation",
+                "subject_id": "Ruler strip",
+                "kind": "observation",
+                "points": 4,
+                "max_abs_mm": 0,
+            }
+        ],
+        "files": [{"role": "result-layer", "check_id": "ruler-gap", "file_name": "ruler-gap.laz", "format": "laz"}],
+    }
+    validate_point_cloud_check_body(body, "3.0.0")
+    del body["measurements"]
+    validate_point_cloud_check_body(body, "3.0.0")
+
+
+def test_3_0_0_extra_keys_validate_at_every_level() -> None:
+    body = _example(EXAMPLES_3_0_0[2])
+    body["producer"] = {"node": "ruler-gap", "version": "2.0.0"}
+    body["check"]["display_order"] = 3
+    body["measurements"][0]["note"] = "measured along the ruler"
+    body["files"][0]["storage"] = "standard"
+    validate_point_cloud_check_body(body, "3.0.0")
+
+
+@pytest.mark.parametrize(
+    ("set_values", "remove", "path"),
+    [
+        (None, ["files"], "files"),
+        (None, ["measurements/0/points"], "measurements/0/points"),
+        (None, ["measurements/0/max_abs_mm"], "measurements/0/max_abs_mm"),
+        ({"files/0/format": "ply"}, None, "files/0/format"),
+    ],
+    ids=["missing_files", "measurement_without_points", "measurement_without_max_abs_mm", "format_outside_the_enum"],
+)
+def test_3_0_0_refuses_what_the_owner_named(
+    set_values: dict[str, Any] | None, remove: list[str] | None, path: str
+) -> None:
+    """The acceptance criteria, stated directly and apart from the shared vectors."""
+    body = _apply(_example(EXAMPLES_3_0_0[2]), set_values, remove)
+    accepted, refused_at = _outcome(lambda: validate_point_cloud_check_body(body, "3.0.0"))
+    assert (accepted, refused_at) == (False, path)
+
+
+def test_3_0_0_actual_equals_max_abs_mm() -> None:
+    body = _example(EXAMPLES_3_0_0[2])
+    body["measurements"][0]["actual"] = 0
+    validate_point_cloud_check_body(body, "3.0.0")
+    body["measurements"][0]["actual"] = 0.5
+    with pytest.raises(
+        PointCloudCheckError, match=r"invalid at measurements/0/actual: actual must equal max_abs_mm"
+    ) as refused:
+        validate_point_cloud_check_body(body, "3.0.0")
+    assert refused.value.path == "measurements/0/actual"
+    del body["measurements"][0]["actual"]
+    validate_point_cloud_check_body(body, "3.0.0")
+
+
+def test_3_0_0_is_not_additive_with_2_x() -> None:
+    """A new major: a 2.x body does not validate at 3.0.0, and a 3.0.0 body does not validate at 2.x."""
+    with pytest.raises(PointCloudCheckError) as two_x_body:
+        validate_point_cloud_check_body(_example(), "3.0.0")
+    # A 2.x row lacks both row-level keys. The two stacks name a different one of two missing
+    # required keys first (jsonschema: schema order; Ajv with allErrors: sorted paths), so the
+    # assertion names the pair.
+    assert two_x_body.value.path in {"measurements/0/points", "measurements/0/max_abs_mm"}
+    for version in ("2.0.0", "2.1.0"):
+        with pytest.raises(PointCloudCheckError) as three_x_body:
+            validate_point_cloud_check_body(_example(EXAMPLES_3_0_0[2]), version)
+        assert three_x_body.value.path == "check/kind", version
+
+
+def test_3_0_0_summary_is_the_check_identity_and_an_optional_verdict() -> None:
+    summary = {
+        "check_id": "ruler-gap",
+        "label": "Ruler Gap",
+        "short_label": "Ruler Gap",
+        "scalar_field": "deviation_mm",
+    }
+    validate_point_cloud_check_summary(summary, "3.0.0")
+    validate_point_cloud_check_summary({**summary, "verdict": "PASS", "run_label": "S3-EL-01"}, "3.0.0")
+    del summary["scalar_field"]
+    with pytest.raises(PointCloudCheckError) as refused:
+        validate_point_cloud_check_summary(summary, "3.0.0")
+    assert refused.value.path == "scalar_field"
+
+
 def test_examples_show_the_three_shapes() -> None:
     report = _example(EXAMPLES[0])
     assert report["check"]["kind"] == DEVIATION_REPORT_KIND
@@ -227,6 +424,12 @@ def test_shared_vectors_pass_or_are_refused_at_the_named_path(name: str) -> None
         assert REQUIRED_REFUSALS <= names
     elif name == "bodies-2.1.0.json":
         assert version == "2.1.0"
+    elif name == "bodies-3.0.0.json":
+        assert version == "3.0.0"
+        assert REQUIRED_REFUSALS_3_0_0 <= names
+        for case in vectors["cases"]:
+            touched = [*case.get("set", {}), *case.get("remove", [])]
+            assert not [path for path in touched if path.rsplit("/", 1)[-1] in STATISTICS], case["name"]
     examples = {name: _example(name) for name in vectors["examples"]}
     for case in vectors["cases"]:
         body = _apply(json.loads(json.dumps(examples[case["base"]])), case.get("set"), case.get("remove"))
@@ -338,6 +541,7 @@ def test_error_is_a_value_error_with_a_path_and_the_surface_is_exported() -> Non
         "POINT_CLOUD_CHECK_SCHEMA_VERSIONS",
         "POINT_CLOUD_CHECK_SCHEMA_VERSION_2_0_0",
         "POINT_CLOUD_CHECK_SCHEMA_VERSION_2_1_0",
+        "POINT_CLOUD_CHECK_SCHEMA_VERSION_3_0_0",
         "DEVIATION_REPORT_KIND",
         "DEVIATION_SCALAR_KIND",
         "DEVIATION_HISTOGRAM_BINS_MM",

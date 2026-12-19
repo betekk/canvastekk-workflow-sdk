@@ -1,0 +1,75 @@
+{
+  "check": {
+    "id": "absolute-deviation",
+    "label": "Absolute deviation",
+    "short_label": "Abs Dev",
+    "kind": "deviation-report",
+    "scalar_field": "deviation_mm",
+    "unit": "mm",
+    "sign": "normal-positive",
+    "reference": "user-surface"
+  },
+  "parameters": {
+    "scan_file_ids": [502],
+    "max_search_distance_mm": 200
+  },
+  "measurements": [
+    {
+      "check": "surface_deviation",
+      "subject_id": "Slab",
+      "kind": "observation",
+      "points": 42350,
+      "max_abs_mm": 18.0,
+      "actual": 18.0,
+      "unit": "mm",
+      "area_m2": 16.0,
+      "surface_index": 1,
+      "vertices": [
+        {"x": 0.0, "y": 0.0, "z": 0.0},
+        {"x": 4.0, "y": 0.0, "z": 0.0},
+        {"x": 4.0, "y": 4.0, "z": 0.02},
+        {"x": 0.0, "y": 4.0, "z": 0.0}
+      ],
+      "triangles": [[0, 1, 2], [0, 2, 3]]
+    },
+    {
+      "check": "surface_deviation",
+      "subject_id": "2",
+      "kind": "observation",
+      "points": 9500,
+      "max_abs_mm": 6.7,
+      "actual": 6.7,
+      "unit": "mm",
+      "area_m2": 12.0,
+      "surface_index": 2,
+      "vertices": [
+        {"x": 10.0, "y": 10.0, "z": 3.5},
+        {"x": 14.0, "y": 10.0, "z": 3.5},
+        {"x": 14.0, "y": 13.0, "z": 3.5},
+        {"x": 10.0, "y": 13.0, "z": 3.5}
+      ],
+      "triangles": [[0, 1, 2], [0, 2, 3]]
+    }
+  ],
+  "files": [
+    {
+      "role": "result-layer",
+      "check_id": "absolute-deviation",
+      "file_id": 9002,
+      "file_name": "deviation.las",
+      "format": "las",
+      "las_version": "1.4",
+      "point_format": 6,
+      "point_count": 1200000,
+      "columns": [
+        {"name": "X", "source": "scan"},
+        {"name": "Y", "source": "scan"},
+        {"name": "Z", "source": "scan"},
+        {"name": "deviation_mm", "source": "check", "unit": "mm", "nan_meaning": "not measured", "replaced_source": false},
+        {"name": "element_index", "source": "check", "nan_meaning": "0: no element", "replaced_source": false},
+        {"name": "surface_index", "source": "check", "nan_meaning": "0: no surface", "replaced_source": false},
+        {"name": "match_type", "source": "check", "nan_meaning": "0: none, 1: face", "replaced_source": false}
+      ]
+    }
+  ]
+}
