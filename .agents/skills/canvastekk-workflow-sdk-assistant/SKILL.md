@@ -80,7 +80,6 @@ never install an extra "just in case".
 | Defining / validating / testing a node, building workflows locally, registering via `register_workflow_node` | `canvastekk-workflow-sdk` | Base install is complete for everything except serving HTTP |
 | Serving the HTTP contract through the SDK (`create_workflow_node_app` / `create_app()`) | `canvastekk-workflow-sdk[fastapi,serve]` | Since SDK 0.43 the base install ships without fastapi; `[serve]` adds uvicorn |
 | Hosting the routes yourself (any web framework you already use) | base + your framework | The SDK validates/verifies/registers; it never serves |
-| `NodeAuth.jwt()` | `[jwt]` | Adds PyJWT |
 | `NodeAuth.keycloak()` | `[keycloak]` | Adds PyJWT + cryptography |
 
 Rung selection: **SDK-served** (recommended — the SDK mounts the contract for
@@ -103,8 +102,10 @@ Run each check; report a PASS/FAIL table with the fix for every FAIL.
 2. **Dependency audit** — read `pyproject.toml`/requirements; cross-check
    extras against what the handler actually imports (uses `create_app`/
    `create_workflow_node_app` → `[fastapi]` needed; runs uvicorn → `[serve]`;
-   `NodeAuth.jwt` → `[jwt]`; `NodeAuth.keycloak` → `[keycloak]`). Flag
-   missing extras (import crashes) and unused extras (cost).
+   `NodeAuth.keycloak` → `[keycloak]`). `[jwt]` is needed only by a handler
+   still on the deprecated shared-secret JWT login, which cannot receive an
+   engine dispatch; plan its move to central auth. Flag missing extras
+   (import crashes) and unused extras (cost).
 3. **Change review** — classify what changed between versions:
    ```bash
    python -c "from canvastekk_workflow_sdk import export_workflow_node_manifest; from handler import definition; export_workflow_node_manifest(definition, 'new.json')"
@@ -156,9 +157,9 @@ auth, pass a run token accepted by the node's verifier.
 **Env vars**: `CANVASTEKK_NODE_ENV` (`dev`/`uat`/`production` → manifest
 `mode`), `CANVASTEKK_LOG_LEVEL`, `CANVASTEKK_LOG_FORMAT` (defaults to
 `console`; `text` is a legacy alias; `json` opts into one JSON object per
-line), `CWE_API_BASE_URL` / `CANVASTEKK_JWT_SECRET` /
-`CANVASTEKK_KEYCLOAK_*` (only when the matching auth is configured),
-`CANVASTEKK_DEV_MODE` (auth bypass — never in production).
+line), `CWE_API_BASE_URL` / `CANVASTEKK_KEYCLOAK_*` (only when the matching
+auth is configured), `CANVASTEKK_DEV_MODE` (auth bypass — never in
+production).
 
 **Versioning**: node `version` is semver and immutable per version — the
 registry rejects a changed manifest under the same version; breaking changes

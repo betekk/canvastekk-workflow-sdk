@@ -242,6 +242,7 @@ export class TekkNodeAuth {
 
   /**
    * Creates JWT authentication middleware.
+   * @deprecated Use `TekkNodeAuth.central()` for engine-issued node tokens.
    * @param opts - JWT options including secret variable and algorithm
    * @returns Express middleware function
    */
@@ -250,6 +251,11 @@ export class TekkNodeAuth {
     algorithm?: string;
     audience?: string;
   }): AuthMiddleware {
+    process.emitWarning(
+      "TekkNodeAuth.jwt() is deprecated; use TekkNodeAuth.central().",
+      "DeprecationWarning",
+      TekkNodeAuth.jwt,
+    );
     const secretEnvVar = opts?.secretEnvVar ?? "CANVASTEKK_JWT_SECRET";
     const algorithm = opts?.algorithm ?? "HS256";
     const audience = opts?.audience;

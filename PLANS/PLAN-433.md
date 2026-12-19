@@ -6,10 +6,13 @@
 
 ## Acceptance Criteria
 
-- [ ] Each entry point emits a deprecation warning on use and keeps working; its tests fail on the unmodified tree.
-- [ ] No doc, docstring, README or bundled skill presents the shared-secret JWT login or its secret environment variable as a node login option (the two names are on the ticket's second acceptance line).
-- [ ] The `[jwt]` extra is unchanged this release and the reason is recorded.
-- [ ] Python and TypeScript suites, lint, typecheck and build pass; the pull request title carries no `!` and the change has no BREAKING CHANGE.
+- [x] Each entry point emits a deprecation warning on use and keeps working; its tests fail on the unmodified tree.
+- [x] No doc, docstring, README or bundled skill presents the shared-secret JWT login or its secret environment variable as a node login option (the two names are on the ticket's second acceptance line).
+- [x] The `[jwt]` extra is unchanged this release and the reason is recorded.
+- [x] Python and TypeScript suites, lint, typecheck and build pass; the pull request title carries no `!` and the change has no BREAKING CHANGE.
+
+The last criterion is met by the phase gate and by the pull request step,
+which the pipeline owns; the first three are met by Phase 1.
 
 ## Dependency & Consumer Map
 
@@ -35,26 +38,31 @@ the two test files below.
 
 ### Phase 1: Deprecate the shared-secret JWT login
 
-- [ ] **1.1** Pin the warning and the preserved behaviour of each deprecated entry point in the existing auth tests.
+- [x] **1.1** Pin the warning and the preserved behaviour of each deprecated entry point in the existing auth tests.
     — **Why:** Authors need a migration signal while the existing fixtures keep running; writing the assertions first shows they fail on the base.
-    — **Done when:** On the unmodified source tree the edited `python/tests/test_auth.py` and `typescript/tests/auth.test.ts` fail only because the warning is absent (pytest `DID NOT WARN`, Vitest `toHaveBeenCalledExactlyOnceWith`), and pass after steps 1.2 and 1.3; no existing test, fixture or assertion is removed.
+    — **Done when:** On the unmodified source tree the edited `python/tests/test_auth.py` and `typescript/tests/auth.test.ts` fail only on their warning assertions (pytest `DID NOT WARN`, Vitest warning-count matchers), and pass after steps 1.2 and 1.3; no existing test, fixture or assertion is removed.
     — **Consumers affected:** Python and TypeScript test suites.
-- [ ] **1.2** Emit one caller-facing warning at each Python entry point of the shared-secret login.
+    — **Done:** Warning and behaviour assertions were added to the auth tests; run before the implementation, 4 Python cases failed with `DID NOT WARN` and 2 TypeScript cases on the warning-count matchers, and no test, fixture or assertion was removed; files: `python/tests/test_auth.py`, `typescript/tests/auth.test.ts`; fixes: none.
+- [x] **1.2** Emit one caller-facing warning at each Python entry point of the shared-secret login.
     — **Why:** The FastAPI factory returns a face that inherits the core constructor, so the factory warns once and a face built without the factory stays quiet, as the static-key deprecation does.
     — **Done when:** `TekkJwtAuth` and the `jwt` factory of both `NodeAuth` and `TekkNodeAuth` each raise exactly one `DeprecationWarning` that names the central factory and is attributed to the caller; the FastAPI factory path raises one warning in total; the login still returns its auth context and still raises its configured rejections; `ruff check` passes.
     — **Consumers affected:** Framework-free Python callers, FastAPI callers.
-- [ ] **1.3** Emit the equivalent warning at the TypeScript factory.
+    — **Done:** The core constructor and the FastAPI factory each warn once with caller attribution, the FastAPI face stays quiet, the 15 JWT cases pass and Ruff's CI command is clean; files: `python/canvastekk_workflow_sdk/auth/core.py`, `python/canvastekk_workflow_sdk/auth/fastapi.py`; fixes: none.
+- [x] **1.3** Emit the equivalent warning at the TypeScript factory.
     — **Why:** TypeScript authors need the same migration signal.
     — **Done when:** The `jwt` factory of `TekkNodeAuth` emits one Node `DeprecationWarning` naming the central factory and carries the `@deprecated` tag; the middleware still accepts a token signed with the configured secret and still rejects a request without a Bearer token and a token signed with another secret; ESLint and the per-file strict typecheck of `typescript/tests/auth.test.ts` (R4) pass.
     — **Consumers affected:** TypeScript middleware consumers.
-- [ ] **1.4** Stop the guidance from presenting the shared-secret login as an option.
+    — **Done:** The factory carries `@deprecated` and emits one Node `DeprecationWarning`; the 2 cases pass, and ESLint, the per-file strict typecheck and both `tsc` gates are clean; files: `typescript/src/auth.ts`; fixes: none.
+- [x] **1.4** Stop the guidance from presenting the shared-secret login as an option.
     — **Why:** New authors must find central auth, R2 moves docs with behaviour, and the mirror guard needs both skill copies in one commit.
-    — **Done when:** The documentation sweep named in Technical Notes reports the login only in deprecation notices and in the skill's dependency-audit rule; `diff -r .agents/skills python/canvastekk_workflow_sdk/data/skills` prints nothing; the TypeScript package comment lists only the supported logins.
+    — **Done when:** The documentation sweep named in Technical Notes reports the login only in deprecation notices; `diff -r .agents/skills python/canvastekk_workflow_sdk/data/skills` prints nothing; the TypeScript package comment lists only the supported logins; the skill's dependency audit still maps `[jwt]` to the deprecated login, in words.
     — **Consumers affected:** Node authors, deployers, skill readers.
-- [ ] **1.5** Record the decision to keep the `[jwt]` extra.
+    — **Done:** 13 presenting surfaces in 11 files no longer offer the login; sweep 1 leaves two deprecation notices, sweep 2 has zero unclassified hits and the mirror guard prints nothing; files: the three READMEs, `docs/EXTERNAL-AUTHOR-GUIDE.md`, `docs/NODE-TOKEN-CONTRACT.md`, `examples/deployment/README.md`, `typescript/src/index.ts` and both copies of the two skills; fixes: none.
+- [x] **1.5** Record the decision to keep the `[jwt]` extra.
     — **Why:** Nothing else needs the extra, so a later change could drop it by accident; the reason and the removal moment belong in `docs/decisions.md`.
     — **Done when:** `docs/decisions.md` gains one dated entry above the previous newest and `git diff --numstat -- docs/decisions.md` shows no deleted line.
     — **Consumers affected:** SDK maintainers.
+    — **Done:** One dated decision entry sits above the previous newest, with 7 insertions and no deleted line; files: `docs/decisions.md`; fixes: none.
 
 ## Technical Notes
 
@@ -63,6 +71,14 @@ the two test files below.
   `skip_file_prefixes` for caller attribution, the FastAPI factory uses
   `stacklevel=2`, and the FastAPI face's constructor does not call the core
   constructor.
+- The ticket lists the FastAPI face and its package export beside the two
+  factories. As in the static-key deprecation, the face is a private class
+  and stays quiet; the public FastAPI entry, the `jwt` factory of `NodeAuth`,
+  owns that path's single warning.
+- The bundled skill's dependency audit keeps telling an auditor that `[jwt]`
+  is what the deprecated login needs, described in words rather than by
+  symbol: dropping the mapping would make the audit report `[jwt]` as an
+  unused extra for a node that still runs the login.
 - Python CI installs only `-E fastapi` (`.github/workflows/ci-python.yml:72`),
   so PyJWT is absent there and the existing JWT tests stub the module lookup;
   the new framework-free check stubs it the same way.
@@ -109,3 +125,9 @@ None. Publishing is a separate owner decision: the pull request carries the
   a timeout before concluding anything.
 
 ## Trace
+
+LOG Full gate: Phase 1 changes the auth path (critical-area anchor) and is the ticket exit gate.
+LOG Step 1.1 ran first: on the unmodified source 4 Python cases and 2 TypeScript cases failed on their warning assertions.
+LOG Steps were ticked after their targeted checks and the static checks; the full gate then ran once on the final tree, before the phase commit.
+LOG release-verify was not run locally: its comparison job runs only for harness changes or the `release` label, and its nodes select central auth only.
+LOG The full suites ran once at a one-minute host load of 129 to 173 on 24 cores, above the runbook's threshold of 50; no test failed on a timeout.

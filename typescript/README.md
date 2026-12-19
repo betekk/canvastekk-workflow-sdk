@@ -51,7 +51,7 @@ npm run build
 | Express | ^4.21 | HTTP framework |
 | Zod | ^3.25 | Data validation |
 | Ajv | ^8 | JSON Schema Draft 7 validation |
-| jsonwebtoken | ^9 (optional) | JWT/Keycloak authentication |
+| jsonwebtoken | ^9 (optional) | Keycloak authentication; the deprecated JWT login loads it too |
 
 ### Dev Dependencies
 
@@ -1350,14 +1350,6 @@ Use `TekkNodeAuth.central()` for engine-dispatched nodes. It reads
 `CWE_API_BASE_URL` to validate the token in `X-API-Key`. The deprecated
 `legacyKeyEnvVar` option is ignored. In an offline image check, use a
 [loopback verifier](../docs/NODE-TOKEN-CONTRACT.md#offline-authenticated-probes).
-
-### JWT
-
-```typescript
-const app = node.createApp({
-  auth: TekkNodeAuth.jwt({ secret: "your-jwt-secret" }),
-});
-```
 
 ### Keycloak
 

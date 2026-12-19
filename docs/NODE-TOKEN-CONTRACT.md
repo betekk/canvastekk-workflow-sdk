@@ -99,6 +99,11 @@ The separate standalone static-key login is also deprecated. For engine
 dispatch, migrate to `NodeAuth.central()` or `create_authed_workflow_node_app`
 in Python and `TekkNodeAuth.central()` in TypeScript.
 
+The shared-secret JWT login is deprecated as well: `NodeAuth.jwt()`,
+`TekkJwtAuth` and `TekkNodeAuth.jwt()` warn when selected. The engine
+dispatches with minted run tokens only, so a node on that login rejects every
+dispatch. Migrate as above.
+
 ### Offline authenticated probes
 
 Keep central auth on the candidate app. Run the verifier on `127.0.0.1` in

@@ -92,6 +92,18 @@ class _CentralAuth(TekkCentralAuth, _AuthBackend):
 class _JwtAuth(TekkJwtAuth, _AuthBackend):
     """FastAPI face of ``TekkJwtAuth`` — reads ``Authorization``."""
 
+    def __init__(
+        self,
+        secret_env_var: str = "CANVASTEKK_JWT_SECRET",
+        algorithm: str = "HS256",
+        audience: str | None = None,
+    ) -> None:
+        # The public FastAPI entry point that selected this backend owns the warning.
+        self._secret_env_var = secret_env_var
+        self._algorithm = algorithm
+        self._audience = audience
+        self._jwt_module: Any = None
+
     def authenticate(self, request: Request) -> dict[str, Any]:
         """Validate the ``Authorization: Bearer`` JWT token."""
         try:
@@ -186,7 +198,7 @@ class NodeAuth:
         algorithm: str = "HS256",
         audience: str | None = None,
     ) -> _JwtAuth:
-        """Create a JWT (HMAC-SHA256) authentication backend.
+        """Create the deprecated shared-secret JWT backend; use ``NodeAuth.central()``.
 
         Requires the ``PyJWT`` package.
 
@@ -198,6 +210,11 @@ class NodeAuth:
         Returns:
             A ``_JwtAuth`` instance usable as a FastAPI dependency.
         """
+        warnings.warn(
+            "NodeAuth.jwt() is deprecated; use NodeAuth.central().",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         return _JwtAuth(secret_env_var=secret_env_var, algorithm=algorithm, audience=audience)
 
     @staticmethod

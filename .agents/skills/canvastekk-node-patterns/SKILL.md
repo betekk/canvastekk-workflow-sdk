@@ -11,7 +11,7 @@ I provide ready-to-use code patterns for specific CanvasTEKK node types and adva
 - Measurement computation and plane detection node patterns
 - Model inference with startup loading and GPU health checks
 - Data contract production and consumption (InstanceSet, MeasurementSet, PlaneSet)
-- Authentication integration (central node tokens, JWT, Keycloak)
+- Authentication integration (central node tokens, Keycloak)
 - Middleware for audit logging and timing
 - Multi-node applications with shared routing
 - Webhook/callback handling for async operations

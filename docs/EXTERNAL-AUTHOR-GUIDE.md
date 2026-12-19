@@ -628,7 +628,6 @@ Secrets are **never stored in code**. Use your CI/CD provider's secrets store.
 | `CWE_API_BASE_URL` | Node auth (central token mode) | Workflow engine base URL for [node-token verification](NODE-TOKEN-CONTRACT.md). |
 | `CANVASTEKK_KEYCLOAK_SERVER_URL` | Node auth (Keycloak mode) | Keycloak base URL. Only needed if using Keycloak auth. |
 | `CANVASTEKK_KEYCLOAK_REALM` | Node auth (Keycloak mode) | Keycloak realm name. |
-| `CANVASTEKK_JWT_SECRET` | Node auth (JWT mode) | HS256 signing secret. Only needed if using JWT auth. |
 
 ### Auth Mode Summary
 
@@ -637,7 +636,6 @@ Secrets are **never stored in code**. Use your CI/CD provider's secrets store.
 | None | None | Local development (`CANVASTEKK_DEV_MODE=true`) |
 | Central token | `CWE_API_BASE_URL` (base URL, no shared secret on the node) | Engine-dispatched workflow nodes |
 | Keycloak | `CANVASTEKK_KEYCLOAK_SERVER_URL` + `CANVASTEKK_KEYCLOAK_REALM` | Production SSO integration |
-| JWT | `CANVASTEKK_JWT_SECRET` | Custom token-based auth |
 
 For CI probes of a central-auth node, [run a loopback verifier in the test
 container](NODE-TOKEN-CONTRACT.md#offline-authenticated-probes).

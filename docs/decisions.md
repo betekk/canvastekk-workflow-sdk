@@ -4,6 +4,13 @@ Decisions with a why, newest first (`civiltekk-memory-skill`). A new entry goes
 above the previous newest; an entry a newer one replaces gets a
 `Superseded-by:` line and stays.
 
+## The `[jwt]` extra stays while the shared-secret JWT login is deprecated
+
+Created: 2026-12-19
+**Decision:** `[jwt]` keeps declaring `PyJWT` in this release. The shared-secret JWT login it serves (`NodeAuth.jwt()`, `TekkJwtAuth`) is deprecated and not removed (#433), the third credential retirement tracked in its ticket after #413 and #415; its TypeScript twin `TekkNodeAuth.jwt()` warns the same way.
+**Why:** no other extra or backend needs `[jwt]`: `keycloak` declares its own `PyJWT` pin, so removing the extra would simplify no install. A deprecated login has to keep working until it is removed, and that removal, in a later major, is when the extra goes with it.
+**Alternatives:** remove `[jwt]` now (rejected: a packaging change inside a deprecation release, and the still-supported login would fail at request time for anyone selecting it); make `[keycloak]` depend on `[jwt]` for `PyJWT` (rejected: it changes an extra that is not deprecated).
+
 ## A served contract names only routes the node can answer
 Created: 2026-12-19
 **Decision:** `GET /manifest` leaves `/hook` out of the SDK default contract unless the node overrides `hook()`. A declared contract is served exactly as declared, and the `/hook` route stays mounted in both runtimes, answering 501 when nothing overrides it. The TypeScript adapter recognises the default by a brand on the function (`DEFAULT_HOOK_BRAND`, read by `stampedContract`), never by identity with an imported class. The release-verification suite pins the default contract as a shared expectation for a hook-less node and for a hooked node, and its self-check fails each of them once per run (#427).
