@@ -52,3 +52,13 @@ No blocking tickets. Verification uses the package lockfiles and worktree-local 
 Compare both CLI lists, test logging through normal configuration, and verify that packaged and repository skill copies are identical.
 
 ## Trace
+
+LOG Full exit gate: both SDKs' manifest schema descriptions and bundled skill copies changed.
+LOG The npm smoke install passed with its prefix confined to the scratch directory. The pytest process exceeded the initial 120-second shell limit; the full retry passed on the same SDK tree.
+
+GATE 662720d tier=full lint=t typecheck=t build=t unit=t e2e=n.a
+
+- Python 3.12: Ruff, Poetry sdist and wheel build, and pytest with coverage (2,719 passed).
+- Node 24: ESLint, source and test typechecks, build and package install smoke, and Vitest with coverage (1,700 passed).
+- Both skill directories and packaged skills matched. The manifest schema comparisons showed description metadata only. There is no Python typecheck or browser E2E gate in this repository.
+- The verification record is the only change after the gated SDK commit.
