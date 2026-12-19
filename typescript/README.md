@@ -170,7 +170,7 @@ When you call `node.createApp()`, the SDK creates an Express application with th
 | `/execute` | POST | `node.run(request)` | Execute the node's business logic |
 | `/health` | GET | `node.healthCheck()` | Health status |
 | `/manifest` | GET | Node definition | Node self-description |
-| `/hook` | POST | `node.hook(payload)` | Webhook/callback handler |
+| `/hook` | POST | `node.hook(payload)` | Webhook/callback handler; 501, and left out of the served contract, unless you override `hook()` |
 | `/metrics` | GET | Metrics summary | Execution metrics |
 | `/live` | GET | Liveness probe | Returns 200 if process is alive (Kubernetes) |
 | `/ready` | GET | Readiness probe | Returns 200 if ready to accept traffic |

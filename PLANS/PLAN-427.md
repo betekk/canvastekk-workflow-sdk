@@ -98,15 +98,17 @@ The harness changes first, while the TypeScript adapter is still unfixed, so its
 
 ### Phase 3: Docs and memory
 
-- [ ] **3.1** Add a dated decision entry at the top of `docs/decisions.md` (a served contract names only routes the node can answer: the stamp, the brand, why the alternatives were rejected) and rule R8 in `AGENTS.md` (an adapter never identifies a node method by identity with an imported class: the CommonJS bundle duplicates every module, so brand the function or ask the instance, and name the two-copies test and the pack smoke as the guards)
+- [x] **3.1** Add a dated decision entry at the top of `docs/decisions.md` (a served contract names only routes the node can answer: the stamp, the brand, why the alternatives were rejected) and rule R8 in `AGENTS.md` (an adapter never identifies a node method by identity with an imported class: the CommonJS bundle duplicates every module, so brand the function or ask the instance, and name the two-copies test and the pack smoke as the guards)
     — **Why:** the choice has a reason worth keeping: Python fixed its own side in #139 and the harness then pinned the remaining split as a known exception (#346), which is how a half-fix survives; and the bundle-duplication lesson must apply to every future adapter edit
     — **Done when:** the entry sits above the previous newest and carries `Created: 2026-12-19`; `AGENTS.md` carries R8 naming the brand, the two-copies test and `scripts/pack-test.sh`
     — **Consumers affected:** maintainers and agents working in this repository
+    — **Done:** the decision entry at the top of `docs/decisions.md` (the stamp, the brand, the consequence for nodes registered under the old default, three alternatives with their reasons); rule R8 in `AGENTS.md` naming the brand, the two-copies test and the pack smoke; files: docs/decisions.md, AGENTS.md; fixes: none
 
-- [ ] **3.2** Move the shipped text with the behaviour: the `/hook` row of the endpoint table in `typescript/README.md:173` and of the bundled skill table (`canvastekk-workflow-sdk-assistant/SKILL.md:136`), in both copies (`.agents/skills/` and `python/canvastekk_workflow_sdk/data/skills/`)
+- [x] **3.2** Move the shipped text with the behaviour: the `/hook` row of the endpoint table in `typescript/README.md:173` and of the bundled skill table (`canvastekk-workflow-sdk-assistant/SKILL.md:136`), in both copies (`.agents/skills/` and `python/canvastekk_workflow_sdk/data/skills/`)
     — **Why:** R2 — these two rows are the only shipped text that tells an author what `POST /hook` does; after this change the route is also left out of the served contract until `hook()` is overridden, which is what makes such a node registrable
     — **Done when:** `diff -r .agents/skills python/canvastekk_workflow_sdk/data/skills` prints nothing; both rows name the served contract; a grep for the two new symbol names over the root and package READMEs and `docs/` hits only the places this PLAN adds (intent: every doc that names the mechanism landed in this change)
     — **Consumers affected:** readers of the TypeScript README; agents that load the bundled skill
+    — **Done:** both rows say the route is 501 and left out of the served contract until `hook()` is overridden; the mirror guard prints nothing; the two symbol names reach the READMEs and `docs/` only through the decision entry; files: typescript/README.md, .agents/skills/canvastekk-workflow-sdk-assistant/SKILL.md, python/canvastekk_workflow_sdk/data/skills/canvastekk-workflow-sdk-assistant/SKILL.md; fixes: none
 
 ## Technical Notes
 
@@ -160,3 +162,5 @@ LOG 2.3 mutation check: with the registry symbol replaced by a per-module `Symbo
 LOG Phase 2: full gate — anchor: the served contract every TypeScript node advertises (a Dependency & Consumer Map node with cross-module consumers: the node repositories and the engine's registration).
 GATE pre-commit-tree(8bd0df1+phase2) tier=full lint=t(py ruff + ts eslint) typecheck=t(ts tsc --noEmit; R4 per-file, zero new errors on the three edited test files: 14, 52 and 0, as on dev) build=t(ts tsup, dts pass — `npm run build` through the pack smoke and the 2.4 harness; py poetry build through the harness) unit=t(ts vitest 1743 passed; py 2767 passed at 8bd0df1 — python/ and release-verify/ byte-identical since, not re-run) e2e=n.a
 LOG commit-message gate (the Phase 2 fix commit): rejected under `--strict` with `footer-leading-blank`, and no commit was made. A wrapped body line began with a date, which the parser reads as a footer starting mid-paragraph. Reworded so no body line starts with a `token:`-shaped fragment; passed on the re-run.
+LOG Phase 3: light — docs, a README row and the bundled skill in both copies; no Python or TypeScript source changed. The tests that read the changed text ran.
+GATE pre-commit-tree(dcd63d2+phase3) tier=light lint=t(ruff over the CI paths) typecheck=n.a(no source changed) build=- unit=t(the three test files that read the changed text: 12 passed) e2e=n.a

@@ -133,7 +133,7 @@ GitHub Packages needs a PAT with `read:packages`):**
 | `POST /execute` | run business logic (inputs validated against `input_schema`) |
 | `GET /health` | calls your `health_check()` |
 | `GET /manifest` | self-description; `sdk_version`/`mode` are injected — never set them |
-| `POST /hook` | webhook; 501 unless you override `hook()` |
+| `POST /hook` | webhook; 501, and left out of the served contract, unless you override `hook()` |
 | `GET /metrics` | execution statistics |
 | `GET /live` · `GET /ready` | Kubernetes liveness/readiness |
 
