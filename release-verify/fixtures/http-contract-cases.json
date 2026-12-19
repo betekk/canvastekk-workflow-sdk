@@ -97,7 +97,7 @@
       "group": "routes",
       "config": "guarded",
       "node": "echo",
-      "description": "Manifest serves identity, injected sdk_version/mode, and the effective contract routes. Python filters /hook from the declared routes of a node without a hook() override; TypeScript still declares it while serving 501 (tracker #3745).",
+      "description": "Manifest serves identity, injected sdk_version/mode, and the effective contract routes. A node without a hook() override rides the SDK default, which omits /hook in both languages: the route stays mounted and answers 501, and the engine's registration gate refuses a declared route that answers 5xx (#427).",
       "request": {"method": "GET", "path": "/manifest", "headers": {"x-api-key": "$SYNTH_NODE_TOKEN"}},
       "expect": {
         "status": 200,
@@ -106,18 +106,10 @@
           "slug": "release-verify-echo",
           "version": "1.0.0",
           "mode": "production",
-          "sdk_version": "SEMVER"
+          "sdk_version": "SEMVER",
+          "contract": {"routes": ["/execute", "/health", "/manifest", "/metrics", "/live", "/ready"]}
         },
         "body_keys": ["id", "slug", "version", "sdk_version", "mode", "contract"]
-      },
-      "expect_by_language": {
-        "python": {"body": {"contract": {"routes": ["/execute", "/health", "/manifest", "/metrics", "/live", "/ready"]}}},
-        "typescript": {"body": {"contract": {"routes": ["/execute", "/health", "/manifest", "/hook", "/metrics", "/live", "/ready"]}}
-        }
-      },
-      "known_divergence": {
-        "description": "TypeScript advertises /hook in the served contract while the default hook() serves 501; Python filters the declaration for nodes without an override. The engine's registration presence gate rejects declared routes answering 5xx.",
-        "tracker": "betekk/canvastekk-tracker#3745"
       }
     },
     {
@@ -141,7 +133,7 @@
       "group": "routes",
       "config": "guarded",
       "node": "hooked",
-      "description": "A node with a hook() override declares and serves /hook in both languages.",
+      "description": "A node with a hook() override rides the SDK default with /hook in it, in both languages.",
       "request": {"method": "GET", "path": "/manifest", "headers": {"x-api-key": "$SYNTH_NODE_TOKEN"}},
       "expect": {
         "status": 200,
@@ -347,15 +339,14 @@
       "group": "hook",
       "config": "guarded",
       "node": "echo",
-      "description": "POST /hook on a node without a hook() override answers 501 in both languages. On TypeScript the route is also declared in the contract (tracker #3745); on Python it is mounted but not declared.",
+      "description": "POST /hook on a node without a hook() override answers 501 in both languages: the route stays mounted, and the served contract does not declare it (#427).",
       "request": {
         "method": "POST",
         "path": "/hook",
         "headers": {"content-type": "application/json", "x-api-key": "$SYNTH_NODE_TOKEN"},
         "body": {"event": "synthetic"}
       },
-      "expect": {"status": 501, "body_keys": ["detail"]},
-      "known_issue": "betekk/canvastekk-tracker#3745"
+      "expect": {"status": 501, "body_keys": ["detail"]}
     },
     {
       "id": "hook-override",

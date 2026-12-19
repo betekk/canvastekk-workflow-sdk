@@ -2,9 +2,11 @@
 
 Covers the pure logic of the harness: fixture-suite structure, the
 expectation evaluator, the comparator (including the acceptance criterion
-that a known incompatible change fails the check and that the tracker-#3745
-known exception cannot hide a new regression), the known-exceptions
-contract, and the report renderers.
+that a known incompatible change fails the check, that a known exception
+cannot hide a new regression, and that the served default contract is
+compared across languages for a hook-less and a hooked node, #427), the
+runner's self-check, the known-exceptions contract, and the report
+renderers.
 
 No network, no subprocesses: the full four-leg loopback run lives in the
 release-verify workflow and the runner itself.
@@ -32,7 +34,28 @@ if RV.is_dir():
 
 SUITE_PATH = RV / "fixtures" / "http-contract-cases.json"
 EXCEPTIONS_PATH = RV / "known_exceptions.json"
-TRACKER_3745 = "betekk/canvastekk-tracker#3745"
+
+ROUTES_WITHOUT_HOOK = ["/execute", "/health", "/manifest", "/metrics", "/live", "/ready"]
+ROUTES_WITH_HOOK = ["/execute", "/health", "/manifest", "/hook", "/metrics", "/live", "/ready"]
+
+# The two default-contract cases (#427): a node without a hook() override and one with it.
+DEFAULT_CONTRACT_CASES = ("manifest-plain-routes", "manifest-hooked-routes")
+
+# A stand-in tracked issue. No exception ships since the /hook one retired with #427, and the
+# comparator's exception mechanism is still covered against one.
+SYNTHETIC_EXCEPTIONS: dict[str, Any] = {
+    "known_exceptions": [
+        {
+            "id": "synthetic-ts-exception",
+            "tracker": "example/tracker#1",
+            "languages": ["typescript"],
+            "case_ids": ["hook-no-override"],
+            "description": "A stand-in for a tracked TypeScript issue.",
+            "follow_up": "None: the entry exists to exercise the comparator.",
+        }
+    ],
+    "python_only_authoring_features": [],
+}
 
 
 def _suite() -> dict[str, Any]:
@@ -81,6 +104,25 @@ def _http(status: int, body: Any, headers: dict[str, str] | None = None) -> cf.H
     return cf.HttpResult(status=status, headers=headers or {}, body=body, body_text=json.dumps(body), error=None)
 
 
+def _manifest_body(slug: str, routes: list[str]) -> dict[str, Any]:
+    """A served `/manifest` body for a synthetic node: its identity and its contract routes."""
+    return {
+        "id": f"{slug}-v1.0.0",
+        "slug": slug,
+        "version": "1.0.0",
+        "mode": "production",
+        "sdk_version": "1.27.1",
+        "contract": {"routes": routes},
+    }
+
+
+# The body that passes each default-contract case's shipped pin.
+PINNED_MANIFEST_BODIES = {
+    "manifest-plain-routes": _manifest_body("release-verify-echo", ROUTES_WITHOUT_HOOK),
+    "manifest-hooked-routes": _manifest_body("release-verify-hooked", ROUTES_WITH_HOOK),
+}
+
+
 # ---------------------------------------------------------------------------
 # 4.1 Fixture-suite structure
 # ---------------------------------------------------------------------------
@@ -111,6 +153,8 @@ class TestFixtureSuite:
             "ready-probe",
             "health-probe",
             "manifest-plain-routes",
+            "manifest-explicit-contract-routes",
+            "manifest-hooked-routes",
             "auth-missing-key",
             "auth-wrong-key",
             "execute-success",
@@ -348,6 +392,34 @@ class TestComparator:
                         )
         return outcomes
 
+    @staticmethod
+    def _evaluated_legs(case_id: str, legs: dict[tuple[str, str], Any]) -> dict[tuple[str, str, str], Any]:
+        """A full run where every leg of one case is evaluated against a real body.
+
+        A leg named in ``legs`` gets that body; the other legs of that case get the body that passes
+        the shipped pin, so all four of its observations are real and the cross-language comparison
+        sees them. Every other case is green.
+        """
+        suite = _suite()
+        case = _case(suite, case_id)
+        outcomes: dict[tuple[str, str, str], Any] = {}
+        for other in suite["cases"]:
+            for language in ("python", "typescript"):
+                for asset in ("baseline", "candidate"):
+                    key = (language, asset, other["id"])
+                    if other["id"] == case_id:
+                        body = legs.get((language, asset), PINNED_MANIFEST_BODIES[case_id])
+                        outcomes[key] = cf.evaluate_case(case, language, asset, _http(200, body))
+                    else:
+                        outcomes[key] = cf.CaseOutcome(
+                            case_id=other["id"], language=language, asset=asset, config=other["config"],
+                            passed=True, observed={"status": 200},
+                        )
+        return outcomes
+
+    def _compare_with(self, outcomes: dict[tuple[str, str, str], Any], exceptions: dict[str, Any]) -> Any:
+        return compare_mod.compare_suite(_suite()["cases"], outcomes, exceptions)
+
     def test_an_unconfigured_health_body_that_gains_a_key_is_a_regression(self) -> None:
         """The candidate leaks app_version into the unconfigured shape: fatal on both languages."""
         outcomes = self._run_evaluated({"health-probe": (UNCONFIGURED_HEALTH, SUPPLIED_HEALTH)})
@@ -381,15 +453,50 @@ class TestComparator:
         assert {f.language for f in improvements} == {"python", "typescript"}
         assert {f.case_id for f in improvements} == {"health-app-version"}
 
-    def test_all_green_passes_with_exception_infos(self) -> None:
-        suite = _suite()
-        outcomes: dict[tuple[str, str, str], Any] = {}
-        for case in suite["cases"]:
-            outcomes.update(_legs(case["id"], config=case["config"]))
+    def test_a_hookless_node_advertising_hook_fails_on_typescript(self) -> None:
+        """#427: a default contract that lists /hook on a node answering it with 501 is fatal, on both versions."""
+        advertising = _manifest_body("release-verify-echo", ROUTES_WITH_HOOK)
+        outcomes = self._evaluated_legs(
+            "manifest-plain-routes", {("typescript", "baseline"): advertising, ("typescript", "candidate"): advertising}
+        )
+
         result = self._compare(outcomes)
+
+        assert result.verdict == "fail"
+        fatal = [f for f in result.findings if f.severity == compare_mod.FATAL]
+        assert [(f.kind, f.language, f.case_id) for f in fatal] == [
+            ("EXPECTATION_UNMET", "typescript", "manifest-plain-routes")
+        ]
+
+    def test_the_fix_against_the_published_release_is_an_improvement_and_a_convergence(self) -> None:
+        """The published TypeScript release still advertises /hook; the candidate no longer does: info only."""
+        published = _manifest_body("release-verify-echo", ROUTES_WITH_HOOK)
+        outcomes = self._evaluated_legs("manifest-plain-routes", {("typescript", "baseline"): published})
+
+        result = self._compare(outcomes)
+
+        assert result.verdict == "pass", [f.message for f in result.findings if f.severity == compare_mod.FATAL]
+        assert sorted((f.kind, f.language) for f in result.findings if f.case_id == "manifest-plain-routes") == [
+            ("CONVERGENCE", None),
+            ("IMPROVEMENT", "typescript"),
+        ]
+
+    def test_a_hooked_node_that_drops_hook_is_a_regression(self) -> None:
+        """The hooked node's default contract is compared too: a candidate that loses /hook is fatal."""
+        dropped = _manifest_body("release-verify-hooked", ROUTES_WITHOUT_HOOK)
+        outcomes = self._evaluated_legs("manifest-hooked-routes", {("typescript", "candidate"): dropped})
+
+        result = self._compare(outcomes)
+
+        assert result.verdict == "fail"
+        regressions = [(f.language, f.case_id) for f in result.findings if f.kind == "REGRESSION"]
+        assert ("typescript", "manifest-hooked-routes") in regressions
+
+    def test_all_green_passes_with_no_open_exception(self) -> None:
+        """No exception ships (#427 retired the /hook one), so a green run carries no exception finding."""
+        result = self._compare(_green_suite_outcomes())
         assert result.verdict == "pass"
-        pinned = [f for f in result.findings if f.kind == "KNOWN_EXCEPTION_PINNED"]
-        assert {f.tracker for f in pinned} == {TRACKER_3745}
+        assert not [f for f in result.findings if f.kind.startswith("KNOWN_EXCEPTION")]
 
     def test_known_incompatible_change_fails_the_check(self) -> None:
         """AC: a known incompatible change makes the check fail."""
@@ -407,25 +514,20 @@ class TestComparator:
         assert "REGRESSION" in kinds
 
     def test_known_exception_drift_fails_with_tracker(self) -> None:
-        suite = _suite()
-        outcomes: dict[tuple[str, str, str], Any] = {}
-        for case in suite["cases"]:
-            outcomes.update(_legs(case["id"], config=case["config"]))
+        """A case a tracked exception covers cannot drift: fatal, and the finding names the tracker."""
+        outcomes = _green_suite_outcomes()
         outcomes[("typescript", "candidate", "hook-no-override")] = cf.CaseOutcome(
             case_id="hook-no-override", language="typescript", asset="candidate", config="guarded",
             passed=False, reasons=["status: expected 501, got 500"], observed={"status": 500},
         )
-        result = self._compare(outcomes)
+        result = self._compare_with(outcomes, SYNTHETIC_EXCEPTIONS)
         assert result.verdict == "fail"
         drift = [f for f in result.findings if f.kind == "KNOWN_EXCEPTION_DRIFT"]
-        assert drift and drift[0].tracker == TRACKER_3745
+        assert [f.tracker for f in drift] == ["example/tracker#1"]
 
     def test_exception_cannot_hide_new_regression(self) -> None:
-        """A #3745 drift plus an unrelated regression: both surface."""
-        suite = _suite()
-        outcomes: dict[tuple[str, str, str], Any] = {}
-        for case in suite["cases"]:
-            outcomes.update(_legs(case["id"], config=case["config"]))
+        """A drift on a covered case plus an unrelated regression: both surface."""
+        outcomes = _green_suite_outcomes()
         outcomes[("typescript", "candidate", "hook-no-override")] = cf.CaseOutcome(
             case_id="hook-no-override", language="typescript", asset="candidate", config="guarded",
             passed=False, reasons=["status: expected 501, got 500"], observed={"status": 500},
@@ -434,10 +536,17 @@ class TestComparator:
             case_id="execute-success", language="typescript", asset="candidate", config="guarded",
             passed=False, reasons=["status: expected 200, got 500"], observed={"status": 500},
         )
-        result = self._compare(outcomes)
+        result = self._compare_with(outcomes, SYNTHETIC_EXCEPTIONS)
         assert result.verdict == "fail"
         kinds = {f.kind for f in result.findings if f.severity == compare_mod.FATAL}
         assert "KNOWN_EXCEPTION_DRIFT" in kinds and "REGRESSION" in kinds
+
+    def test_a_holding_exception_is_listed_as_info(self) -> None:
+        """While a tracked exception's pins hold, every report lists it: info, never fatal."""
+        result = self._compare_with(_green_suite_outcomes(), SYNTHETIC_EXCEPTIONS)
+        assert result.verdict == "pass"
+        pinned = [f for f in result.findings if f.kind == "KNOWN_EXCEPTION_PINNED"]
+        assert [f.tracker for f in pinned] == ["example/tracker#1"]
 
     def test_improvement_is_nonfatal(self) -> None:
         outcomes = _legs("execute-dryrun-unsupported")
@@ -517,19 +626,41 @@ class TestComparator:
 
 
 # ---------------------------------------------------------------------------
-# 4.4 Known-exceptions contract (tracker #3745 tracking requirement)
+# 4.4 Default-contract parity (#427) and the known-exceptions contract
 # ---------------------------------------------------------------------------
+
+
+class TestDefaultContractParity:
+    """The served default contract is compared across languages, for a hook-less and a hooked node.
+
+    The comparator skips cross-language detection for any case that carries a per-language
+    overlay or a divergence marker, and a known-exception entry reclassifies a failure on a
+    covered case. Either one, on either case, would document this split instead of detecting it.
+    """
+
+    @pytest.mark.parametrize("case_id", DEFAULT_CONTRACT_CASES)
+    def test_the_default_contract_is_compared_across_languages(self, case_id: str) -> None:
+        case = _case(_suite(), case_id)
+        assert not case.get("expect_by_language"), f"{case_id} carries a per-language pin"
+        assert not case.get("known_divergence"), f"{case_id} is marked as a known divergence"
+        assert not case.get("known_issue"), f"{case_id} is marked as a known issue"
+
+    def test_the_hookless_default_omits_hook_and_the_hooked_default_keeps_it(self) -> None:
+        suite = _suite()
+        plain = _case(suite, "manifest-plain-routes")
+        hooked = _case(suite, "manifest-hooked-routes")
+        assert plain["expect"]["body"]["contract"]["routes"] == ROUTES_WITHOUT_HOOK
+        assert hooked["expect"]["body"]["contract"]["routes"] == ROUTES_WITH_HOOK
+        assert plain["node"] != hooked["node"]
+
+    def test_no_shipped_exception_covers_the_default_contract(self) -> None:
+        """The /hook exception retired with #427: a covered case would fail under it, silently."""
+        covered = {case_id for entry in _exceptions()["known_exceptions"] for case_id in entry["case_ids"]}
+        assert not covered & {*DEFAULT_CONTRACT_CASES, "hook-no-override"}
 
 
 class TestKnownExceptionsContract:
     """The shipped known-exceptions document stays honest."""
-
-    def test_hook_501_exception_tracks_3745(self) -> None:
-        exceptions = _exceptions()
-        entry = next(e for e in exceptions["known_exceptions"] if "3745" in e["tracker"])
-        assert "hook-no-override" in entry["case_ids"]
-        assert "manifest-plain-routes" in entry["case_ids"]
-        assert "typescript" in entry["languages"]
 
     def test_exception_case_ids_exist_in_suite(self) -> None:
         suite = _suite()
@@ -582,23 +713,40 @@ class TestReportRenderers:
             ),
         ]
 
-    def test_markdown_carries_asset_sha_and_tracker(self) -> None:
+    def test_markdown_carries_the_asset_sha_and_no_retired_exception(self) -> None:
+        """No exception ships, so the report says so and the default contract is no listed divergence."""
         suite = _suite()
         outcomes: dict[tuple[str, str, str], Any] = {}
         for case in suite["cases"]:
             outcomes.update(_legs(case["id"], config=case["config"]))
         result = compare_mod.compare_suite(suite["cases"], outcomes, _exceptions())
         markdown = report_mod.render_markdown(
-            result, self._assets(), outcomes, {"repo_commit": "abc1234", "baseline_tag": "v1.13.0",
+            result, self._assets(), outcomes, {"repo_commit": "abc1234", "baseline_tag": "v1.27.1",
             "known_exceptions": _exceptions()}, suite["cases"],
         )
         assert "# SDK release verification report" in markdown
         assert "canvastekk_workflow_sdk-1.13.0-py3-none-any.whl" in markdown
         assert "bbbbbbbbbbbbbbbb" in markdown  # sha256 prefix in the asset table
-        assert TRACKER_3745 in markdown
         assert "CheckNodeBase" in markdown
         assert "Python-only" in markdown
         assert "| Case |" in markdown
+        known = markdown.split("## Known baseline exceptions")[1].split("## Intentional language differences")[0]
+        assert "None." in known
+        differences = markdown.split("## Intentional language differences")[1].split("## Shared wire")[0]
+        assert "manifest-plain-routes" not in differences
+        assert "3745" not in markdown
+
+    def test_markdown_names_a_listed_exception_with_its_tracker(self) -> None:
+        suite = _suite()
+        outcomes: dict[tuple[str, str, str], Any] = {}
+        for case in suite["cases"]:
+            outcomes.update(_legs(case["id"], config=case["config"]))
+        result = compare_mod.compare_suite(suite["cases"], outcomes, SYNTHETIC_EXCEPTIONS)
+        markdown = report_mod.render_markdown(
+            result, self._assets(), outcomes, {"baseline_tag": "v1.27.1", "known_exceptions": SYNTHETIC_EXCEPTIONS},
+            suite["cases"],
+        )
+        assert "example/tracker#1" in markdown
 
     def test_markdown_scope_compliance_lines(self) -> None:
         suite = _suite()

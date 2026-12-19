@@ -4,7 +4,7 @@ Renders the comparison result and run metadata into a machine-readable JSON
 document and a human-readable Markdown report. The report ties the exact
 assets under comparison (filename, sha256, source, version, and the module
 origin each leg actually served from) to the per-case evidence, the
-findings, the known baseline exceptions (tracker #3745), and the
+findings, the known baseline exceptions, and the
 intentional-vs-unclassified language differences.
 
 Pure rendering: no I/O — the runner writes the strings.
