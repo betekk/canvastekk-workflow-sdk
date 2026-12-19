@@ -5,6 +5,8 @@ on:
     branches: [dev]
     paths:
       - 'python/**'
+      # echo-node example tests run against the local SDK (#428)
+      - 'examples/echo_node/**'
       - '.agents/skills/**'
       # tests/test_release_publish_guard.py runs a step of this workflow
       - '.github/workflows/release.yml'
@@ -13,6 +15,8 @@ on:
     branches: [dev]
     paths:
       - 'python/**'
+      # echo-node example tests run against the local SDK (#428)
+      - 'examples/echo_node/**'
       - '.agents/skills/**'
       # tests/test_release_publish_guard.py runs a step of this workflow
       - '.github/workflows/release.yml'
@@ -201,3 +205,57 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: diff -r .agents/skills vs python/canvastekk_workflow_sdk/data/skills
         run: diff -r .agents/skills python/canvastekk_workflow_sdk/data/skills
+
+  echo-node-tests:
+    name: Echo node example tests
+    runs-on: ubuntu-24.04
+    if: github.event_name == 'pull_request'
+    defaults:
+      run:
+        working-directory: ${{ github.workspace }}
+    steps:
+      # examples/echo_node/tests were referenced by zero workflows before
+      # #428; this job runs them against the local SDK when the example or
+      # the SDK changes. PR-only like schema-stability: every change reaches
+      # dev via a squash-merged PR, so the PR lane covers it.
+      - name: Check path filter
+        id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            echo_or_sdk:
+              - 'examples/echo_node/**'
+              - 'python/**'
+              - '.github/workflows/ci-python.yml'
+
+      - name: Skip (example and SDK unchanged)
+        if: steps.filter.outputs.echo_or_sdk != 'true'
+        run: echo "echo_node example and SDK unchanged — skipping example tests."
+
+      - name: Checkout
+        if: steps.filter.outputs.echo_or_sdk == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        if: steps.filter.outputs.echo_or_sdk == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install Poetry
+        if: steps.filter.outputs.echo_or_sdk == 'true'
+        run: pip install "poetry>=2.2"
+
+      - name: Install the local SDK (editable, fastapi extra)
+        if: steps.filter.outputs.echo_or_sdk == 'true'
+        working-directory: python
+        run: python -m poetry install --no-interaction -E fastapi
+
+      - name: Run the echo node example tests
+        if: steps.filter.outputs.echo_or_sdk == 'true'
+        working-directory: python
+        # tests/ carries __init__.py and its parent does not, so pytest
+        # inserts examples/echo_node on sys.path and `import handler`
+        # resolves; the SDK comes from the editable install above, never
+        # from the example package's PyPI dependency.
+        run: python -m poetry run pytest ../examples/echo_node/tests -v
