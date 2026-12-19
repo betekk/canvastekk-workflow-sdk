@@ -39,7 +39,6 @@ These are deployment-level env vars that the **deployer** sets — node authors 
 | Variable | Description |
 |----------|-------------|
 | `CWE_API_BASE_URL` | Workflow engine URL for [central node-token verification](../../docs/NODE-TOKEN-CONTRACT.md). |
-| `CANVASTEKK_JWT_SECRET` | Signing secret for HS256 JWT token validation. |
 | `CANVASTEKK_KEYCLOAK_SERVER_URL` | Keycloak base URL (e.g., `https://keycloak.example.com`). |
 | `CANVASTEKK_KEYCLOAK_REALM` | Keycloak realm name. |
 | `CANVASTEKK_KEYCLOAK_AUDIENCE` | Expected `aud` claim in JWT tokens. Optional. |

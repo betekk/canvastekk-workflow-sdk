@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sign } from "jsonwebtoken";
 import { NODE_TOKEN_PREFIX, isNodeToken } from "../src/node-token.js";
 import { TekkNodeAuth } from "../src/auth.js";
 import type { AuthRequest, AuthMiddleware } from "../src/auth.js";
@@ -218,6 +219,50 @@ describe("TekkNodeAuth.apiKey (regression)", () => {
       const middleware = TekkNodeAuth.apiKey();
       const res = await run(middleware, makeReq("wrong"));
       expect(res.statusCode).toBe(401);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+describe("TekkNodeAuth.jwt (regression)", () => {
+  beforeEach(() => {
+    delete process.env.CANVASTEKK_DEV_MODE;
+    process.env.CANVASTEKK_JWT_SECRET = "static-secret";
+  });
+
+  afterEach(() => {
+    delete process.env.CANVASTEKK_JWT_SECRET;
+  });
+
+  const bearer = (token: string): AuthRequest => ({ headers: { authorization: `Bearer ${token}` } });
+
+  it("warns once on selection and still rejects a request without a Bearer token", async () => {
+    const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+    try {
+      const middleware = TekkNodeAuth.jwt();
+      const res = await run(middleware, { headers: { authorization: "Basic abc" } });
+      expect(res.statusCode).toBe(401);
+      expect((res.body as { detail: string }).detail).toBe("Missing Bearer token");
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining("TekkNodeAuth.central()"),
+        "DeprecationWarning",
+        TekkNodeAuth.jwt,
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("warns for the selection and not per request, and still validates signatures", async () => {
+    const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+    try {
+      const middleware = TekkNodeAuth.jwt();
+      const accepted = await run(middleware, bearer(sign({ sub: "engine" }, "static-secret")));
+      expect(accepted.statusCode).toBe(0);
+      const rejected = await run(middleware, bearer(sign({ sub: "engine" }, "other-secret")));
+      expect(rejected.statusCode).toBe(401);
+      expect(warn).toHaveBeenCalledTimes(1);
     } finally {
       warn.mockRestore();
     }

@@ -10,13 +10,14 @@ from fastapi import HTTPException
 from canvastekk_workflow_sdk.auth import (
     NodeAuth,
     TekkApiKeyAuth,
+    TekkJwtAuth,
     TekkNodeAuth,
     _ApiKeyAuth,
     _is_dev_mode,
     _JwtAuth,
     _KeycloakAuth,
 )
-from canvastekk_workflow_sdk.auth.core import TekkCentralAuth
+from canvastekk_workflow_sdk.auth.core import TekkAuthInvalidCredential, TekkCentralAuth
 
 
 def _raise_import_error(message: str):
@@ -24,6 +25,23 @@ def _raise_import_error(message: str):
         raise ImportError(message)
 
     return _raiser
+
+
+class _StubJwt:
+    """Stand-in for PyJWT, which CI's ``-E fastapi`` install does not provide.
+
+    ``decode`` returns the token as the payload and rejects one named token,
+    so the backend's success and rejection paths run without the package.
+    """
+
+    ExpiredSignatureError = type("ExpiredSignatureError", (Exception,), {})
+    InvalidTokenError = type("InvalidTokenError", (Exception,), {})
+
+    @staticmethod
+    def decode(token: str, secret: str, **options: Any) -> dict[str, Any]:
+        if token == "tampered":
+            raise _StubJwt.InvalidTokenError("Signature verification failed")
+        return {"sub": token}
 
 
 class TestIsDevMode:
@@ -467,15 +485,37 @@ class TestNodeAuthFactory:
         assert caught[0].filename == __file__
 
     def test_jwt_factory_returns_jwt_auth(self) -> None:
-        auth = NodeAuth.jwt()
+        with pytest.warns(DeprecationWarning, match=r"NodeAuth\.central\(\)") as caught:
+            auth = NodeAuth.jwt()
+        assert len(caught) == 1
+        assert caught[0].filename == __file__
         assert isinstance(auth, _JwtAuth)
 
     def test_jwt_factory_with_custom_params(self) -> None:
-        auth = NodeAuth.jwt(secret_env_var="MY_SECRET", algorithm="HS512", audience="my-app")
+        with pytest.warns(DeprecationWarning, match=r"NodeAuth\.central\(\)"):
+            auth = NodeAuth.jwt(secret_env_var="MY_SECRET", algorithm="HS512", audience="my-app")
         assert isinstance(auth, _JwtAuth)
         assert auth._secret_env_var == "MY_SECRET"
         assert auth._algorithm == "HS512"
         assert auth._audience == "my-app"
+        # The face re-states the core attributes instead of inheriting the core
+        # constructor; pin the lazy module slot too, which no test reads first.
+        assert auth._jwt_module is None
+
+    @pytest.mark.parametrize("factory", [TekkNodeAuth.jwt, TekkJwtAuth])
+    def test_framework_free_shared_secret_jwt_warns_once_and_still_works(
+        self, factory, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("CANVASTEKK_DEV_MODE", raising=False)
+        monkeypatch.setenv("MY_JWT_SECRET", "test-secret")
+        with pytest.warns(DeprecationWarning, match=r"TekkNodeAuth\.central\(\)") as caught:
+            auth = factory(secret_env_var="MY_JWT_SECRET")
+            auth._jwt_module = _StubJwt
+            assert auth.verify("Bearer engine") == {"auth_mode": "jwt", "payload": {"sub": "engine"}}
+            with pytest.raises(TekkAuthInvalidCredential, match="Invalid token: Signature verification failed"):
+                auth.verify("Bearer tampered")
+        assert len(caught) == 1
+        assert caught[0].filename == __file__
 
     def test_keycloak_factory_returns_keycloak_auth(self) -> None:
         auth = NodeAuth.keycloak()

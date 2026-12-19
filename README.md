@@ -739,7 +739,6 @@ Auth environment variables are only read when the corresponding `NodeAuth` backe
 | Variable | Auth Layer | Description |
 |----------|-----------|-------------|
 | `CWE_API_BASE_URL` | Central (`NodeAuth.central()`) | Base URL of the node-token verifier. |
-| `CANVASTEKK_JWT_SECRET` | JWT / HMAC (`NodeAuth.jwt()`) | Signing secret for HS256 JWT token validation. Requires `PyJWT` package. |
 | `CANVASTEKK_KEYCLOAK_SERVER_URL` | Keycloak (`NodeAuth.keycloak()`) | Keycloak base URL (e.g., `https://keycloak.example.com`). Requires `PyJWT` + `cryptography`. |
 | `CANVASTEKK_KEYCLOAK_REALM` | Keycloak | Keycloak realm name. |
 | `CANVASTEKK_KEYCLOAK_AUDIENCE` | Keycloak | Expected `aud` claim in JWT tokens. Optional — skip if tokens don't include `aud`. |

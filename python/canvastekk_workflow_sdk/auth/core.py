@@ -355,6 +355,8 @@ class TekkCentralAuth(TekkAuthBackend):
 class TekkJwtAuth(TekkAuthBackend):
     """Validate HMAC-SHA256 JWT Bearer tokens (framework-free).
 
+    Deprecated: use ``TekkNodeAuth.central()`` for engine-issued tokens.
+
     Requires the ``PyJWT`` package (optional dependency).
 
     The signing secret is read from ``secret_env_var``
@@ -368,6 +370,11 @@ class TekkJwtAuth(TekkAuthBackend):
         audience: str | None = None,
     ) -> None:
         """Initialize the backend with the secret env var, algorithm, and audience."""
+        warnings.warn(
+            "TekkJwtAuth (including TekkNodeAuth.jwt()) is deprecated; use TekkNodeAuth.central().",
+            DeprecationWarning,
+            skip_file_prefixes=(os.path.dirname(os.path.dirname(__file__)) + os.sep,),
+        )
         self._secret_env_var = secret_env_var
         self._algorithm = algorithm
         self._audience = audience
@@ -643,7 +650,7 @@ class TekkNodeAuth:
         algorithm: str = "HS256",
         audience: str | None = None,
     ) -> TekkJwtAuth:
-        """Create a JWT (HMAC-SHA256) authentication backend.
+        """Create the deprecated shared-secret JWT backend; use ``TekkNodeAuth.central()``.
 
         Requires the ``PyJWT`` package.
 

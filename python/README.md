@@ -2058,7 +2058,6 @@ git commit -m "feat!: change execute() signature"         # Features, marked BRE
 
 ## Roadmap
 
-- [ ] JWT authentication
 - [x] Signed URL handling for file inputs/outputs (v0.6.0 — presigned URL pipeline)
 - [ ] Idempotency checks (S3 output exists?)
 - [ ] Async callback support
