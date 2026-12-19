@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.28.0] - 2026-12-19
+
+### Features
+
+- **auth**: Deprecate the shared-secret NodeAuth.jwt node login (#435)
+
+
+### Documentation
+
+- **uploads**: Upload docs name cds_multipart_upload.py (SDK docstrings, TypeScript header, bundled skill) (#436)
+
+
 ## [1.27.2] - 2026-12-19
 
 ### Bug Fixes
