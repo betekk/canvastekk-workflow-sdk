@@ -6,12 +6,13 @@
 ``307`` to an ``http://`` address, so a registry call that followed it sent
 its ``ctk_`` key over one unencrypted hop.
 
-Every SDK request that carries a credential now goes through
-:func:`urlopen_refusing_redirects` (urllib) or checks for a 3xx right after
-the call (httpx, which never follows unless asked): a redirect is refused and
-raised as an error that names the ``Location``. Nothing here requires HTTPS —
-which scheme to call is the deployer's choice (``docs/decisions.md``); the
-rule is only that a credential is never resent across a redirect.
+Every SDK request that carries a credential refuses redirects. The urllib
+call sites go through :func:`urlopen_refusing_redirects`; the httpx call
+sites state ``follow_redirects=False`` and let ``raise_for_status()`` raise
+for a 3xx. Either way a redirect is refused and raised as an error that
+names the ``Location``. Nothing here requires HTTPS — which scheme to call
+is the deployer's choice (``docs/decisions.md``); the rule is only that a
+credential is never resent across a redirect.
 
 Stdlib only: the deploy runner invokes the registry-convergence command
 without a poetry environment.

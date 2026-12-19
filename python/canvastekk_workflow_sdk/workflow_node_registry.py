@@ -478,7 +478,10 @@ def fetch_published_workflow_node_manifest(
             ``ctk_`` key (see :func:`invalid_ctk_reason`).
         httpx.HTTPError: Transport failure (unreachable engine) — callers
             degrade to a skip note, never a hard failure.
-        httpx.HTTPStatusError: Any non-404 HTTP error status.
+        httpx.HTTPStatusError: Any non-404 HTTP error status. A redirect
+            answer is one of them and is never followed (``follow_redirects``
+            is ``False``): the credential stays on the URL that was called,
+            and the error names the Location (#424).
     """
     headers: dict[str, str] = {"Accept": "application/json"}
     if token:
@@ -492,7 +495,7 @@ def fetch_published_workflow_node_manifest(
             base = base[: -len(suffix.rstrip("/"))]
             break
     url = base + _ENGINE_BY_NAME_PATH + name
-    resp = httpx.get(url, headers=headers, timeout=timeout)
+    resp = httpx.get(url, headers=headers, timeout=timeout, follow_redirects=False)
     if resp.status_code == 404:
         return None
     resp.raise_for_status()
@@ -591,7 +594,9 @@ def register_workflow_node(
         access (``result["name"]``) by delegating to the ``node`` field.
 
     Raises:
-        WorkflowNodeRegistrationError: If the registration request fails.
+        WorkflowNodeRegistrationError: If the registration request fails. A
+            redirect answer fails it too: ``follow_redirects`` is ``False``,
+            so the credential is never resent to the Location (#424).
         ValueError: If ``service_token`` is missing or not a well-formed
             ``ctk_`` key, or if ``invoke_type`` is invalid.
 
@@ -650,7 +655,9 @@ def register_workflow_node(
     headers[auth_name] = auth_value
 
     try:
-        resp = httpx.post(registry_url, json=manifest, headers=headers, timeout=timeout)
+        resp = httpx.post(
+            registry_url, json=manifest, headers=headers, timeout=timeout, follow_redirects=False
+        )
         resp.raise_for_status()
         response_data = resp.json()
 
