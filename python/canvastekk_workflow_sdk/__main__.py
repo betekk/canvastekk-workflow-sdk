@@ -362,17 +362,19 @@ def _run_register(args: list[str]) -> int:
     ``by-name/{name}``. The credential is a ``ctk_`` API key riding
     ``Authorization: Bearer`` (engine DA-1949), validated locally (#239) —
     a legacy or malformed key exits 2 with a rotation/truncation hint
-    before any network call.
+    before any network call. A redirect answer is refused, never followed,
+    so the credential cannot travel to another scheme or host (#424).
 
-    Exit codes: 0 ok · 2 usage · 3 auth (401/403) · 4 other 4xx · 5 5xx ·
-    6 network. The token is read from ``CANVASTEKK_NODE_REGISTRATION_KEY`` and is
-    never printed.
+    Exit codes: 0 ok · 2 usage · 3 auth (401/403) · 4 other 4xx · 5 5xx or
+    a refused redirect · 6 network. The token is read from
+    ``CANVASTEKK_NODE_REGISTRATION_KEY`` and is never printed.
     """
     import os
     import urllib.error
     import urllib.parse
     import urllib.request
 
+    from canvastekk_workflow_sdk._redirects import urlopen_refusing_redirects
     from canvastekk_workflow_sdk.workflow_node_registry import registry_auth_header
 
     def _usage() -> int:
@@ -432,7 +434,7 @@ def _run_register(args: list[str]) -> int:
         req = urllib.request.Request(url, data=body, method=method)
         req.add_header("Content-Type", "application/json")
         req.add_header(*registry_auth_header(token))
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urlopen_refusing_redirects(req, timeout=30) as resp:
             return resp.status, resp.read()
 
     def _exit(code: int, message: str, extra: dict | None = None) -> int:

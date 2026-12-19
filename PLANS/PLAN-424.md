@@ -61,15 +61,17 @@ Classified, deliberately unchanged (evidence in Technical Notes): `__main__._man
 
 ### Phase 2: Python — the other credentialed callers (three commits)
 
-- [ ] **2.1** `ctk register`: write the test first in `python/tests/test_cli_register.py` — `--manifest <file>` against an origin that answers the POST with 301 to a `target`: exit code 5, the message names the Location but not the credential, one request attempt, and `target` recorded no `Authorization` header; re-point the six existing `urllib` patch lines to the new seam
+- [x] **2.1** `ctk register`: write the test first in `python/tests/test_cli_register.py` — `--manifest <file>` against an origin that answers the POST with 301 to a `target`: exit code 5, the message names the Location but not the credential, one request attempt, and `target` recorded no `Authorization` header; re-point the six existing `urllib` patch lines to the new seam
     — **Why:** urllib follows a 301 on a POST and forwards the header (measured, Technical Notes), so the register path has the same exposure as the list call — and today reports success
     — **Done when:** on the unmodified tree the test fails because the exit code is 0 and `target` holds the `Authorization` header
     — **Consumers affected:** `test_cli_register.py`
+    — **Done:** redirect test in test_cli_register.py, red on the unmodified tree (exit 0 and the target held two Authorization headers); six seams re-pointed and the manifest fixture shared as MANIFEST_FILE; fixes: none
 
-- [ ] **2.2** Route `_run_register`'s `_request` through `urlopen_refusing_redirects`
+- [x] **2.2** Route `_run_register`'s `_request` through `urlopen_refusing_redirects`
     — **Why:** closes the register path; `RedirectRefused` is an `HTTPError`, so the existing status mapping reports it as exit 5 at the first attempt, with no retry
     — **Done when:** tests of 2.1 pass; the whole `test_cli_register.py` is green
     — **Consumers affected:** `ctk register` in node deploy pipelines
+    — **Done:** `_request` through `urlopen_refusing_redirects`; the refusal reaches exit 5 at the first attempt through the existing HTTPError handling, and the docstring says so; fixes: none
 
 - [ ] **2.3** httpx registry helpers: write the tests first (`python/tests/test_registry.py`, `python/tests/test_registry_diff.py`) against a real origin answering 307 to a `target`: `register_workflow_node` raises `WorkflowNodeRegistrationError` with `status_code` 307 and a message naming the Location but not the credential; `fetch_published_workflow_node_manifest` raises `RedirectRefused`; `ctk probe --engine-url` turns it into the registry-diff skip note; `target` records nothing
     — **Why:** httpx never follows unless asked, but a 3xx today dies as a bare JSON decode error outside every `httpx.HTTPError` handler — refused, yet not clear
@@ -162,3 +164,4 @@ Classified, deliberately unchanged (evidence in Technical Notes): `__main__._man
 
 LOG Phase 1: full gate — anchor: credential-transport path (new `_redirects.py`).
 GATE pre-commit-tree(9439eec+phase1) tier=full lint=t(py ruff) typecheck=n.a(py configures none; ts untouched) build=-(ts untouched) unit=t(py 2749 passed) e2e=n.a
+GATE 03a3048 tier=full lint=t(py ruff) typecheck=n.a(py configures none; ts untouched) build=-(ts untouched) unit=t(py 2749 passed) e2e=n.a — the Phase 1 commit of the run recorded above
