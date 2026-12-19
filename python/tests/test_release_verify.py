@@ -694,7 +694,33 @@ class TestKnownExceptionsContract:
 
 
 # ---------------------------------------------------------------------------
-# 4.5 Report renderers
+# 4.5 Runner self-check
+# ---------------------------------------------------------------------------
+
+
+class TestRunnerSelfCheck:
+    """The runner's self-check proves the gate bites: one doctored outcome per injection."""
+
+    def test_every_injection_fails_a_green_run(self) -> None:
+        import runner
+
+        failures = runner.self_check_incompatibilities(_suite()["cases"], _green_suite_outcomes(), _exceptions())
+
+        assert failures == []
+
+    def test_an_injection_the_comparator_cannot_catch_is_reported(self) -> None:
+        """Negative fixture: a suite without the injected case gives the comparator nothing to fail."""
+        import runner
+
+        cases = [case for case in _suite()["cases"] if case["id"] != "manifest-plain-routes"]
+        failures = runner.self_check_incompatibilities(cases, _green_suite_outcomes(), _exceptions())
+
+        label = next(label for _, _, case_id, label in runner.SELF_CHECK_INJECTIONS if case_id == "manifest-plain-routes")
+        assert failures == [label]
+
+
+# ---------------------------------------------------------------------------
+# 4.6 Report renderers
 # ---------------------------------------------------------------------------
 
 
