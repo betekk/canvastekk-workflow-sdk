@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { NodeTokenClaims } from "./node-token.js";
+import { fetchRefusingRedirects } from "./url-policy.js";
 
 /**
  * Checks if dev mode is enabled via CANVASTEKK_DEV_MODE env var.
@@ -156,12 +157,13 @@ export class TekkNodeAuth {
     /**
      * Calls the engine verify endpoint; resolves to the verdict.
      * Rejects on any transport or protocol failure — the caller fails
-     * closed (503) and never caches.
+     * closed (503) and never caches. A redirect answer is refused, never
+     * followed, so the token is never resent to another origin (#424).
      */
     async function remoteVerify(token: string, baseUrl: string): Promise<{ valid: boolean; claims?: NodeTokenClaims }> {
       let resp: globalThis.Response;
       try {
-        resp = await fetch(`${baseUrl.replace(/\/$/, "")}${verifyPath}`, {
+        resp = await fetchRefusingRedirects(`${baseUrl.replace(/\/$/, "")}${verifyPath}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token }),

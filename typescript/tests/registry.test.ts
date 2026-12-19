@@ -1,4 +1,6 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import { RedirectRefused } from "../src/url-policy.js";
+import { startRedirectServers, type RedirectServers } from "./redirect-servers-fixture.js";
 import {
   buildWorkflowNodeRegistryPayload,
   extractNodeData,
@@ -494,5 +496,50 @@ describe("diffAgainstPublishedWorkflowNodeManifest (#233)", () => {
 
   it("version drift is reported as a field", () => {
     expect(diffAgainstPublishedWorkflowNodeManifest(local, { ...local, version: "1.9.0" })).toEqual(["version"]);
+  });
+});
+
+describe("redirect answers are refused (#424)", () => {
+  let servers: RedirectServers;
+
+  beforeEach(async () => {
+    servers = await startRedirectServers();
+  });
+  afterEach(async () => {
+    await servers.close();
+  });
+
+  it("registerWorkflowNode: a 307 rejects naming the Location and forwards no credential", async () => {
+    servers.redirect(307);
+
+    const refusal = await registerWorkflowNode(
+      { definition: testDef },
+      servers.originBase + "/api/workflows/nodes/",
+      { serviceToken: CTK },
+    ).then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    expect(refusal).toBeInstanceOf(WorkflowNodeRegistrationError);
+    const error = refusal as WorkflowNodeRegistrationError;
+    expect(error.statusCode).toBe(307);
+    expect(error.message).toContain(servers.targetUrl("/api/workflows/nodes/"));
+    expect(error.message).not.toContain(CTK);
+    expect(servers.targetRequests).toEqual([]);
+    expect(servers.originRequests).toHaveLength(1);
+  });
+
+  it("fetchPublishedWorkflowNodeManifest: a 307 rejects with RedirectRefused naming the Location", async () => {
+    servers.redirect(307);
+
+    const refusal = await fetchPublishedWorkflowNodeManifest(servers.originBase, "echo", { token: CTK }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    expect(refusal).toBeInstanceOf(RedirectRefused);
+    expect((refusal as RedirectRefused).location).toBe(servers.targetUrl("/api/workflows/nodes/by-name/echo"));
+    expect(servers.targetRequests).toEqual([]);
   });
 });

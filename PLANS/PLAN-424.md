@@ -9,7 +9,7 @@
 From ticket #424:
 
 - [x] AC1a: A test fails on `dev` first because the convergence list URL is unslashed, and passes once it is `/api/workflows/nodes/` (one request, no redirect).
-- [ ] AC1b: A test fails on `dev` first because a 3xx answer is followed, and passes once it raises an error naming the Location — for the convergence list call, and by the same rule for `_delete`, `ctk register`, the two httpx registry helpers, the node-token verify and the TypeScript registry, CLI and verify calls.
+- [x] AC1b: A test fails on `dev` first because a 3xx answer is followed, and passes once it raises an error naming the Location — for the convergence list call, and by the same rule for `_delete`, `ctk register`, the two httpx registry helpers, the node-token verify and the TypeScript registry, CLI and verify calls.
 - [ ] AC2: The retired reseed route literal (the ticket's AC2 string) is left nowhere in code or README: `git grep` over the tracked tree returns nothing.
 - [ ] AC3: A release is published and its version noted on the ticket — **post-merge follow-up** (see Dependencies); not claimable before merge.
 
@@ -98,25 +98,29 @@ Classified, deliberately unchanged (evidence in Technical Notes): `__main__._man
 
 ### Phase 3: TypeScript — the same rule for `fetch`
 
-- [ ] **3.1** Write the test first in `typescript/tests/url-policy.test.ts` against a real `node:http` origin answering 307 to a `target`: `fetchRefusingRedirects` rejects with `RedirectRefused` whose message names the Location but not the credential, and `target` records nothing
+- [x] **3.1** Write the test first in `typescript/tests/url-policy.test.ts` against a real `node:http` origin answering 307 to a `target`: `fetchRefusingRedirects` rejects with `RedirectRefused` whose message names the Location but not the credential, and `target` records nothing
     — **Why:** Node's `fetch` follows redirects by default; the helper does not exist on `dev`
     — **Done when:** on the unmodified tree the import fails; after 3.2 the test passes
     — **Consumers affected:** `url-policy.ts` consumers
+    — **Done:** eight tests in tests/url-policy.test.ts (five statuses, a 307 without Location, a pass-through, the `manual` pin and the opaque-redirect shape) over the new tests/redirect-servers-fixture.ts; red on the unmodified tree (helper absent); fixes: none
 
-- [ ] **3.2** Add to `typescript/src/url-policy.ts`: `RedirectRefused`, `redirectRefusedMessage` and `fetchRefusingRedirects` (`redirect: "manual"`, then refuse a 3xx or opaque-redirect answer)
+- [x] **3.2** Add to `typescript/src/url-policy.ts`: `RedirectRefused`, `redirectRefusedMessage` and `fetchRefusingRedirects` (`redirect: "manual"`, then refuse a 3xx or opaque-redirect answer)
     — **Why:** one seam, mirroring `_redirects.py`; `manual` keeps the Location readable, which `redirect: "error"` discards (measured)
     — **Done when:** tests of 3.1 pass
     — **Consumers affected:** 3.4
+    — **Done:** `RedirectRefused`, `redirectRefusedMessage` and `fetchRefusingRedirects` in url-policy.ts; fixes: none
 
-- [ ] **3.3** Write the call-site tests first, each against real servers: in `registry.test.ts` `registerWorkflowNode` rejects with `WorkflowNodeRegistrationError` (`statusCode` 307) naming the Location while `target` sees no `Authorization`; `fetchPublishedWorkflowNodeManifest` rejects with `RedirectRefused`; in `cli.test.ts` `cliMain(["register", …])` exits 5 naming the Location but not the credential; in `auth.test.ts` the verify origin answers 307 and the middleware answers 503 while `target` never receives the token body
+- [x] **3.3** Write the call-site tests first, each against real servers: in `registry.test.ts` `registerWorkflowNode` rejects with `WorkflowNodeRegistrationError` (`statusCode` 307) naming the Location while `target` sees no `Authorization`; `fetchPublishedWorkflowNodeManifest` rejects with `RedirectRefused`; in `cli.test.ts` `cliMain(["register", …])` exits 5 naming the Location but not the credential; in `auth.test.ts` the verify origin answers 307 and the middleware answers 503 while `target` never receives the token body
     — **Why:** `fetch` re-sends a POST body across a 307 (measured), so the TypeScript verify path really does re-send the node token today
     — **Done when:** on the unmodified tree each fails for the stated reason (the target receives the request; no refusal is raised); after 3.4 all pass
     — **Consumers affected:** TS tests only
+    — **Done:** call-site tests in the registry, cli and auth test files, each over real servers; red on the unmodified tree for the stated reasons (the CLI exits 0 after following, both registry calls resolve, the verify token is re-sent in a POST to the other origin); fixes: the CLI test first made no redirect (red for the wrong reason, a 404) and then read a manifest directory an earlier block deletes in `afterAll`; it now owns its manifest, and `afterAll` is imported where it was only reaching the vitest global
 
-- [ ] **3.4** Route the five credentialed `fetch` calls (`workflow-node-registry.ts` ×2, `cli.ts` ×2, `auth.ts` ×1) through `fetchRefusingRedirects`, and map the refusal in `registerWorkflowNode` and the CLI; run the per-file `tsc` command from R4 on every edited test file
+- [x] **3.4** Route the five credentialed `fetch` calls (`workflow-node-registry.ts` ×2, `cli.ts` ×2, `auth.ts` ×1) through `fetchRefusingRedirects`, and map the refusal in `registerWorkflowNode` and the CLI; run the per-file `tsc` command from R4 on every edited test file
     — **Why:** closes the TypeScript side; no new export joins the parity mirror modules
     — **Done when:** tests of 3.3 pass; `tsc --noEmit`, eslint, vitest and `npm run build` green
     — **Consumers affected:** public `registerWorkflowNode`, `fetchPublishedWorkflowNodeManifest`, the npm `ctk` bin, `TekkNodeAuth.central()`
+    — **Done:** the five `fetch` calls through `fetchRefusingRedirects`; the refusal mapped in `registerWorkflowNode` (the answer's status, not 500) and in the CLI (exit 5); fixture listed in tsconfig.tests.json; R4 per-file typecheck shows zero new errors (tests/registry.test.ts keeps five pre-existing errors on untouched lines, six on HEAD); fixes: none
 
 ### Phase 4: Docs
 
@@ -171,3 +175,6 @@ GATE 03a3048 tier=full lint=t(py ruff) typecheck=n.a(py configures none; ts unto
 LOG REVISE 2.3-2.4: the planned httpx 3xx check rested on a claim taken from memory — that `raise_for_status()` lets a 3xx through. The red run showed it raises `HTTPStatusError` naming the Location; confirmed in the httpx 0.28.1 and 0.29.0 sources. Steps reduced to pins plus the stated default; no `_apply_registry_diff` change.
 LOG Phase 2: full gate — anchor: auth path (`auth/core.py::_remote_verify`) and credential transport (`ctk register`).
 GATE pre-commit-tree(9606c58+phase2) tier=full lint=t(py ruff) typecheck=n.a(py configures none; ts untouched) build=-(ts untouched) unit=t(py 2756 passed) e2e=n.a
+GATE d792b41 tier=full lint=t(py ruff) typecheck=n.a(py configures none; ts untouched) build=-(ts untouched) unit=t(py 2756 passed) e2e=n.a — the Phase 2 head of the run recorded above (its first two commits were light-gated one by one)
+LOG Phase 3: full gate — anchor: credential transport (the TypeScript registry, CLI and node-token verify calls).
+GATE pre-commit-tree(d792b41+phase3) tier=full lint=t(py ruff + ts eslint) typecheck=t(ts tsc --noEmit; R4 per-file, zero new errors) build=t(ts tsup, dts pass) unit=t(ts vitest 1733 passed; py parity 15 — no python file changed since the d792b41 full run) e2e=n.a

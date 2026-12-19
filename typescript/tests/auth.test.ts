@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NODE_TOKEN_PREFIX, isNodeToken } from "../src/node-token.js";
 import { TekkNodeAuth } from "../src/auth.js";
 import type { AuthRequest, AuthMiddleware } from "../src/auth.js";
+import { startRedirectServers } from "./redirect-servers-fixture.js";
 
 function makeReq(key?: string): AuthRequest {
   const headers: Record<string, string> = {};
@@ -229,5 +230,33 @@ describe("TekkNodeAuth factories (#225; NodeAuth alias removed in 1.0.0, #272)",
     expect(typeof TekkNodeAuth.central).toBe("function");
     expect(typeof TekkNodeAuth.jwt).toBe("function");
     expect(typeof TekkNodeAuth.keycloak).toBe("function");
+  });
+});
+
+describe("TekkNodeAuth.central over a real server (#424)", () => {
+  beforeEach(() => {
+    delete process.env.CANVASTEKK_DEV_MODE;
+    delete process.env.CANVASTEKK_API_KEY;
+    delete process.env.CANVASTEKK_API_KEY_NEXT;
+  });
+  afterEach(() => {
+    delete process.env.CWE_API_BASE_URL;
+  });
+
+  it("a redirected verify answer fails closed and the token is never resent", async () => {
+    const servers = await startRedirectServers();
+    try {
+      servers.redirect(307);
+      process.env.CWE_API_BASE_URL = servers.originBase;
+
+      const result = await run(TekkNodeAuth.central(), makeReq(VALID_TOKEN));
+
+      expect(servers.originRequests).toHaveLength(1);
+      expect(servers.originRequests[0]?.body).toContain(VALID_TOKEN);
+      expect(servers.targetRequests).toEqual([]);
+      expect(result.statusCode).toBe(503);
+    } finally {
+      await servers.close();
+    }
   });
 });
