@@ -30,7 +30,7 @@ class NodeOutputUploadSession(BaseModel):
     original wire shape. For ``multipart-upload-capability`` descriptors,
     complete/abort carry the array element ref and status carries
     ``upload_id`` (plus ``index``/``suffix`` for arrays), because the engine
-    has no session binding to consult. See ``multipart.py`` for the flow.
+    has no session binding to consult. See ``cds_multipart_upload.py`` for the flow.
 
     Shared wire contract (snake_case): ``initiate`` POST
     ``{"size", "content_type"}`` → ``{"upload_id", "part_size",
@@ -125,9 +125,9 @@ class NodeOutputS3PresignedUploader:
     """Upload binary outputs via engine-provided upload sessions.
 
     Sessions are redeemed through the multipart client
-    (``multipart.upload_via_cds_multipart_session``). A failed upload raises
-    :class:`NodeIOError` / :class:`NodeExecutionError`, which the router
-    layer (``app.py``) converts into a ``fail``/``UPLOAD_FAILED``
+    (``cds_multipart_upload.upload_via_cds_multipart_session``). A failed
+    upload raises :class:`NodeIOError` / :class:`NodeExecutionError`, which
+    the router layer (``app.py``) converts into a ``fail``/``UPLOAD_FAILED``
     response — silently reporting success with local-only paths would
     strand downstream consumers (DA-1711 4.1).
     """
