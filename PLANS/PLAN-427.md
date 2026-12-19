@@ -164,3 +164,4 @@ GATE pre-commit-tree(8bd0df1+phase2) tier=full lint=t(py ruff + ts eslint) typec
 LOG commit-message gate (the Phase 2 fix commit): rejected under `--strict` with `footer-leading-blank`, and no commit was made. A wrapped body line began with a date, which the parser reads as a footer starting mid-paragraph. Reworded so no body line starts with a `token:`-shaped fragment; passed on the re-run.
 LOG Phase 3: light — docs, a README row and the bundled skill in both copies; no Python or TypeScript source changed. The tests that read the changed text ran.
 GATE pre-commit-tree(dcd63d2+phase3) tier=light lint=t(ruff over the CI paths) typecheck=n.a(no source changed) build=- unit=t(the three test files that read the changed text: 12 passed) e2e=n.a
+GATE cae5ea7 tier=full lint=t(py ruff + ts eslint) typecheck=t(ts tsc --noEmit) build=t(poetry build + npm run build, both built) unit=t(py 2767 passed; ts vitest 1743 passed) e2e=n.a — ticket exit gate on the final tree
