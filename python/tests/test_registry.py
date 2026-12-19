@@ -1074,3 +1074,35 @@ class TestStampedDualWrite:
         constraints = payload.get("constraints", {})
         assert constraints.get("minimum_sdk_version") == "0.23.1"
         assert constraints.get("sdk_version") == manifest.sdk_version
+
+
+class TestRedirectAnswerIsRefused:
+    """#424: a registration call never follows a redirect. ``follow_redirects`` is stated
+    False, and httpx's ``raise_for_status`` turns the 3xx into an error that names the
+    Location instead of resending the credential to it."""
+
+    def test_a_307_answer_raises_naming_the_location_and_forwards_no_credential(self, redirect_servers) -> None:
+        redirect_servers.redirect(307)
+
+        with pytest.raises(WorkflowNodeRegistrationError) as exc:
+            register_workflow_node(
+                DummyNode(),
+                redirect_servers.origin_base + "/api/workflows/nodes/",
+                service_token=CTK,
+            )
+
+        assert [r.authorization for r in redirect_servers.target_requests] == []
+        assert len(redirect_servers.origin_requests) == 1
+        assert exc.value.status_code == 307
+        assert redirect_servers.target_url("/api/workflows/nodes/") in str(exc.value)
+        assert CTK not in str(exc.value)
+
+    def test_the_call_states_that_redirects_are_not_followed(self) -> None:
+        mock_response = MagicMock()
+        mock_response.status_code = 201
+        mock_response.json.return_value = {"id": "node-123", "status": "registered"}
+
+        with patch("canvastekk_workflow_sdk.workflow_node_registry.httpx.post", return_value=mock_response) as mock_post:
+            register_workflow_node(DummyNode(), "https://registry.example.com/api/nodes", service_token=CTK)
+
+        assert mock_post.call_args.kwargs["follow_redirects"] is False

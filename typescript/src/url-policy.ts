@@ -1,5 +1,6 @@
 /**
- * URL policy helpers — SSRF protection for download and upload URLs.
+ * URL policy helpers — SSRF protection for download and upload URLs, and the
+ * redirect policy for requests that carry a credential (#424).
  *
  * Baseline defense (per PLAN-DA-1711 step 1.1):
  * - Scheme must be `https` (`http` tolerated only in dev mode).
@@ -166,4 +167,47 @@ export async function validateExternalUrl(
     }
   }
   return url;
+}
+
+/**
+ * A request that carries a credential was answered with a redirect; the SDK did
+ * not follow it (#424). The message names the `Location` and never a credential.
+ */
+export class RedirectRefused extends Error {
+  /** The 3xx status of that answer (0 for a spec-strict opaque redirect). */
+  readonly status: number;
+  /** The `Location` header of that answer, or null. */
+  readonly location: string | null;
+
+  constructor(url: string, status: number, location: string | null) {
+    const target = location ?? "(no Location header)";
+    super(
+      `redirect refused — ${url} was answered HTTP ${status} redirecting to ${target}; ` +
+        "a credential is never resent across a redirect, call the canonical URL instead",
+    );
+    this.name = "RedirectRefused";
+    this.status = status;
+    this.location = location;
+  }
+}
+
+/**
+ * `fetch` for a request that carries a credential: a redirect is never followed.
+ *
+ * Node's `fetch` follows redirects by default and re-sends a POST body to the
+ * redirect target, so a credential could travel to another scheme or host. The
+ * request asks for `redirect: "manual"` and a 3xx answer is refused here;
+ * `redirect: "error"` would discard the Location.
+ *
+ * @param url - The URL to request
+ * @param init - The request's options; `redirect` is always overridden
+ * @returns The response, when it is not a redirect
+ * @throws {RedirectRefused} The server answered with a redirect
+ */
+export async function fetchRefusingRedirects(url: string, init: RequestInit): Promise<Response> {
+  const resp = await fetch(url, { ...init, redirect: "manual" });
+  if (resp.type === "opaqueredirect" || resp.status === 0 || (resp.status >= 300 && resp.status < 400)) {
+    throw new RedirectRefused(url, resp.status, resp.headers.get("location"));
+  }
+  return resp;
 }

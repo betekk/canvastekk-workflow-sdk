@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import { VERSION } from "../src/version.js";
 import { writeFileSync, rmSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 import { buildEngineRequest, probeManifest, cliMain, applyRegistryDiff } from "../src/cli.js";
 import { WorkflowNodeManifestSchema } from "../src/workflow-node-manifest.js";
+import { startRedirectServers } from "./redirect-servers-fixture.js";
 
 /** Well-formed registry credential (DA-1948 shape: ctk_ + 43). */
 const CTK = "ctk_" + "x".repeat(43);
@@ -423,6 +424,42 @@ describe("probeManifest keeps `warnings` exactly as in 1.14 (#357 review)", () =
     } finally {
       stdout.mockRestore();
       rmSync(probeDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("cliMain register refuses redirects (#424)", () => {
+  const realFetch = globalThis.fetch;
+  // The register block above deletes its manifest directory in afterAll.
+  const redirectDir = mkdtempSync(join(tmpdir(), "sdk-cli-redirect-"));
+  const redirectManifest = join(redirectDir, "manifest.json");
+  writeFileSync(redirectManifest, JSON.stringify(canonicalManifest));
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    globalThis.fetch = realFetch;
+  });
+  afterAll(() => rmSync(redirectDir, { recursive: true, force: true }));
+
+  it("exit 5 naming the Location; the credential is neither forwarded nor printed", async () => {
+    vi.stubEnv("CANVASTEKK_NODE_REGISTRATION_KEY", CTK);
+    const servers = await startRedirectServers();
+    servers.redirect(307);
+    const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+    try {
+      const code = await cliMain([
+        "register", "--manifest", redirectManifest, "--engine-url", servers.originBase, "--json",
+      ]);
+      const written = stdout.mock.calls.map((c) => String(c[0])).join("");
+
+      expect(code).toBe(5);
+      expect(servers.targetRequests).toEqual([]);
+      expect(written).toContain("redirect refused");
+      expect(written).toContain(servers.targetUrl("/api/workflows/nodes/"));
+      expect(written).not.toContain(CTK);
+    } finally {
+      stdout.mockRestore();
+      await servers.close();
     }
   });
 });

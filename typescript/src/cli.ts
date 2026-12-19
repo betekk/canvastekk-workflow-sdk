@@ -13,10 +13,11 @@
  * credential is a ctk_ API key riding Authorization: Bearer (engine DA-1949),
  * validated locally (#239) — a legacy/malformed token fails with exit 2
  * before any network call. Read from CANVASTEKK_NODE_REGISTRATION_KEY,
- * never printed.
+ * never printed. A redirect answer is refused, never followed, so the
+ * credential cannot travel to another scheme or host (#424).
  *
  * Exit codes: 0 ok · 2 usage · 3 auth (401/403) · 4 other 4xx · 5 5xx/server
- * · 6 network. The token is never printed.
+ * or a refused redirect · 6 network. The token is never printed.
  *
  * probe runs offline by default: zod manifest validation, the engine-request
  * mirror (required keys, no slug key, whitelist), and the host-ceiling
@@ -39,6 +40,7 @@ import {
 } from "./workflow-node-registry.js";
 import { versionTuple, compareVersionTuples } from "./workflow-node-manifest-diff.js";
 import { workflowInputWarnings } from "./workflow-inputs.js";
+import { RedirectRefused, fetchRefusingRedirects } from "./url-policy.js";
 
 const ENGINE_REQUEST_ALLOWED = new Set([
   "name",
@@ -345,8 +347,12 @@ async function runRegister(args: string[]): Promise<number> {
 
   let resp: Response;
   try {
-    resp = await fetch(base, { method: "POST", headers, body: JSON.stringify(payload) });
+    resp = await fetchRefusingRedirects(base, { method: "POST", headers, body: JSON.stringify(payload) });
   } catch (e) {
+    if (e instanceof RedirectRefused) {
+      // The engine did not fail, it redirected: report it as its answer, not as a network error (#424).
+      return exit(5, `Engine error (HTTP ${e.status}): ${e.message}`);
+    }
     return exit(6, `Network error reaching ${base}: ${(e as Error).message}`);
   }
   if (resp.status === 401 || resp.status === 403) {
@@ -363,7 +369,7 @@ async function runRegister(args: string[]): Promise<number> {
 
   let nodeId = "";
   try {
-    const byName = await fetch(base + "by-name/" + encodeURIComponent(String(payload.name)), { headers });
+    const byName = await fetchRefusingRedirects(base + "by-name/" + encodeURIComponent(String(payload.name)), { headers });
     if (byName.ok) nodeId = ((await byName.json()) as { id?: string }).id ?? "";
   } catch {
     nodeId = "";

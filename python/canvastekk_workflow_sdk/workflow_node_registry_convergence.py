@@ -6,7 +6,9 @@ Deploy-time semantics, unchanged from the absorbed copies:
 
 Single source: node-slugs.txt (repo root). At deploy time this script:
 
-1. Lists active nodes from the workflow-engine registry.
+1. Lists active nodes from the workflow-engine registry, on the canonical
+   (slashed) collection path. A redirect answer is refused, never followed,
+   so the credential never travels to another scheme or host (#424).
 2. Drains (soft-retires) actives that are ALL of:
      - declared in the git history of node-slugs.txt (HEAD ancestry only),
      - absent from node-slugs.txt@HEAD (a slug still in the file is never
@@ -40,6 +42,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from canvastekk_workflow_sdk._redirects import urlopen_refusing_redirects
 from canvastekk_workflow_sdk.workflow_node_registry import registry_auth_header
 
 PAGE_SIZE = 100
@@ -78,7 +81,7 @@ def fetch_actives(registry_base: str, token: str) -> list[dict]:
     page = 0
     total_pages = 1
     while page < total_pages:
-        url = f"{base}/api/workflows/nodes?status=active&size={PAGE_SIZE}&page={page}"
+        url = f"{base}/api/workflows/nodes/?status=active&size={PAGE_SIZE}&page={page}"
         data = _get_json(url, token)
         actives.extend(data.get("content", []))
         pg = data.get("page", {}) or {}
@@ -239,7 +242,7 @@ def assert_staged(
 def _get_json(url: str, token: str) -> dict:
     auth_name, auth_value = registry_auth_header(token)
     req = urllib.request.Request(url, headers={auth_name: auth_value})
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with urlopen_refusing_redirects(req, timeout=30) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -247,7 +250,7 @@ def _delete(url: str, token: str) -> None:
     auth_name, auth_value = registry_auth_header(token)
     req = urllib.request.Request(url, method="DELETE", headers={auth_name: auth_value})
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urlopen_refusing_redirects(req, timeout=30) as resp:
             resp.read()
     except urllib.error.HTTPError as exc:
         if exc.code != 404:

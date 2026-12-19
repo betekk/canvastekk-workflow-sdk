@@ -115,3 +115,14 @@ on a fresh runner `python/` and `typescript/` do not exist yet and `bash`
 cannot start. Grep the workflow for a top-level `defaults:` before adding a
 job or an early step, and test a new job's commands from that job's working
 directory (DA-3026, DA-3160, #198, #200).
+
+### R7. A request that carries a credential never follows a redirect
+
+Every call that sends a credential goes through the redirect-refusing helper of
+its runtime: `urlopen_refusing_redirects` (`_redirects.py`) for `urllib`,
+`fetchRefusingRedirects` (`url-policy.ts`) for `fetch`; an `httpx` call states
+`follow_redirects=False`. Engine collections are called on their canonical
+slashed path (`/api/workflows/nodes/`, `/api/workflows/definitions/`), so no
+redirect is needed. A redirect answer is an error that names the `Location`,
+never a request to somewhere else (#424, engine#2190;
+`docs/decisions.md`, 2026-12-19).

@@ -1320,8 +1320,9 @@ ctk register my_node.handler:manifest \
 
 `register` maps the manifest to the engine vocabulary (`name`=slug, `label`=display),
 authenticates with your `ctk_` API key (`Authorization: Bearer`), POSTs to `{engine}/api/workflows/nodes/`, and
-verifies via `by-name/{name}`. Exit codes: 0 ok · 2 usage · 3 auth · 4 4xx · 5 5xx ·
-6 network. See the External Author Guide for the full contract.
+verifies via `by-name/{name}`. A redirect answer is refused, never followed, so the credential cannot
+reach another scheme or host (#424). Exit codes: 0 ok · 2 usage · 3 auth · 4 4xx · 5 5xx or a refused
+redirect · 6 network. See the External Author Guide for the full contract.
 
 **Registry credentials are `ctk_` API keys** — your key starts with `ctk_` (47
 chars: `ctk_` + 43). Treat it like a password: never commit it, never paste it in
@@ -1560,7 +1561,7 @@ print(result.status)          # "completed" or "failed"
 print(result.final_outputs)   # {"result": ...}
 print(result.duration_ms)     # total execution time
 
-# Export for engine — produces JSON POSTable to /api/workflows/definitions
+# Export for engine — produces JSON POSTable to /api/workflows/definitions/
 import json
 payload = {"name": "my-pipeline", "spec": spec.model_dump(mode="json")}
 ```
@@ -1708,7 +1709,7 @@ Matching engine routing semantics:
 ```python
 spec_json = spec.model_dump(mode="json")
 payload = {"name": "my-pipeline", "spec": spec_json}
-# POST payload to https://engine.example.com/api/workflows/definitions
+# POST payload to https://engine.example.com/api/workflows/definitions/
 ```
 
 ---

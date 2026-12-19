@@ -136,7 +136,7 @@ class TestRunRegister:
             calls.append((req.method, req.full_url))
             return responses.pop(0)
 
-        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        with patch("canvastekk_workflow_sdk._redirects.urlopen_refusing_redirects", side_effect=fake_urlopen):
             code, out, _ = self._run(
                 ["tests.test_cli_register:_manifest_module_marker", "--engine-url", "https://eng", "--json"]
             )
@@ -147,26 +147,26 @@ class TestRunRegister:
         assert calls[1][1] == "https://eng/api/workflows/nodes/by-name/echo"
 
     def test_auth_failure_exit_code(self) -> None:
-        import urllib.request
+        import urllib.error
 
         err = urllib.error.HTTPError("u", 401, "Unauthorized", hdrs=None, fp=io.BytesIO(b"{}"))
-        with patch("urllib.request.urlopen", side_effect=err):
+        with patch("canvastekk_workflow_sdk._redirects.urlopen_refusing_redirects", side_effect=err):
             code, _, out = self._run(["tests.test_cli_register:_manifest_module_marker", "--engine-url", "https://eng"])
         assert code == 3
         assert "t0ps3cret" not in out
 
     def test_client_error_exit_code(self) -> None:
-        import urllib.request
+        import urllib.error
 
         err = urllib.error.HTTPError("u", 422, "Unprocessable", hdrs=None, fp=io.BytesIO(b'{"detail": "slug"}'))
-        with patch("urllib.request.urlopen", side_effect=err):
+        with patch("canvastekk_workflow_sdk._redirects.urlopen_refusing_redirects", side_effect=err):
             code, _, _ = self._run(["tests.test_cli_register:_manifest_module_marker", "--engine-url", "https://eng"])
         assert code == 4
 
     def test_network_error_exit_code(self) -> None:
-        import urllib.request
+        import urllib.error
 
-        with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("refused")):
+        with patch("canvastekk_workflow_sdk._redirects.urlopen_refusing_redirects", side_effect=urllib.error.URLError("refused")):
             code, _, _ = self._run(["tests.test_cli_register:_manifest_module_marker", "--engine-url", "https://eng"])
         assert code == 6
 
@@ -194,28 +194,27 @@ class TestProbeValueDomain:
         assert _build_engine_request(m) == build_workflow_node_registry_payload(m, invoke_url=None)
 
 
+#: A complete on-disk manifest, as ``register --manifest`` receives it.
+MANIFEST_FILE = {
+    "slug": "echo",
+    "version": "1.0.0",
+    "name": "Echo",
+    "description": "Echo node",
+    "input_schema": {"type": "object"},
+    "output_schema": {"type": "object"},
+    "id": "echo-v1.0.0",
+    "sdk_version": "0.28.0",
+    "mode": "production",
+    "code_digest": "ab" * 32,
+}
+
+
 class TestRegisterManifestFileInput:
     """DA-2604: register --manifest <file|URL> — parity with the ts CLI."""
 
     def test_manifest_file_registers(self, tmp_path) -> None:
-
         path = tmp_path / "manifest.json"
-        path.write_text(
-            json.dumps(
-                {
-                    "slug": "echo",
-                    "version": "1.0.0",
-                    "name": "Echo",
-                    "description": "Echo node",
-                    "input_schema": {"type": "object"},
-                    "output_schema": {"type": "object"},
-                    "id": "echo-v1.0.0",
-                    "sdk_version": "0.28.0",
-                    "mode": "production",
-                    "code_digest": "ab" * 32,
-                }
-            )
-        )
+        path.write_text(json.dumps(MANIFEST_FILE))
         calls = []
 
         def fake_urlopen(req, timeout=None):
@@ -229,7 +228,7 @@ class TestRegisterManifestFileInput:
 
         with (
             patch.dict("os.environ", {"CANVASTEKK_NODE_REGISTRATION_KEY": "ctk_" + "t" * 43}),
-            patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            patch("canvastekk_workflow_sdk._redirects.urlopen_refusing_redirects", side_effect=fake_urlopen),
         ):
             code = _run_register(["--manifest", str(path), "--engine-url", "https://eng", "--json"])
         assert code == 0
@@ -238,6 +237,36 @@ class TestRegisterManifestFileInput:
     def test_manifest_missing_file_is_usage_error(self, tmp_path) -> None:
         with patch.dict("os.environ", {"CANVASTEKK_NODE_REGISTRATION_KEY": "ctk_" + "t" * 43}):
             assert _run_register(["--manifest", str(tmp_path / "nope.json"), "--engine-url", "https://eng"]) == 2
+
+
+class TestRegisterRefusesRedirects:
+    """#424: urllib follows a 301 on a POST and forwards ``Authorization``; the register
+    call refuses it instead of resending the credential to another origin."""
+
+    def test_a_redirect_answer_exits_5_and_forwards_no_credential(self, redirect_servers, tmp_path) -> None:
+        redirect_servers.redirect(301)
+        path = tmp_path / "manifest.json"
+        path.write_text(json.dumps(MANIFEST_FILE))
+        token = "ctk_" + "t" * 43
+        buf_out, buf_err = io.StringIO(), io.StringIO()
+
+        with (
+            patch.dict("os.environ", {"CANVASTEKK_NODE_REGISTRATION_KEY": token}),
+            redirect_stdout(buf_out),
+            redirect_stderr(buf_err),
+        ):
+            code = _run_register(
+                ["--manifest", str(path), "--engine-url", redirect_servers.origin_base, "--json"]
+            )
+
+        # The leak is asserted first, so a regression shows exactly what was forwarded.
+        assert [r.authorization for r in redirect_servers.target_requests] == []
+        assert code == 5
+        out = buf_out.getvalue()
+        assert "redirect refused" in out
+        assert redirect_servers.target_url("/api/workflows/nodes/") in out
+        assert token not in out
+        assert len(redirect_servers.origin_requests) == 1
 
 
 class TestRegistryConvergenceCommand:
@@ -303,7 +332,7 @@ class TestRegisterRetry:
             return effect
 
         sleeps = []
-        with patch("urllib.request.urlopen", side_effect=fake_urlopen), patch(
+        with patch("canvastekk_workflow_sdk._redirects.urlopen_refusing_redirects", side_effect=fake_urlopen), patch(
             "canvastekk_workflow_sdk.__main__.time.sleep", side_effect=sleeps.append
         ):
             code, out, err = self._run(

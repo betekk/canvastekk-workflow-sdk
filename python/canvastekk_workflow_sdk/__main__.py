@@ -362,17 +362,19 @@ def _run_register(args: list[str]) -> int:
     ``by-name/{name}``. The credential is a ``ctk_`` API key riding
     ``Authorization: Bearer`` (engine DA-1949), validated locally (#239) —
     a legacy or malformed key exits 2 with a rotation/truncation hint
-    before any network call.
+    before any network call. A redirect answer is refused, never followed,
+    so the credential cannot travel to another scheme or host (#424).
 
-    Exit codes: 0 ok · 2 usage · 3 auth (401/403) · 4 other 4xx · 5 5xx ·
-    6 network. The token is read from ``CANVASTEKK_NODE_REGISTRATION_KEY`` and is
-    never printed.
+    Exit codes: 0 ok · 2 usage · 3 auth (401/403) · 4 other 4xx · 5 5xx or
+    a refused redirect · 6 network. The token is read from
+    ``CANVASTEKK_NODE_REGISTRATION_KEY`` and is never printed.
     """
     import os
     import urllib.error
     import urllib.parse
     import urllib.request
 
+    from canvastekk_workflow_sdk._redirects import urlopen_refusing_redirects
     from canvastekk_workflow_sdk.workflow_node_registry import registry_auth_header
 
     def _usage() -> int:
@@ -432,7 +434,7 @@ def _run_register(args: list[str]) -> int:
         req = urllib.request.Request(url, data=body, method=method)
         req.add_header("Content-Type", "application/json")
         req.add_header(*registry_auth_header(token))
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urlopen_refusing_redirects(req, timeout=30) as resp:
             return resp.status, resp.read()
 
     def _exit(code: int, message: str, extra: dict | None = None) -> int:
@@ -727,9 +729,13 @@ def _run_diff(args: list[str]) -> int:
         if result.breaking:
             print()
             print("Breaking changes require a MAJOR version bump before registering.")
-            print("On uat/prod the engine reseed additionally gates MAJOR+schema-diff upgrades")
-            print("behind force_upgrade (update workflow-definitions.json, then POST")
-            print("/api/internal/reseed?force_upgrade=true).")
+            print("The engine applies published definitions through its Reconcile workflow")
+            print("(canvastekk-workflow-engine, .github/workflows/reconcile.yml): node deploys")
+            print("trigger it, or run it for an environment:")
+            print(
+                "  gh workflow run reconcile.yml -R betekk/canvastekk-workflow-engine "
+                "-f environment=<dev|uat|beta|prod>"
+            )
 
     return 1 if (result.breaking or result.errors) else 0
 

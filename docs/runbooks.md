@@ -4,6 +4,14 @@ Environment incidents and their fix, newest first (`civiltekk-memory-skill`).
 A new entry goes above the previous newest; an entry a newer one replaces gets
 a `Superseded-by:` line and stays.
 
+## Python tests: the `poetry` on PATH is invisible under a throwaway `HOME`
+
+Created: 2026-12-19
+**Symptom:** `poetry install` fails at once with `ModuleNotFoundError: No module named 'poetry'` when it runs with a throwaway `HOME` — the rule that keeps an install out of the user's scope.
+**Cause:** the `poetry` on `PATH` is a shim whose package sits in the user's own site directory, which another `HOME` does not see.
+**Fix:** give poetry an environment of its own for the run: `python3 -m venv <scratch>/poetry-venv`, install `poetry>=2.2` into it, and run that binary from `python/` with `POETRY_VIRTUALENVS_IN_PROJECT=true`, as the entry below describes. Do not point the subprocess at the real `HOME` to find the shim; that is the user-scope write the throwaway `HOME` exists to prevent.
+**Verify:** `poetry env info --path` names `python/.venv` inside the worktree, and `git status` in the worktree stays clean.
+
 ## Local gate: `ruff format --check` is not a gate in this repository
 Created: 2026-12-06
 **Symptom:** `ruff format --check` fails on files the change never touched.

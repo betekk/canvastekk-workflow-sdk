@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import type { WorkflowNodeManifest } from "./workflow-node-manifest.js";
 import { WorkflowNodeDeprecationInfoSchema, WorkflowNodeManifestSchema } from "./workflow-node-manifest.js";
 import { WorkflowNodeRegistrationError } from "./exceptions.js";
+import { RedirectRefused, fetchRefusingRedirects } from "./url-policy.js";
 
 /** Node invocation type. */
 export type InvokeType = "http" | "lambda" | "sagemaker" | "in-process";
@@ -249,7 +250,7 @@ export async function registerWorkflowNode(
   headers[authName] = authValue;
 
   try {
-    const resp = await fetch(registryUrl, {
+    const resp = await fetchRefusingRedirects(registryUrl, {
       method: "POST",
       body: JSON.stringify(manifest),
       headers,
@@ -282,6 +283,10 @@ export async function registerWorkflowNode(
       changes,
     };
   } catch (err) {
+    if (err instanceof RedirectRefused) {
+      // The engine did not fail, it redirected: carry the answer's status, not 500 (#424).
+      throw new WorkflowNodeRegistrationError(err.status, { detail: err.message });
+    }
     if (err instanceof WorkflowNodeRegistrationError) throw err;
     throw new WorkflowNodeRegistrationError(500, { detail: `Registration failed: ${(err as Error).message}` });
   }
@@ -364,7 +369,9 @@ export interface FetchPublishedOptions {
  *
  * Returns ``null`` on 404 (name never published — the new-node case).
  * Throws on transport failures and non-404 HTTP errors — callers degrade
- * to a skip note, never a hard failure.
+ * to a skip note, never a hard failure. A redirect answer is never followed:
+ * it rejects with a `RedirectRefused` naming the Location, so the credential
+ * stays on the URL that was called (#424).
  */
 export async function fetchPublishedWorkflowNodeManifest(
   engineUrl: string,
@@ -379,7 +386,7 @@ export async function fetchPublishedWorkflowNodeManifest(
   let base = engineUrl.replace(/\/+$/, "");
   const nodesPath = "/api/workflows/nodes";
   if (base.endsWith(nodesPath)) base = base.slice(0, -nodesPath.length);
-  const resp = await fetch(`${base}${nodesPath}/by-name/${encodeURIComponent(name)}`, {
+  const resp = await fetchRefusingRedirects(`${base}${nodesPath}/by-name/${encodeURIComponent(name)}`, {
     headers,
     signal: AbortSignal.timeout(options.timeoutMs ?? 10_000),
   });

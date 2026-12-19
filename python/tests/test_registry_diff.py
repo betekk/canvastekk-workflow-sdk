@@ -13,6 +13,7 @@ from unittest.mock import patch
 import httpx
 import pytest
 
+from canvastekk_workflow_sdk.__main__ import _apply_registry_diff
 from canvastekk_workflow_sdk.workflow_node_registry import (
     diff_against_published_workflow_node_manifest,
     fetch_published_workflow_node_manifest,
@@ -123,3 +124,42 @@ class TestDiffAgainstPublished:
     def test_version_drift_is_reported_as_a_field(self) -> None:
         published = dict(self.LOCAL, version="1.9.0")
         assert "version" in diff_against_published_workflow_node_manifest(self.LOCAL, published)
+
+
+class TestRedirectAnswerIsRefused:
+    """#424: a by-name fetch never follows a redirect; ``follow_redirects`` is stated False,
+    httpx's ``raise_for_status`` raises an error that names the Location, and the probe
+    degrades it to its skip note."""
+
+    def test_a_307_answer_raises_naming_the_location_and_is_not_followed(self, redirect_servers) -> None:
+        redirect_servers.redirect(307)
+
+        with pytest.raises(httpx.HTTPStatusError) as exc:
+            fetch_published_workflow_node_manifest(redirect_servers.origin_base, NAME, token=CTK)
+
+        assert redirect_servers.target_requests == []
+        assert exc.value.response.status_code == 307
+        assert redirect_servers.target_url(f"/api/workflows/nodes/by-name/{NAME}") in str(exc.value)
+
+    def test_the_call_states_that_redirects_are_not_followed(self) -> None:
+        with patch(
+            "canvastekk_workflow_sdk.workflow_node_registry.httpx.get",
+            return_value=_Resp(200, {"name": NAME}),
+        ) as mock_get:
+            fetch_published_workflow_node_manifest("https://cwe.example.com", NAME, token=CTK)
+
+        assert mock_get.call_args.kwargs["follow_redirects"] is False
+
+    def test_the_probe_degrades_a_redirect_to_a_skip_note(self, redirect_servers) -> None:
+        redirect_servers.redirect(307)
+        report: dict = {"valid": True, "errors": [], "warnings": []}
+
+        _apply_registry_diff(
+            report, {"name": NAME, "version": "1.9.1"}, engine_url=redirect_servers.origin_base, token=CTK
+        )
+
+        assert report["valid"] is True
+        assert report["registry_diff"]["status"] == "skipped"
+        [note] = report["warnings"]
+        assert "307" in note
+        assert redirect_servers.target_url(f"/api/workflows/nodes/by-name/{NAME}") in note
