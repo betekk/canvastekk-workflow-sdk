@@ -656,6 +656,20 @@ class TestCentralAuth:
             auth.authenticate(self._request_with_key("cwnt_v1.dead.port"))
         assert exc.value.status_code == 503
 
+    def test_real_http_redirect_fails_closed_and_is_not_followed(self, monkeypatch, redirect_servers) -> None:
+        """#424: urllib follows a 302 on the verify POST as a bodiless GET, and the verdict
+        would then be read from wherever the redirect landed."""
+        redirect_servers.redirect(302)
+        monkeypatch.setenv("CWE_API_BASE_URL", redirect_servers.origin_base)
+        auth = self._auth()
+
+        with pytest.raises(HTTPException) as exc:
+            auth.authenticate(self._request_with_key("cwnt_v1.redirected.token"))
+
+        assert exc.value.status_code == 503
+        assert redirect_servers.target_requests == []
+        assert len(redirect_servers.origin_requests) == 1
+
     def test_malformed_verify_response_fails_closed(self, monkeypatch: pytest.MonkeyPatch) -> None:
         import threading
         from http.server import BaseHTTPRequestHandler, HTTPServer

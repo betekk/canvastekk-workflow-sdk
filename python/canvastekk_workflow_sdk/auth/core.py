@@ -270,18 +270,21 @@ class TekkCentralAuth(TekkAuthBackend):
 
         Raises:
             _VerifyUnavailableError: On any transport or protocol failure — the
-                caller must fail closed (503), never cache.
+                caller must fail closed (503), never cache. A redirect answer
+                is one: it is refused, never followed (#424).
         """
         import http.client
         import json
         import urllib.error
         import urllib.request
 
+        from canvastekk_workflow_sdk._redirects import urlopen_refusing_redirects
+
         url = f"{base_url}{self._verify_path}"
         body = json.dumps({"token": token}).encode("utf-8")
         request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout) as response:
+            with urlopen_refusing_redirects(request, timeout=self._timeout) as response:
                 payload = json.loads(response.read())
         except (
             urllib.error.URLError,

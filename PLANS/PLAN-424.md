@@ -84,15 +84,17 @@ Classified, deliberately unchanged (evidence in Technical Notes): `__main__._man
     — **Consumers affected:** public `register_workflow_node`, `fetch_published_workflow_node_manifest`
     — **Done:** `follow_redirects=False` stated at both calls, both Raises sections name the refusal, and the `_redirects.py` module docstring now describes the httpx side accurately; files: python/canvastekk_workflow_sdk/workflow_node_registry.py, python/canvastekk_workflow_sdk/_redirects.py; fixes: none
 
-- [ ] **2.5** Node-token verify: write the test first in `python/tests/test_auth.py` — the verify origin answers 302 to a `target`: `authenticate` fails closed (503) and `target` records no request
+- [x] **2.5** Node-token verify: write the test first in `python/tests/test_auth.py` — the verify origin answers 302 to a `target`: `authenticate` fails closed (503) and `target` records no request
     — **Why:** urllib follows a 302 on a POST as a bodiless GET, so the verdict would be read from wherever the redirect landed
     — **Done when:** on the unmodified tree `target` records one GET; after 2.6 it records none
     — **Consumers affected:** `test_auth.py`
+    — **Done:** redirect test in test_auth.py, red on the unmodified tree (the 302 was followed as a bodiless GET to the other origin); fixes: none
 
-- [ ] **2.6** Route `_remote_verify` through `urlopen_refusing_redirects`, importing the seam the way the function already imports its stdlib modules (locally)
+- [x] **2.6** Route `_remote_verify` through `urlopen_refusing_redirects`, importing the seam the way the function already imports its stdlib modules (locally)
     — **Why:** one rule for every call that carries a credential; the existing `URLError` handler already turns it into the fail-closed 503
     — **Done when:** tests of 2.5 pass; the whole `test_auth.py` is green
     — **Consumers affected:** `TekkCentralAuth` / `NodeAuth.central`
+    — **Done:** `_remote_verify` through `urlopen_refusing_redirects`, imported the way the function already imports its stdlib modules; the existing `URLError` handler yields the fail-closed 503; fixes: none
 
 ### Phase 3: TypeScript — the same rule for `fetch`
 
@@ -167,3 +169,5 @@ LOG Phase 1: full gate — anchor: credential-transport path (new `_redirects.py
 GATE pre-commit-tree(9439eec+phase1) tier=full lint=t(py ruff) typecheck=n.a(py configures none; ts untouched) build=-(ts untouched) unit=t(py 2749 passed) e2e=n.a
 GATE 03a3048 tier=full lint=t(py ruff) typecheck=n.a(py configures none; ts untouched) build=-(ts untouched) unit=t(py 2749 passed) e2e=n.a — the Phase 1 commit of the run recorded above
 LOG REVISE 2.3-2.4: the planned httpx 3xx check rested on a claim taken from memory — that `raise_for_status()` lets a 3xx through. The red run showed it raises `HTTPStatusError` naming the Location; confirmed in the httpx 0.28.1 and 0.29.0 sources. Steps reduced to pins plus the stated default; no `_apply_registry_diff` change.
+LOG Phase 2: full gate — anchor: auth path (`auth/core.py::_remote_verify`) and credential transport (`ctk register`).
+GATE pre-commit-tree(9606c58+phase2) tier=full lint=t(py ruff) typecheck=n.a(py configures none; ts untouched) build=-(ts untouched) unit=t(py 2756 passed) e2e=n.a
