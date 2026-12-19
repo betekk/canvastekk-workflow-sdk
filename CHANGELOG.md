@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.27.1] - 2026-12-19
+
+### Bug Fixes
+
+- **sdk**: Credentialed engine calls refuse redirects; registry convergence uses the canonical URL (#425)
+
+
+### Documentation
+
+- **sdk**: Align log formats and node categories (#423)
+
+
 ## [1.27.0] - 2026-12-19
 
 ### Features
