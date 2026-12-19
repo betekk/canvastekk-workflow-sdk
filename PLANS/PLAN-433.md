@@ -131,3 +131,12 @@ LOG Step 1.1 ran first: on the unmodified source 4 Python cases and 2 TypeScript
 LOG Steps were ticked after their targeted checks and the static checks; the full gate then ran once on the final tree, before the phase commit.
 LOG release-verify was not run locally: its comparison job runs only for harness changes or the `release` label, and its nodes select central auth only.
 LOG The full suites ran once at a one-minute host load of 129 to 173 on 24 cores, above the runbook's threshold of 50; no test failed on a timeout.
+
+Python: Ruff, Poetry build, full pytest (2,769 passed), the echo node example
+tests (7 passed) and the skill mirror guard; the built wheel carries the
+updated bundled skill. TypeScript: ESLint, source and fixture typechecks, the
+strict per-file auth test typecheck, package build, full Vitest (1,745 passed)
+and the isolated package smoke. Only this plan's bookkeeping changed between
+the gated tree and the phase commit.
+
+GATE ee40356 tier=full lint=t typecheck=t build=t unit=t e2e=n.a
