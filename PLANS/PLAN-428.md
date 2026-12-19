@@ -100,3 +100,9 @@ _Every step is atomic and carries rationale._
 - Harness changes skip verification if the gate is wrong → the harness filter covers `release-verify/**` and the workflow file itself, and the PR for this ticket touches the workflow file, self-exercising the lane.
 - Echo job resolves the PyPI SDK instead of the local one → the job installs from `python/` via poetry and never installs the example package (its PyPI SDK dependency is never resolved).
 - Verification gap if a release merge bypasses labels → `workflow_dispatch` with the optional `baseline_tag` input remains the documented manual release-time lane.
+
+## Trace
+
+- GATE 7eb8a70 tier=light lint=t typecheck=n.a build=n.a unit=n.a e2e=n.a — phase 1 tree: actionlint + YAML parse green on release-verify.yml
+- GATE 9d70a6f tier=light lint=t typecheck=n.a build=n.a unit=t e2e=n.a — phase 2 tree: actionlint + YAML parse green on both edited workflows; scoped pytest green (echo node example tests 7 passed; workflow contract tests test_check_action_pins.py + test_release_verify.py + test_release_publish_guard.py 61 passed)
+- GATE 9d70a6f tier=full lint=t typecheck=n.a build=n.a unit=t e2e=n.a — ticket exit gate on the implementation tree (9d70a6f; this commit is PLAN-docs-only): full scoped gate green (both workflows actionlint + YAML parse, 68 pytest tests across the echo example suite and the workflow-adjacent contract suites)
