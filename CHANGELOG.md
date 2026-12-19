@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.27.2] - 2026-12-19
+
+### Bug Fixes
+
+- **sdk**: TypeScript nodes list /hook only with a hook() override; adopting nodes must bump their version (#431)
+
+
+### Miscellaneous Tasks
+
+- **workflows**: Move release-verify off routine PRs, wire echo tests (#429)
+
+
 ## [1.27.1] - 2026-12-19
 
 ### Bug Fixes
