@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { WorkflowNodeBase, downloadDeadline } from "../src/workflow-node-base.js";
-import { effectiveRuntimeSeconds } from "../src/workflow-node-manifest.js";
+import { effectiveRuntimeSeconds, stampedContract } from "../src/workflow-node-manifest.js";
 import type { WorkflowNodeManifest } from "../src/workflow-node-manifest.js";
 import type { NodeExecutionContext } from "../src/node-execution-context.js";
 import { TimingMiddleware } from "../src/middleware.js";
@@ -731,5 +731,26 @@ describe("array file inputs (S.1, SDK#161)", () => {
     });
     expect(resp.status).toBe("pass");
     expect(resp.outputs.sizes).toEqual([]);
+  });
+});
+
+describe("the default hook() carries the SDK brand (#427)", () => {
+  it("leaves /hook out of the served default for the base stub and for an inherited hook", () => {
+    expect(stampedContract({ contract: null }, WorkflowNodeBase.prototype.hook).routes).not.toContain("/hook");
+    expect(stampedContract({ contract: null }, new EchoNode().hook).routes).not.toContain("/hook");
+  });
+
+  it("keeps /hook for an override, whether a prototype method or an instance field", () => {
+    class MethodOverride extends EchoNode {
+      override hook(): Record<string, unknown> {
+        return {};
+      }
+    }
+    class FieldOverride extends EchoNode {
+      override hook = (_payload: Record<string, unknown>): Record<string, unknown> => ({});
+    }
+
+    expect(stampedContract({ contract: null }, new MethodOverride().hook).routes).toContain("/hook");
+    expect(stampedContract({ contract: null }, new FieldOverride().hook).routes).toContain("/hook");
   });
 });

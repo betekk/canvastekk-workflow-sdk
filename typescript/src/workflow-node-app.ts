@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import express from "express";
 import type { Request, Response, NextFunction } from "express";
 import { VERSION } from "./version.js";
-import { getWorkflowNodeManifestId, getFileOutputFields, effectiveRuntimeSeconds, effectiveContract } from "./workflow-node-manifest.js";
+import { getWorkflowNodeManifestId, getFileOutputFields, effectiveRuntimeSeconds, stampedContract } from "./workflow-node-manifest.js";
 import { NodeTimeoutError, NodeExecutionError, getHttpStatusForError } from "./exceptions.js";
 import { configureLogging } from "./logging.js";
 import { enforceSupportHorizon } from "./support-horizon.js";
@@ -239,7 +239,11 @@ export function createWorkflowNodeApp(
     }
   });
 
-  /** GET /manifest — Returns the node definition with auto-injected sdk_version and mode fields. */
+  /**
+   * GET /manifest — Returns the node definition with auto-injected sdk_version and mode fields,
+   * and the served contract: the effective one, without `/hook` while the node does not override
+   * `hook()` (#427).
+   */
   router.get("/manifest", (_req: Request, res: Response, next: NextFunction) => {
     try {
       const def = node.nodeDefinition;
@@ -260,7 +264,7 @@ export function createWorkflowNodeApp(
         }
       }
 
-      content.contract = effectiveContract(def);
+      content.contract = stampedContract(def, node.hook);
 
       const rawEnv = (process.env.CANVASTEKK_NODE_ENV ?? "dev").toLowerCase();
       let mode: string;
@@ -279,7 +283,10 @@ export function createWorkflowNodeApp(
     }
   });
 
-  /** POST /hook — Handles lifecycle hook payloads. Returns 501 if the node does not implement hooks. */
+  /**
+   * POST /hook — Handles lifecycle hook payloads. Returns 501 if the node does not implement hooks;
+   * while it does not, the served contract leaves the route out (#427).
+   */
   router.post("/hook", async (req: Request, res: Response, next: NextFunction) => {
     try {
       const result = node.hook(req.body as Record<string, unknown>);
