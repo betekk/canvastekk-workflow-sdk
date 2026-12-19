@@ -362,7 +362,7 @@ class WorkflowNodeManifest(BaseModel):
 
     category: str = Field(
         default="utility",
-        description="Category (e.g., 'transform', 'inference', 'utility', 'control-flow')",
+        description="Engine-accepted category: control, utility, io, conversion, measurement, geometry, inspection, ai, custom.",
     )
     timeout_seconds: int = Field(
         default=30,

@@ -63,10 +63,10 @@ The engine reads `mode` to adjust routing, test behavior, and logging verbosity.
 
 Production-ready structured logging configured automatically at app startup:
 
-- **JSON format** (default): one JSON object per line — compatible with CloudWatch Logs Insights, Datadog, ELK
-- **Text format**: human-readable for local development
+- **Console format** (default): human-readable lines. `text` is a legacy alias for `console`.
+- **JSON format** (opt-in): one JSON object per line for CloudWatch Logs Insights, Datadog, or ELK.
 - **Correlation IDs**: `run_id` and `node_id` automatically included in structured logs
-- **Zero config**: works out of the box with `CANVASTEKK_LOG_FORMAT` and `CANVASTEKK_LOG_LEVEL` env vars
+- **Zero config**: override the defaults with the [logging environment variables](#core).
 
 See [`python/README.md`](./python/) for the full logging guide.
 
@@ -722,7 +722,7 @@ The SDK reads the following environment variables. None are required by default 
 |----------|---------|-------------|
 | `CANVASTEKK_NODE_ENV` | `dev` | Node environment mode. `dev`/`development`/`test` → `"mode": "dev"`. `uat`/`staging` → `"mode": "uat"`. `production` → `"mode": "production"`. The engine reads this from `/manifest` to adjust routing and test behaviour. |
 | `CANVASTEKK_LOG_LEVEL` | `INFO` | SDK-wide log level: `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`. |
-| `CANVASTEKK_LOG_FORMAT` | `console` | `console` (human-readable — the DA-3359 default for local dev) or `json` (one JSON object per line — CloudWatch/Datadog/ELK). |
+| `CANVASTEKK_LOG_FORMAT` | `console` | `console` gives human-readable output; `text` is its legacy alias. Set `json` to opt into one JSON object per line (CloudWatch/Datadog/ELK). |
 | `CANVASTEKK_SDK_ALLOW_UNSUPPORTED` | unset | DA-3359 break-glass: set to `1` to keep running past the SDK support horizon (entrypoints otherwise raise; the horizon warns at import). |
 
 ### Authentication
@@ -751,8 +751,8 @@ Running a node locally prints one structured execution line per run:
 execution slug=ifc-consolidate-lambda status=pass duration_ms=1420
 ```
 
-- Output is human-readable by default (`CANVASTEKK_LOG_FORMAT=console`);
-  set `CANVASTEKK_LOG_FORMAT=json` for one-JSON-object-per-line output in
+- Output defaults to human-readable `console`. `text` is a legacy alias.
+  Set `CANVASTEKK_LOG_FORMAT=json` to opt into one JSON object per line for
   log shippers.
 - `CANVASTEKK_LOG_LEVEL` (default `INFO`) controls verbosity.
 - If your host application configures its own logging handlers, the SDK
@@ -819,8 +819,8 @@ Key decisions recorded as the SDK evolves. See [`PLANS/PLAN-DA-894.md`](./PLANS/
 | `X-SDK-Version` response header | Industry standard (Stripe, AWS, Twilio). Enables debugging and version-aware routing without parsing body |
 | `GET /live` and `GET /ready` | Kubernetes-standard health probes. `/live` = process alive, `/ready` = ready for traffic |
 | `CANVASTEKK_NODE_ENV` → `mode` field | Maps env (`dev`/`uat`/`production`) to manifest `mode`. Engine adjusts behavior per environment |
-| Structured JSON logging (default) | One JSON object per line with `timestamp`, `level`, `run_id`, `node_id`. CloudWatch/Datadog/ELK compatible |
-| `CANVASTEKK_LOG_FORMAT` / `CANVASTEKK_LOG_LEVEL` env vars | Zero-config logging. `json` for production, `text` for local dev. `INFO` default level |
+| Structured JSON logging (opt-in) | One JSON object per line with `timestamp`, `level`, `run_id`, `node_id`. CloudWatch/Datadog/ELK compatible |
+| `CANVASTEKK_LOG_FORMAT` / `CANVASTEKK_LOG_LEVEL` env vars | Format defaults to `console`; `text` is its legacy alias and `json` opts into structured output. Log level defaults to `INFO`. |
 
 ### v0.7.0 — Auto-Download Pipeline (DA-996)
 

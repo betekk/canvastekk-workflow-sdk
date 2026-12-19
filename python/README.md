@@ -1076,7 +1076,7 @@ manifest = WorkflowNodeManifest(
     },
     token_cost=0.5,
     default_retry=WorkflowNodeRetryConfig(max_attempts=3, initial_delay_ms=1000),
-    category="inference",
+    category="ai",
     timeout_seconds=60,
     styles=WorkflowNodeStyles(icon="Brain", color="emerald"),
 )
@@ -1088,7 +1088,7 @@ Optional fields with defaults:
 |-------|---------|-------------|
 | `token_cost` | 0.0 | Cost per execution |
 | `default_retry` | `WorkflowNodeRetryConfig(1 attempt)` | Retry policy |
-| `category` | `"utility"` | Node category (`transform`, `inference`, `utility`, `control-flow`) |
+| `category` | `"utility"` | Engine-accepted category: `control`, `utility`, `io`, `conversion`, `measurement`, `geometry`, `inspection`, `ai`, `custom`. |
 | `timeout_seconds` | 30 | Max execution time |
 | `role` | `WorkflowNodeRole.OPERATION` | Node role (`start`, `end`, `error_gate`, `operation`) |
 | `styles` | `None` | Icon/color for UI |
@@ -1723,10 +1723,10 @@ The SDK provides production-ready structured logging out of the box. It is confi
 
 | Variable | Default | Values | Description |
 |----------|---------|--------|-------------|
-| `CANVASTEKK_LOG_FORMAT` | `json` | `json`, `text` | `json` = one JSON object per line (CloudWatch/Datadog/ELK). `text` = human-readable for local dev. |
+| `CANVASTEKK_LOG_FORMAT` | `console` | `console`, `text`, `json` | `console` is human-readable; `text` is its legacy alias. `json` opts into one JSON object per line (CloudWatch/Datadog/ELK). |
 | `CANVASTEKK_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` | SDK-wide log level. |
 
-### JSON Format (default)
+### JSON Format (opt-in)
 
 ```json
 {"timestamp":"2026-05-16T12:34:56.789000+00:00","level":"INFO","logger":"node.ff-1","message":"Processing started","run_id":"run-abc123","node_id":"ff-1"}
@@ -1740,14 +1740,15 @@ Every log line includes:
 - `run_id` / `node_id` — correlation IDs (when set by middleware)
 - Any extra fields passed via `extra={}`
 
-### Text Format (local dev)
+### Console Format (default)
 
 ```
 2026-05-16 12:34:56 [   INFO] node.ff-1: Processing started
 [run-abc1] 2026-05-16 12:34:57 [   INFO] node.ff-1: Downloaded 1.2 MB
 ```
 
-Set `CANVASTEKK_LOG_FORMAT=text` for human-readable output during development.
+Leave `CANVASTEKK_LOG_FORMAT` unset for the default `console` output. `text` is
+a legacy alias for `console`; set `json` to opt into JSON output.
 
 ### Using the Logger in `execute()`
 
@@ -1793,24 +1794,23 @@ import logging
 configure_logging()
 
 # Or override explicitly
-configure_logging(level=logging.DEBUG, fmt="text")
+configure_logging(level=logging.DEBUG, fmt="console")
 ```
 
 ### Deployment Examples
 
-**Docker (production):**
+**Docker (opt into JSON):**
 ```dockerfile
 ENV CANVASTEKK_LOG_FORMAT=json
 ENV CANVASTEKK_LOG_LEVEL=INFO
 ```
 
-**Docker (local dev):**
+**Docker (keep the default console format):**
 ```dockerfile
-ENV CANVASTEKK_LOG_FORMAT=text
 ENV CANVASTEKK_LOG_LEVEL=DEBUG
 ```
 
-**Kubernetes:**
+**Kubernetes (opt into JSON):**
 ```yaml
 env:
   - name: CANVASTEKK_LOG_FORMAT

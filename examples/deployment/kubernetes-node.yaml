@@ -26,6 +26,7 @@ spec:
               value: /data/outputs
             - name: CANVASTEKK_LOG_LEVEL
               value: INFO
+            # Opt into JSON. The default is console (legacy alias: text).
             - name: CANVASTEKK_LOG_FORMAT
               value: json
             - name: CWE_API_BASE_URL
