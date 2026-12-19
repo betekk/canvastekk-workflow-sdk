@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.27.0] - 2026-12-19
+
+### Features
+
+- **point-cloud-check**: Add result body 3.0.0, a minimal structure with no statistics (#420)
+
+
 ## [1.26.0] - 2026-12-18
 
 ### Features
