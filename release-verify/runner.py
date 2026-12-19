@@ -680,6 +680,52 @@ def _repo_commit(repo: Path) -> str:
     return completed.stdout.strip() or "unknown"
 
 
+# Each self-check fails one candidate outcome on purpose and requires a failing verdict: a general
+# execution failure, and a drift of each default contract (#427). The injections are named so a
+# check that has stopped biting is reported, never silently skipped.
+SELF_CHECK_INJECTIONS: tuple[tuple[str, str, str, str], ...] = (
+    ("python", "candidate", "execute-success", "execution failure"),
+    ("typescript", "candidate", "manifest-plain-routes", "hook-less default-contract drift"),
+    ("typescript", "candidate", "manifest-hooked-routes", "hooked default-contract drift"),
+)
+
+
+def self_check_incompatibilities(
+    cases: list[dict[str, Any]],
+    outcomes: dict[tuple[str, str, str], CaseOutcome],
+    known_exceptions: dict[str, Any],
+) -> list[str]:
+    """Fail each injected outcome in turn and name the injections that did not fail the check.
+
+    Args:
+        cases: Fixture case documents.
+        outcomes: Real outcomes keyed by (language, asset, case_id).
+        known_exceptions: Parsed ``known_exceptions.json`` document.
+
+    Returns:
+        The label of every injection whose doctored run still passed; empty when the check bites.
+    """
+    survived: list[str] = []
+    for language, asset, case_id, label in SELF_CHECK_INJECTIONS:
+        key = (language, asset, case_id)
+        if key not in outcomes:
+            survived.append(label)
+            continue
+        doctored = dict(outcomes)
+        doctored[key] = CaseOutcome(
+            case_id=case_id,
+            language=language,
+            asset=asset,
+            config=outcomes[key].config,
+            passed=False,
+            reasons=[f"self-check injected: {label}"],
+            observed={"status": 500},
+        )
+        if compare.compare_suite(cases, doctored, known_exceptions).verdict != compare.FATAL:
+            survived.append(label)
+    return survived
+
+
 def main() -> int:
     """Run the release verification; exit 0 only on a passing verdict."""
     parser = argparse.ArgumentParser(description="SDK release verification runner (#339)")
@@ -706,7 +752,8 @@ def main() -> int:
     parser.add_argument(
         "--self-check-incompatibility",
         action="store_true",
-        help="after the real run, inject a synthetic incompatibility and require the comparator to fail",
+        help="after the real run, fail one candidate outcome per injection (an execution, each default contract) "
+        "and require the comparator to fail",
     )
     args = parser.parse_args()
 
@@ -854,24 +901,14 @@ def main() -> int:
         print(f"[rv] verdict: {comparison.verdict.upper()} (fail={counts['fail']} warn={counts['warn']} info={counts['info']})")
 
         if args.self_check_incompatibility:
-            doctored = dict(outcomes)
-            key = ("python", "candidate", "execute-success")
-            if key in doctored:
-                doctored[key] = CaseOutcome(
-                    case_id="execute-success",
-                    language="python",
-                    asset="candidate",
-                    config="guarded",
-                    passed=False,
-                    reasons=["self-check injected incompatibility"],
-                    observed={"status": 500},
-                )
-                self_check = compare.compare_suite(suite["cases"], doctored, known_exceptions)
-                if self_check.verdict == "fail":
-                    print("[rv] SELF-CHECK OK: an injected incompatible change fails the check")
+            survived = self_check_incompatibilities(suite["cases"], outcomes, known_exceptions)
+            for _language, _asset, _case_id, label in SELF_CHECK_INJECTIONS:
+                if label in survived:
+                    print(f"[rv] SELF-CHECK FAILED: an injected {label} did NOT fail the check")
                 else:
-                    print("[rv] SELF-CHECK FAILED: an injected incompatible change did NOT fail the check")
-                    return 1
+                    print(f"[rv] SELF-CHECK OK: an injected {label} fails the check")
+            if survived:
+                return 1
 
         return 0 if comparison.verdict == "pass" else 1
     except LegError as exc:

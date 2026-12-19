@@ -9,6 +9,11 @@ import {
   getFileOutputFields,
   validateFileInput,
   effectiveRuntimeSeconds,
+  effectiveContract,
+  stampedContract,
+  SDK_SERVED_CONTRACT_ROUTES,
+  DEFAULT_HOOK_BRAND,
+  type WorkflowNodeManifestContract,
 } from "../src/workflow-node-manifest.js";
 import { NodeValidationError } from "../src/exceptions.js";
 import { diffWorkflowNodeManifests } from "../src/workflow-node-manifest-diff.js";
@@ -639,5 +644,39 @@ describe("NodeContractSchema (D8 #110 — mirrors python accept/reject matrix)",
     });
     expect(withContract.contract?.routes).toEqual(["/execute", "/health", "/manifest"]);
     expect(withContract.contract?.capabilities.dry_run).toBe(true);
+  });
+});
+
+describe("stampedContract (#427 — the contract stamped on /manifest)", () => {
+  const baseStub = (): null => null;
+  Object.defineProperty(baseStub, DEFAULT_HOOK_BRAND, { value: true });
+  const override = (): Record<string, unknown> => ({});
+
+  it("leaves /hook out when the node rides the default and serves the base hook()", () => {
+    expect(stampedContract({ contract: null }, baseStub).routes).toEqual([
+      "/execute", "/health", "/manifest", "/metrics", "/live", "/ready",
+    ]);
+  });
+
+  it("keeps /hook when hook() is overridden", () => {
+    expect(stampedContract({ contract: null }, override).routes).toEqual([
+      "/execute", "/health", "/manifest", "/hook", "/metrics", "/live", "/ready",
+    ]);
+  });
+
+  it("serves a declared contract unchanged, whatever hook() is", () => {
+    const declared: WorkflowNodeManifestContract = {
+      transport: "http",
+      routes: ["/execute", "/health", "/manifest", "/hook"],
+      capabilities: { dry_run: false },
+      openapi: "3.2",
+    };
+    expect(stampedContract({ contract: declared }, baseStub)).toEqual(declared);
+    expect(stampedContract({ contract: declared }, override)).toEqual(declared);
+  });
+
+  it("leaves effectiveContract and SDK_SERVED_CONTRACT_ROUTES whole: the adapters still mount /hook", () => {
+    expect(SDK_SERVED_CONTRACT_ROUTES).toContain("/hook");
+    expect(effectiveContract({ contract: null }).routes).toContain("/hook");
   });
 });

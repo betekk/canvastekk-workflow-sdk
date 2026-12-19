@@ -4,6 +4,14 @@ Environment incidents and their fix, newest first (`civiltekk-memory-skill`).
 A new entry goes above the previous newest; an entry a newer one replaces gets
 a `Superseded-by:` line and stays.
 
+## Release-verify harness: run it under a throwaway `HOME` with its own report dir
+
+Created: 2026-12-19
+**Symptom:** a local run of `release-verify/runner.py` either cannot download the baseline (`gh` finds no credentials under the throwaway `HOME`) or overwrites the committed snapshots in `release-verify/reports/`.
+**Cause:** `gh` reads its login from `HOME`, and the runner's default `--report-dir` is the committed `release-verify/reports/` directory.
+**Fix:** point `GH_CONFIG_DIR` at a scratch directory that holds the login for this run (nothing else under the real `HOME`), and pass `--report-dir <scratch>/reports`. Add `--self-check-incompatibility` to prove the gate fails on an injected drift.
+**Verify:** `git status` in the worktree shows no change under `release-verify/reports/` after the run.
+
 ## Python tests: the `poetry` on PATH is invisible under a throwaway `HOME`
 
 Created: 2026-12-19

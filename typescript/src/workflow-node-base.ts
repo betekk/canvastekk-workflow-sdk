@@ -8,7 +8,7 @@ import AjvModule from "ajv";
 const Ajv = AjvModule.default ?? AjvModule;
 import type { ValidateFunction } from "ajv";
 import type { WorkflowNodeManifest } from "./workflow-node-manifest.js";
-import { WorkflowNodeManifestSchema, getFileInputFields, validateFileInput, effectiveRuntimeSeconds, effectiveContract } from "./workflow-node-manifest.js";
+import { WorkflowNodeManifestSchema, getFileInputFields, validateFileInput, effectiveRuntimeSeconds, effectiveContract, DEFAULT_HOOK_BRAND } from "./workflow-node-manifest.js";
 import {
   DEFAULT_MAX_DOWNLOAD_BYTES,
   MAX_REDIRECT_HOPS,
@@ -790,6 +790,9 @@ export abstract class WorkflowNodeBase {
 
   /**
    * Webhook handler for external events.
+   *
+   * While a node does not override this method, `POST /hook` answers 501 and the served contract
+   * leaves `/hook` out (#427), so the engine's registration gate never probes an unanswered route.
    * @param _payload - Webhook payload
    * @returns Response data or null
    */
@@ -825,3 +828,7 @@ export abstract class WorkflowNodeBase {
     return createWorkflowNodeApp(this, opts as Parameters<typeof createWorkflowNodeApp>[1]);
   }
 }
+
+// Brands the default hook() so the adapter leaves /hook out of a node's default contract while
+// nothing overrides it (#427). A brand and not an identity check: see DEFAULT_HOOK_BRAND.
+Object.defineProperty(WorkflowNodeBase.prototype.hook, DEFAULT_HOOK_BRAND, { value: true });

@@ -126,3 +126,17 @@ slashed path (`/api/workflows/nodes/`, `/api/workflows/definitions/`), so no
 redirect is needed. A redirect answer is an error that names the `Location`,
 never a request to somewhere else (#424, engine#2190;
 `docs/decisions.md`, 2026-12-19).
+
+### R8. An adapter never recognises a node method by identity with an imported class
+
+tsup bundles each entry on its own for CommonJS: `dist/index.cjs` and
+`dist/express.cjs` hold two copies of every SDK module, so a node extends one
+copy of `WorkflowNodeBase` while the express adapter runs another. There
+`node.hook === WorkflowNodeBase.prototype.hook` is false for every node
+(measured 2026-12-19; the ESM build shares one chunk and hides it). Recognise
+a base method by a brand on the function (`DEFAULT_HOOK_BRAND`, read by
+`stampedContract` in `workflow-node-manifest.ts`) or by asking the instance.
+`vitest` runs from `src/` with a single copy and cannot see the split: pin the
+property with a second module copy (`vi.resetModules()`, then a dynamic
+import), and run `bash scripts/pack-test.sh` from `typescript/`, which boots
+the installed artifact in both formats (#427).

@@ -15,9 +15,9 @@ Comparison contract (what fails the release check):
 - ``KNOWN_EXCEPTION_DRIFT``: a case referenced by a known-exception entry
   failed on a language the entry covers (fail, with the tracker and the
   instruction to update ``known_exceptions.json`` in the same change). The
-  pinned values of tracker #3745 therefore cannot silently drift, and they
-  cannot hide an unrelated regression — every other case still compares
-  independently.
+  pinned values of a tracked issue therefore cannot silently drift, and
+  they cannot hide an unrelated regression — every other case still
+  compares independently.
 - ``CONTRACT_CHANGE``: both versions pass but a concretely pinned
   observation changed between baseline and candidate.
 - ``NEW_DIVERGENCE`` / ``CHANGED_DIVERGENCE``: the candidate introduced (or
@@ -29,8 +29,8 @@ Non-fatal findings: ``IMPROVEMENT`` (baseline failed, candidate passes),
 ``CONVERGENCE`` (a baseline language split resolved in the candidate),
 ``STABLE_DIVERGENCE`` (warning: a split present identically in both
 versions on a case without per-language pins — reported for triage),
-``KNOWN_EXCEPTION_PINNED`` (info: the tracker-#3745-shaped cases all pass
-their pins; listed so the exception stays visible in every report).
+``KNOWN_EXCEPTION_PINNED`` (info: the cases a known-exception entry covers
+all pass their pins; listed so the exception stays visible in every report).
 
 Comparison scope: only concretely pinned observations participate
 (:mod:`contract_fixtures` records token pins as wildcards, so fields such as

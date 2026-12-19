@@ -3,7 +3,7 @@ import request from "supertest";
 import { createWorkflowNodeApp } from "../src/workflow-node-app.js";
 import { writeFileSync } from "node:fs";
 import { WorkflowNodeBase } from "../src/workflow-node-base.js";
-import type { WorkflowNodeManifest } from "../src/workflow-node-manifest.js";
+import type { WorkflowNodeManifest, WorkflowNodeManifestContract } from "../src/workflow-node-manifest.js";
 import type { NodeExecutionContext } from "../src/node-execution-context.js";
 import { TekkNodeAuth } from "../src/auth.js";
 
@@ -54,6 +54,33 @@ class HealthCheckNode extends WorkflowNodeBase {
   healthCheck(): Record<string, boolean> {
     return { db: true, cache: false };
   }
+}
+
+/** Overrides hook(): its served contract keeps /hook, and POST /hook answers (#427). */
+class HookedNode extends TestNode {
+  override hook(payload: Record<string, unknown>): Record<string, unknown> {
+    return { received: payload };
+  }
+}
+
+const DECLARED_HOOK_CONTRACT: WorkflowNodeManifestContract = {
+  transport: "http",
+  routes: ["/execute", "/health", "/manifest", "/hook"],
+  capabilities: { dry_run: false },
+  openapi: "3.2",
+};
+
+/**
+ * Declares a contract naming /hook and overrides nothing: the declaration is served as declared
+ * (#427). Its manifest spreads a validated plain manifest, so every defaulted field is present.
+ */
+class DeclaredHookNode extends TestNode {
+  manifest: WorkflowNodeManifest = {
+    ...new TestNode().manifest,
+    slug: "declared-hook-node",
+    name: "Declared Hook Node",
+    contract: DECLARED_HOOK_CONTRACT,
+  };
 }
 
 describe("Express endpoints", () => {
@@ -138,11 +165,11 @@ describe("Express endpoints", () => {
       expect(resp.body.mode).toBeDefined();
     });
 
-    it("stamps the effective serving contract (D8 #110)", async () => {
+    it("stamps the effective serving contract without the unimplemented /hook (D8 #110, #427)", async () => {
       const resp = await request(app).get("/manifest");
       expect(resp.body.contract.transport).toBe("http");
       expect(resp.body.contract.routes).toEqual([
-        "/execute", "/health", "/manifest", "/hook", "/metrics", "/live", "/ready",
+        "/execute", "/health", "/manifest", "/metrics", "/live", "/ready",
       ]);
       expect(resp.body.contract.capabilities).toEqual({ dry_run: false });
       expect(resp.body.contract.openapi).toBe("3.2");
@@ -162,6 +189,37 @@ describe("Express endpoints", () => {
 
       expect(resp.status).toBe(501);
       expect(resp.body.detail).toContain("not implemented");
+    });
+  });
+
+  describe("the served contract follows hook() (#427, mirrors python TestManifestContractStamping)", () => {
+    it("lists /hook, and POST /hook answers, once hook() is overridden", async () => {
+      const hooked = createWorkflowNodeApp(new HookedNode());
+      const manifest = await request(hooked).get("/manifest");
+      expect(manifest.body.contract.routes).toEqual([
+        "/execute", "/health", "/manifest", "/hook", "/metrics", "/live", "/ready",
+      ]);
+
+      const hook = await request(hooked).post("/hook").send({ event: "test" });
+      expect(hook.status).not.toBe(501);
+      expect(hook.status).toBe(200);
+      expect(hook.body).toEqual({ received: { event: "test" } });
+    });
+
+    it("serves an explicitly declared contract unchanged", async () => {
+      const declared = createWorkflowNodeApp(new DeclaredHookNode());
+      const manifest = await request(declared).get("/manifest");
+      expect(manifest.body.contract).toEqual(DECLARED_HOOK_CONTRACT);
+    });
+
+    it("follows hook() across two copies of the SDK modules, as the bundled entries hold them", async () => {
+      vi.resetModules();
+      const secondApp = await import("../src/workflow-node-app.js");
+      const secondBase = await import("../src/workflow-node-base.js");
+      expect(secondBase.WorkflowNodeBase).not.toBe(WorkflowNodeBase);
+
+      const resp = await request(secondApp.createWorkflowNodeApp(new TestNode())).get("/manifest");
+      expect(resp.body.contract.routes).not.toContain("/hook");
     });
   });
 

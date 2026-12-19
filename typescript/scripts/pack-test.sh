@@ -5,6 +5,11 @@
 # clean install with NO express present (express is an optional peer, not a
 # dependency), and the ./express subpath fails while naming the missing
 # package. Run from CI (ci-typescript.yml) or locally: bash scripts/pack-test.sh
+#
+# #427 adds a with-express section at the end: once express is installed into
+# the scratch install, a hook-less node and a hooked node are booted from the
+# installed tarball through the ESM and the CommonJS entries, and the served
+# contract is read over loopback HTTP.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -174,3 +179,41 @@ ESBUILD="$PWD/node_modules/.bin/esbuild"
 export { splitIntoTriangles, SURFACE_TRIANGLE_TEST_VECTORS } from "@betekk/canvastekk-workflow-sdk/surface-triangles";
 JS
 )
+
+# The served contract from the installed artifact, in both module formats (#427). The CommonJS
+# entries are each bundled on their own, so a node extends one copy of WorkflowNodeBase (the
+# root entry) while the express adapter runs another. The served default contract must still
+# follow hook(): a hook-less node leaves /hook out and answers 501 there, a hooked node keeps
+# it and answers 200. vitest runs from src/ with a single copy and cannot see this split.
+(cd "$WORK" && npm install --silent express@^5.3 >/dev/null 2>&1)
+node --input-type=module -e "
+import { createRequire } from 'node:module';
+import { deepStrictEqual } from 'node:assert/strict';
+const require = createRequire(import.meta.url);
+const PKG = '$PKG';
+const WITHOUT_HOOK = ['/execute', '/health', '/manifest', '/metrics', '/live', '/ready'];
+const WITH_HOOK = ['/execute', '/health', '/manifest', '/hook', '/metrics', '/live', '/ready'];
+const entries = {
+  esm: [(await import(PKG + '/dist/index.js')).WorkflowNodeBase, (await import(PKG + '/dist/express.js')).createWorkflowNodeApp],
+  cjs: [require(PKG + '/dist/index.cjs').WorkflowNodeBase, require(PKG + '/dist/express.cjs').createWorkflowNodeApp],
+};
+for (const [format, [Base, createWorkflowNodeApp]] of Object.entries(entries)) {
+  const manifest = (slug) => ({ slug, version: '1.0.0', name: slug, description: 'pack smoke', input_schema: { type: 'object' }, output_schema: { type: 'object' } });
+  class Plain extends Base { manifest = manifest('pack-plain'); execute() { return {}; } }
+  class Hooked extends Base { manifest = manifest('pack-hooked'); execute() { return {}; } hook() { return { received: true }; } }
+  for (const [node, routes, hookStatus] of [[new Plain(), WITHOUT_HOOK, 501], [new Hooked(), WITH_HOOK, 200]]) {
+    const server = createWorkflowNodeApp(node).listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    const base = 'http://127.0.0.1:' + server.address().port;
+    try {
+      const served = await (await fetch(base + '/manifest')).json();
+      deepStrictEqual(served.contract.routes, routes);
+      const hook = await fetch(base + '/hook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+      if (hook.status !== hookStatus) { throw new Error(format + ': POST /hook answered ' + hook.status + ', expected ' + hookStatus); }
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  }
+  console.log(format + ': the served contract follows hook() from the installed tarball');
+}
+"

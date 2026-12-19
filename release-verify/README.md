@@ -20,7 +20,7 @@ This answers the question matching version numbers cannot: *what changed on the 
 `release-report.md` / `release-report.json` tie the **exact assets** (filename, sha256, version, source, and the module origin each leg actually served from) to **per-case evidence**, and carry:
 
 - findings (fatal / warning / info) — fatal findings break the check;
-- known baseline exceptions with tracker links (the TypeScript `/hook` 501: betekk/canvastekk-tracker#3745);
+- known baseline exceptions with tracker links (none open today: the TypeScript `/hook` exception retired with #427);
 - intentional language differences plus any unclassified stable divergences awaiting triage;
 - the shared-wire vs Python-only authoring split (`CheckNodeBase`, the streaming check-result reader, and deployment cleanup — deliberately not ported to TypeScript).
 
@@ -30,13 +30,13 @@ This answers the question matching version numbers cannot: *what changed on the 
 |---|---|
 | `REGRESSION` | baseline passed a pinned expectation, candidate failed — an incompatible change |
 | `EXPECTATION_UNMET` | the pin fails on **both** versions — the fixture pin or baseline assumption is wrong |
-| `KNOWN_EXCEPTION_DRIFT` | a case covered by a known exception changed (e.g. the #3745 `/hook` pins) — update the fixture pins and `known_exceptions.json` in the same change |
+| `KNOWN_EXCEPTION_DRIFT` | a case covered by a known exception changed — update the fixture pins and `known_exceptions.json` in the same change |
 | `CONTRACT_CHANGE` | both versions pass but a concretely pinned observation moved |
 | `NEW_DIVERGENCE` / `CHANGED_DIVERGENCE` | the candidate introduced or altered a Python/TypeScript split on a shared case |
 | `LEG_UNAVAILABLE` / `VERSION_STAMP_MISMATCH` | a leg did not serve, or the served `sdk_version` does not match its artifact version (stale-artifact guard) |
 | `IMPROVEMENT` (info) | the baseline failed a pin and the candidate passes it: a fix, or a field the baseline release predates |
 
-The known #3745 exception cannot hide a new regression: its pinned values are ordinary fixture pins, every other case still compares independently, and drift in the pinned values themselves fails the check. Fixing #3745 is a fixture-pin + `known_exceptions.json` update in one change, never a silent pass.
+**Default contract parity (#427).** `manifest-plain-routes` and `manifest-hooked-routes` are shared pins: both languages serve a hook-less node's default contract without `/hook` and a hooked node's with it, and the runner's self-check fails each of them on purpose once per run. A known exception cannot hide a new regression: its pinned values are ordinary fixture pins, every other case still compares independently, and drift in the pinned values themselves fails the check. Retiring one is a fixture-pin + `known_exceptions.json` change in one commit, never a silent pass.
 
 **Exact key sets (#380).** The `body` pin is a subset match, so it cannot see an added key. `body_keys_exact` pins a JSON body's whole key set (order-free) and records the observed set, which makes "no key appeared" provable between releases: `health-probe` pins the four keys of an unconfigured `/health` (`status`, `node_id`, `version`, `checks`), and a candidate that emits a fifth key there is a `REGRESSION`. `health-app-version` runs under `appversion` and pins `app_version` beside the node's own `version`. Against a release that predates the field the baseline fails that pin, which the comparator reports as `IMPROVEMENT` (info, non-fatal); from the first release that carries the field on, both pass and any drift in the value or the key set is a `CONTRACT_CHANGE`.
 

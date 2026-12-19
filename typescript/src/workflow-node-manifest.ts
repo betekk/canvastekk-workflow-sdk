@@ -326,11 +326,46 @@ export const SDK_SERVED_CONTRACT_ROUTES: readonly string[] = [
 
 /**
  * The contract a node serves: declared, or the SDK-served default (D8/#110).
- * Derived helper — the adapter's /manifest stamps this; the author's declared
- * subset always wins.
+ * Derived helper — `stampedContract` builds on it for the adapter's /manifest;
+ * the author's declared subset always wins.
  */
 export function effectiveContract(manifest: Pick<WorkflowNodeManifest, "contract">): WorkflowNodeManifestContract {
   return manifest.contract ?? NodeContractSchema.parse({ routes: [...SDK_SERVED_CONTRACT_ROUTES] });
+}
+
+/**
+ * Marks the SDK's default `hook()`, so an adapter can tell an override from the stub (#427): a
+ * node that did not override `hook()` answers `POST /hook` with 501, and the engine's registration
+ * gate refuses a declared route that answers 5xx.
+ *
+ * A registry symbol on purpose. tsup bundles each entry on its own for CommonJS, so a node
+ * extends one copy of `WorkflowNodeBase` (the root entry) while the express adapter runs another
+ * (`./express`), and each bundle holds its own copy of this constant. The brand sits on the
+ * function the node inherited and reads the same through every copy; an identity check against an
+ * imported `WorkflowNodeBase.prototype.hook` is false for every CommonJS node.
+ */
+export const DEFAULT_HOOK_BRAND = Symbol.for("betekk.canvastekk-workflow-sdk.defaultHook");
+
+/** True when `hook` is the SDK's default stub: the node did not override `hook()`. */
+function isDefaultHook(hook: unknown): boolean {
+  return typeof hook === "function" && (hook as unknown as Record<symbol, unknown>)[DEFAULT_HOOK_BRAND] === true;
+}
+
+/**
+ * The contract the adapter stamps on `GET /manifest` (#427): `effectiveContract`, minus `/hook`
+ * when the node rides the SDK default and still serves the base's `hook()` stub. A declared
+ * contract is served as declared, and the route stays mounted, answering 501. Mirrors the
+ * serving-time stamp in `workflow_node_app.py`.
+ */
+export function stampedContract(
+  manifest: Pick<WorkflowNodeManifest, "contract">,
+  hook: unknown,
+): WorkflowNodeManifestContract {
+  const contract = effectiveContract(manifest);
+  if (manifest.contract != null || !isDefaultHook(hook)) {
+    return contract;
+  }
+  return { ...contract, routes: contract.routes.filter((route) => route !== "/hook") };
 }
 
 const WorkflowNodeManifestObjectSchema = z
