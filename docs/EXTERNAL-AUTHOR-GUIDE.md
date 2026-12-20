@@ -361,6 +361,8 @@ python -m canvastekk_workflow_sdk probe handler:manifest
 ```
 
 Fully offline — no network calls. Exit code `0` = registration-ready.
+`probe --manifest FILE` also accepts the full manifest shape written by
+`export_workflow_node_manifest` and served at `/manifest`.
 
 ### Publish from CI: `register` (v0.28+)
 

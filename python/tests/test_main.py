@@ -631,6 +631,54 @@ def test_probe_accepts_manifest_file():
         assert report["registry_diff"]["status"] == "skipped"
 
 
+def test_probe_manifest_roundtrips_exported_wire_manifest():
+    """probe --manifest accepts the full wire shape written by export_workflow_node_manifest."""
+    from canvastekk_workflow_sdk.workflow_node_manifest import (
+        WorkflowNodeManifest,
+        export_workflow_node_manifest,
+    )
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        manifest_file = export_workflow_node_manifest(
+            WorkflowNodeManifest(
+                slug="calculator",
+                version="1.1.7",
+                name="Calculator",
+                description="Test node",
+                input_schema={"type": "object"},
+                output_schema={"type": "object"},
+                hard_max_runtime_seconds=3600,
+            ),
+            Path(tmpdir) / "calculator.json",
+        )
+        result = subprocess.run(
+            [str(PYTHON_BIN), "-m", "canvastekk_workflow_sdk", "probe", "--manifest", str(manifest_file), "--json"],
+            cwd=tmpdir,
+            capture_output=True,
+            text=True,
+            env=_cli_env(),
+        )
+        assert result.returncode == 0, (
+            f"Expected exit 0, got {result.returncode}. stdout: {result.stdout}, stderr: {result.stderr}"
+        )
+        report = json.loads(result.stdout)
+        assert report["valid"] is True
+        assert report["errors"] == []
+
+
+def test_probe_manifest_load_failure_exits_nonzero(tmp_path):
+    """A manifest that cannot be loaded must exit non-zero."""
+    result = subprocess.run(
+        [str(PYTHON_BIN), "-m", "canvastekk_workflow_sdk", "probe", "--manifest", str(tmp_path / "missing.json")],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        env=_cli_env(),
+    )
+    assert result.returncode == 2
+    assert "Error loading manifest" in result.stderr
+
+
 def test_probe_manifest_with_legacy_token_fails():
     """#239: CLI probe with a legacy env credential exits 1 naming rotation."""
     import json as _json

@@ -331,8 +331,39 @@ def _apply_registry_diff(
             )
 
 
+def _manifest_from_wire_data(raw):
+    """Map the exported/served /manifest shape onto canonical manifest fields.
+
+    Files written by ``export_workflow_node_manifest`` use the engine wire
+    vocabulary (``name`` is the slug, ``label`` is the display name, plus
+    ``node_role``/``retry`` and the host-side fields). Detect that shape and
+    translate it before Pydantic validates; canonical manifests and the legacy
+    ``name``+``title`` construction are returned unchanged.
+    """
+    if not isinstance(raw, dict):
+        return raw
+    if "slug" in raw or "label" not in raw or "name" not in raw:
+        return raw
+    data = dict(raw)
+    data["slug"] = data.pop("name")
+    data["name"] = data.pop("label")
+    if "node_role" in data and "role" not in data:
+        data["role"] = data.pop("node_role")
+    if "retry" in data and "default_retry" not in data:
+        data["default_retry"] = data.pop("retry")
+    constraints = data.get("constraints")
+    if isinstance(constraints, dict):
+        for key in ("docs_url", "changelog_url", "contract", "profile"):
+            if key not in data and key in constraints:
+                data[key] = constraints[key]
+    return data
+
+
 def _manifest_from_source(source: str):
     """Load a WorkflowNodeManifest from a JSON file path or http(s) URL.
+
+    Accepts canonical manifests, the legacy ``name``+``title`` construction,
+    and the full wire shape written by ``export_workflow_node_manifest``.
 
     Returns the definition, or an int exit code (2) on failure with the
     error printed.
@@ -348,7 +379,7 @@ def _manifest_from_source(source: str):
                 raw = json.load(f)
         from canvastekk_workflow_sdk.workflow_node_manifest import WorkflowNodeManifest
 
-        return WorkflowNodeManifest(**raw)
+        return WorkflowNodeManifest(**_manifest_from_wire_data(raw))
     except Exception as e:
         print(f"Error loading manifest from {source}: {e}", file=sys.stderr)
         return 2
