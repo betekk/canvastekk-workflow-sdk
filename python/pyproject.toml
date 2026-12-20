@@ -44,7 +44,7 @@ jsonschema = "^4.26.0"
 [tool.poetry.group.dev.dependencies]
 pytest = "^9.2"
 pytest-asyncio = "^1.5"
-ruff = "^0.17.6"
+ruff = "^0.17.8"
 pytest-cov = "^7.1.0"
 mangum = "^0.22"
 ijson = "^3.4"
