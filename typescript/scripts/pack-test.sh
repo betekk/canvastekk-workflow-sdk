@@ -16,6 +16,12 @@ cd "$(dirname "$0")/.."
 npm run build >/dev/null
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
+# A TMPDIR inside the checkout must still install into the scratch project.
+printf '{"private":true}\n' > "$WORK/package.json"
+[ "$(cd "$WORK" && npm root)" = "$WORK/node_modules" ] || {
+  echo "FAIL: npm install would use a directory outside the scratch project" >&2
+  exit 1
+}
 
 npm pack --pack-destination "$WORK" >/dev/null 2>&1
 PKG_TGZ="$(echo "$WORK"/betekk-canvastekk-workflow-sdk-*.tgz)"
@@ -115,6 +121,27 @@ doesNotMatch(readFileSync(require.resolve(specifier), 'utf8'), /node:/);
 console.log('./surface-triangles ESM, CommonJS and declarations OK (no node: imports)');
 ")
 
+# Both package formats must include the assessment schema and examples without
+# relying on the repository's schemas/ directory.
+(cd "$WORK" && node --input-type=module -e "
+import { deepStrictEqual, equal, throws } from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const specifier = '@betekk/canvastekk-workflow-sdk/photo-assessment';
+for (const api of [await import(specifier), require(specifier)]) {
+  const { b2_single_photo, b1_technical_partial } = api.loadPhotoAssessmentExamples();
+  equal(b2_single_photo.assessment.subjects.length, 1);
+  equal(b1_technical_partial.assessment.subjects[1].classification, 'unavailable');
+  deepStrictEqual(api.readPhotoAssessmentOutput(b1_technical_partial), b1_technical_partial);
+  equal(api.loadPhotoAssessmentOutputSchema().properties.assessment.properties.schema_version.const, api.PHOTO_ASSESSMENT_VERSION);
+  throws(() => api.readPhotoAssessmentOutput({ assessment: { schema_version: 'assessment.unsupported' } }), api.PhotoAssessmentError);
+}
+const { types } = require('$PKG/package.json').exports['./photo-assessment'];
+equal(readFileSync('$PKG/' + types, 'utf8').includes('PhotoAssessmentOutput'), true);
+console.log('./photo-assessment schema, fixtures, reader and declarations OK from the installed package');
+")
+
 # The federation schemas ship as bundled JSON (#372): from the installed tarball, validate an artifact
 # and write canonical JSON without loading schema files from the checkout.
 FEDERATION_VECTORS="$PWD/../schemas/federation/vectors/header.json"
@@ -177,6 +204,11 @@ ESBUILD="$PWD/node_modules/.bin/esbuild"
 (cd "$WORK" && "$ESBUILD" --bundle --platform=browser --target=es2022 --format=esm \
   --outfile=surface-triangles.browser.js --log-level=warning <<'JS'
 export { splitIntoTriangles, SURFACE_TRIANGLE_TEST_VECTORS } from "@betekk/canvastekk-workflow-sdk/surface-triangles";
+JS
+)
+(cd "$WORK" && "$ESBUILD" --bundle --platform=browser --target=es2022 --format=esm \
+  --outfile=photo-assessment.browser.js --log-level=warning <<'JS'
+export { readPhotoAssessmentOutput } from "@betekk/canvastekk-workflow-sdk/photo-assessment";
 JS
 )
 

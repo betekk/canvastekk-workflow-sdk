@@ -13,6 +13,12 @@ Multi-language SDK for building CanvasTEKK Workflow Engine nodes. Each language 
 
 ## Features
 
+### HS Photo Assessment Outputs
+
+The [assessment.v1 contract](schemas/workflow-output/assessment/README.md)
+defines a shared node output for one-photo B2 and two-photo B1 findings.
+Both SDKs package the same schema and example outputs.
+
 ### SDK Version in Manifest
 
 The `/manifest` endpoint auto-injects `sdk_version` (read from the installed package version). The engine records it as advisory drift telemetry — compatibility is judged by the served contract, not the wheel version:

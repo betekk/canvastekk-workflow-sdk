@@ -1,0 +1,152 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:canvastekk:workflow-output:assessment:1.0.0",
+  "title": "HS photo assessment workflow output 1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["assessment"],
+  "properties": {
+    "assessment": {
+      "description": "Findings for the submitted photos, without an overall verdict.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "model", "subjects", "checks"],
+      "properties": {
+        "schema_version": {
+          "description": "Selects the wire contract independently of the SDK release.",
+          "const": "assessment.v1"
+        },
+        "unit_ref": {
+          "description": "Optional shelter unit reference supplied by the workflow caller.",
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "description": "Model provenance for the assessment.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provider", "name"],
+          "properties": {
+            "provider": { "type": "string", "minLength": 1 },
+            "name": { "type": "string", "minLength": 1 }
+          }
+        },
+        "subjects": {
+          "description": "One classification per submitted photo, including unavailable photos.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["subject_id", "classification", "confidence"],
+            "properties": {
+              "subject_id": {
+                "description": "Stable ID of the workflow photo slot.",
+                "type": "string",
+                "minLength": 1
+              },
+              "classification": {
+                "description": "Unavailable means a technical failure; insufficient_evidence means visual evidence did not establish the object's identity.",
+                "enum": ["matched", "wrong_object", "insufficient_evidence", "unavailable"]
+              },
+              "confidence": {
+                "description": "Confidence in the photo classification, if available.",
+                "type": ["object", "null"],
+                "additionalProperties": false,
+                "required": ["value", "type"],
+                "properties": {
+                  "value": { "type": "number", "minimum": 0, "maximum": 1 },
+                  "type": { "enum": ["probability", "model_score"] }
+                }
+              }
+            },
+            "if": { "properties": { "classification": { "const": "unavailable" } } },
+            "then": { "properties": { "confidence": { "type": "null" } } }
+          }
+        },
+        "checks": {
+          "description": "Findings keyed by stable check IDs, with a saved label and readings for the subjects.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["check", "label", "readings"],
+            "properties": {
+              "check": {
+                "description": "Stable, producer-defined check ID. A renderer need not recognize it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "description": "Saved display label for the check.",
+                "type": "string",
+                "minLength": 1
+              },
+              "readings": {
+                "description": "One reading per declared subject, with answer and confidence independent of other photos.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["subject_id", "status", "answer", "confidence"],
+                  "properties": {
+                    "subject_id": {
+                      "description": "References subjects[].subject_id.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "status": {
+                      "description": "Answered has a typed answer; uncertain means the check was attempted with inconclusive evidence; not_evaluated means it was skipped.",
+                      "enum": ["answered", "uncertain", "not_evaluated"]
+                    },
+                    "answer": {
+                      "description": "Typed result of this individual check, or null for uncertain and skipped readings."
+                    },
+                    "confidence": {
+                      "description": "Confidence in this reading, if available.",
+                      "type": ["object", "null"],
+                      "additionalProperties": false,
+                      "required": ["value", "type"],
+                      "properties": {
+                        "value": { "type": "number", "minimum": 0, "maximum": 1 },
+                        "type": { "enum": ["probability", "model_score"] }
+                      }
+                    }
+                  },
+                  "if": { "properties": { "status": { "const": "answered" } } },
+                  "then": {
+                    "properties": {
+                      "answer": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["type", "value"],
+                        "properties": {
+                          "type": { "enum": ["boolean", "number", "string"] },
+                          "value": {}
+                        },
+                        "oneOf": [
+                          {
+                            "properties": { "type": { "const": "boolean" }, "value": { "type": "boolean" } }
+                          },
+                          {
+                            "properties": { "type": { "const": "number" }, "value": { "type": "number" } }
+                          },
+                          {
+                            "properties": { "type": { "const": "string" }, "value": { "type": "string" } }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "else": { "properties": { "answer": { "type": "null" } } }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
