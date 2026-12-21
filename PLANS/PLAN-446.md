@@ -7,8 +7,8 @@
 
 ## Acceptance Criteria
 
-- [ ] AC1 — Dry-run evidence shows the exact skill IDs, dependencies, project paths, and source refs or pins; scoped changes are approved and installed through the owning catalog.
-- [ ] AC2 — A fresh checkout can discover the named project-local skills and resolve the workflow dependencies even without same-name user-scope copies. Existing project skill permissions, repo-owned skills and other catalogs' files remain usable.
+- [x] AC1 — Dry-run evidence shows the exact skill IDs, dependencies, project paths, and source refs or pins; scoped changes are approved and installed through the owning catalog.
+- [x] AC2 — A fresh checkout can discover the named project-local skills and resolve the workflow dependencies even without same-name user-scope copies. Existing project skill permissions, repo-owned skills and other catalogs' files remain usable.
 - [ ] AC3 — The PR commits the project skill files and their provenance, plus any explicitly approved project skill allow rules and applicable Betekk pin. Required repo checks pass and the PR merges into `dev`, closing this issue. *(PR creation, merge and CI adjudication are parent-owned per run scope; this run delivers the green-verifier tree and honest gate evidence, and flags the one structurally red CI lane under Risks.)*
 
 Approved scope (from the ticket, verified against the rollout draft): 18 CivilTekk skills at
@@ -78,18 +78,21 @@ worktree-pipeline-skill.
     — **Done:** table recorded in Trace; branch diff (PLANS + opencode.json + .agents/skills/**) matches none of the filter paths, derived from `git diff --name-only origin/dev` at commit time; fixes: none
 
 ### Phase 5: Implementation commit + full exit gate
-- [ ] **5.1** Stage exactly the 18 skill directories, `opencode.json`, and the ticked PLAN; commit as `chore(skills): install CivilTekk v22.3.0 project-local skills` with a blank-line-separated `Refs: #446` footer.
+- [x] **5.1** Stage exactly the 18 skill directories, `opencode.json`, and the ticked PLAN; commit as `chore(skills): install CivilTekk v22.3.0 project-local skills` with a blank-line-separated `Refs: #446` footer.
     — **Why:** one atomic concern (install + its discovery allows + evidence); scoped staging is what keeps generated `.opencode` artifacts out (they are ignored anyway) and is the staged-tree evidence base for the gate.
     — **Done when:** `git diff --cached --name-only` before commit shows only approved paths (18 skill dirs + `opencode.json` + `PLANS/PLAN-446.md`); commit message passes the commit-message contract (no commitlint config in this repo — checked: no `commitlint.config.*`/`.commitlintrc*`/package.json key, so the strict gate is not armed; the blank-footer rule is still enforced; no closing keyword paired with the reference).
     — **Consumers affected:** canonical verifier (5.2); parent's PR citation of the gated SHA.
-- [ ] **5.2** Run the canonical rollout verifier against the commit: `node /tmp/opencode/verify-canvastekk-skill-rollout.mjs canvastekk-workflow-sdk <wt> HEAD origin/dev`.
+    — **Done:** staged check before commit: exactly 2 files outside `.agents/skills/` (opencode.json, PLAN) + 18 skill dirs (81 files, +7518/−8); commit-message gate not armed (verified absent) — footer blank-separated, no closing keyword, body wrapped ≤72; message amended once for body width before anything cited the SHA; commit `fc84a45` (full: fc84a45df89def1a38950da32e01262a5d964b47); fixes: none
+- [x] **5.2** Run the canonical rollout verifier against the commit: `node /tmp/opencode/verify-canvastekk-skill-rollout.mjs canvastekk-workflow-sdk <wt> HEAD origin/dev`.
     — **Why:** it is the rollout's acceptance contract — source byte checks against the pinned v22.3.0 tree, provenance stamps, pin/scope protection, and isolated OpenCode discovery (isolated HOME, no user-scope copies) with the root-config allows in effect (AC2's mechanical proof).
     — **Done when:** exit 0 printing the 18-skill summary with 18 new exact provenance stamps and no retained-existing entries (this repo had none).
     — **Consumers affected:** exit gate (5.3); parent's PR.
-- [ ] **5.3** Run the full exit gate per `verification-loop-skill` (tier=full: every applicable repo gate on the committed tree — 4.1, 4.2 green; 4.3 recorded red with root cause; 5.2 green), then append the honest `GATE <implementation commit SHA> tier=full` memo line and the gate table to the PLAN's Trace in a docs-only commit (`docs(plan): record gate evidence for #446` shape).
+    — **Done:** rc=0 at `fc84a45`: "18 approved skills tracked; 18 new exact provenance stamps; existing Betekk pins and tracked configuration protected" + "OpenCode registered all 18 requested skills at project-local paths (isolated HOME, no user-scope copies)" (21 build skill rules checked incl. the test global deny-all, all 18 effective-allow); fixes: none
+- [x] **5.3** Run the full exit gate per `verification-loop-skill` (tier=full: every applicable repo gate on the committed tree — 4.1, 4.2 green; 4.3 recorded red with root cause; 5.2 green), then append the honest `GATE <implementation commit SHA> tier=full` memo line and the gate table to the PLAN's Trace in a docs-only commit (`docs(plan): record gate evidence for #446` shape).
     — **Why:** the run's last gate is the ticket exit gate and must be full tier; the memo must name the exact implementation commit SHA the parent's PR will cite, and honesty requires the red lane inside it — the branch is **not pushed** while a required repo gate is red (push-only-green), so the parent receives the tree, evidence, and the R1 adjudication together.
     — **Done when:** docs commit touches only `PLANS/PLAN-446.md`; the GATE line cites the implementation commit SHA from 5.1; verifier still exits 0 at the docs commit's HEAD (PLANS is on the verifier's allowlist).
     — **Consumers affected:** parent's PR creation and merge decision.
+    — **Done:** exit gate on the `fc84a45` tree (working tree identical to HEAD at run time — tracked clean): lint=t (4.1 rc=0), unit=t full suite (4.2 rc=0, 2778 passed), build=t (`poetry build` rc=0, wheel contains no `.agents` entries, bundled `data/skills` unchanged, `dist/` ignored), typecheck=n.a (no typecheck step exists in the triggered CI lane or the repo's gate surface), e2e=n.a (E2E rule: no Playwright, no frontend); mirror-guard red recorded in the Trace table + LOG line; GATE memo appended below; docs commit contains only this file; verifier re-run at the docs HEAD recorded in the run report (deterministic green given the allowlist — only this allowlisted file changes)
 
 ## Technical Notes
 
@@ -136,3 +139,9 @@ worktree-pipeline-skill.
   | `ci-workflows.yml` | workflow paths `.github/workflows/**` | N/A — branch touches none; workflow not triggered |
   | `release-verify.yml` | workflow paths `python/**`, `typescript/**`, `release-verify/**` | N/A — branch touches none; workflow not triggered |
   | `release.yml` | `push` to `dev` only | N/A for the PR lane — parent owns merge; runs post-squash on dev |
+- LOG: ticket exit gate escalated to tier=full unconditionally (last gate of the run).
+- LOG: `skill-mirror-guard` rc=1 — structural conflict R1: 18 `Only in` lines, byte-for-byte the pre-apply /tmp simulation's verdict; guard workflow and bundled `data/skills` untouched (no in-scope fix exists — the rollout verifier's touched-file allowlist excludes `python/**` and `.github/**`); push held under push-only-green; parent adjudication required.
+- LOG: canonical rollout verifier rc=0 at `fc84a45` (18 exact provenance stamps; isolated OpenCode discovery passed).
+- GATE fc84a45 tier=full lint=t typecheck=n.a build=t unit=t e2e=n.a
+- Push status: **held** — required repo gate `skill-mirror-guard` red (R1, structural); branch `feat/446` local at the docs-evidence commit; parent decides after adjudication.
+- SKIP AC3 (partial, parent-owned): legs 1–2 verified (files + provenance committed in `fc84a45`; allow rules in the same commit; applicable Betekk pin: none — no `.agents/betekk-skills.json` on base, none approved). Leg 3 ("required repo checks pass and the PR merges") cannot be ticked: `skill-mirror-guard` is structurally red (R1) and PR/merge are outside this run's scope. Residue deliberately left unchecked — the only unmet item, reported per the exit contract.
