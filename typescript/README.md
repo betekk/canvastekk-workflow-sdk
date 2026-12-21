@@ -5,8 +5,10 @@
 Node SDK for CanvasTEKK Workflow Engine. Handles HTTP endpoint boilerplate so node authors can focus on business logic.
 
 For the [HS `assessment.v1` output contract](../schemas/workflow-output/assessment/README.md),
-import `@betekk/canvastekk-workflow-sdk/photo-assessment` for the schema, typed
-reader and bundled examples.
+import `@betekk/canvastekk-workflow-sdk/photo-assessment`. Use
+`loadPhotoAssessmentEnvelopeSchema` for new writer manifests,
+`readPhotoAssessmentEnvelope` to read results, and
+`loadPhotoAssessmentEnvelopeExamples` for canonical examples.
 
 ## Installation
 

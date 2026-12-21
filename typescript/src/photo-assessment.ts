@@ -7,8 +7,11 @@ import examples from "../../schemas/workflow-output/assessment/examples.json" wi
 
 const Ajv = AjvModule.default ?? AjvModule;
 
-/** Selects the wire contract independently of the SDK release. */
+/** Discriminator retained for v1.30-compatible output. */
 export const PHOTO_ASSESSMENT_VERSION = "assessment.v1";
+
+/** Literal version member within the canonical assessment envelope. */
+export const PHOTO_ASSESSMENT_VERSION_KEY = "v1";
 
 export interface PhotoAssessmentConfidence {
   value: number;
@@ -40,16 +43,27 @@ export interface PhotoAssessmentCheck {
   readings: PhotoAssessmentReading[];
 }
 
-export interface PhotoAssessment {
-  schema_version: typeof PHOTO_ASSESSMENT_VERSION;
+export interface PhotoAssessmentV1 {
   unit_ref?: string;
   model: { provider: string; name: string };
   subjects: PhotoAssessmentSubject[];
   checks: PhotoAssessmentCheck[];
 }
 
+export interface PhotoAssessment extends PhotoAssessmentV1 {
+  schema_version: typeof PHOTO_ASSESSMENT_VERSION;
+}
+
 export interface PhotoAssessmentOutput {
   assessment: PhotoAssessment;
+}
+
+export interface PhotoAssessmentVersions {
+  [PHOTO_ASSESSMENT_VERSION_KEY]: PhotoAssessmentV1;
+}
+
+export interface PhotoAssessmentEnvelope {
+  assessment: PhotoAssessmentVersions;
 }
 
 /** An invalid or unsupported HS photo assessment output. */
@@ -57,31 +71,92 @@ export class PhotoAssessmentError extends Error {
   override name = "PhotoAssessmentError";
 }
 
-let validator: ValidateFunction<PhotoAssessmentOutput> | undefined;
+let validator: ValidateFunction<PhotoAssessmentEnvelope> | undefined;
 
-/** Return a fresh Draft 7 schema for use as a workflow node's output_schema. */
+function buildEnvelopeSchema(): Record<string, unknown> {
+  // Reuse the published findings contract; only replace its version field.
+  const findings = schema.properties.assessment;
+  return {
+    ...schema,
+    $id: "urn:canvastekk:workflow-output:assessment-envelope:1.0.0",
+    title: "HS photo assessment envelope 1.0.0",
+    properties: {
+      assessment: {
+        type: "object",
+        additionalProperties: false,
+        description: "Versioned photo assessment.",
+        required: [PHOTO_ASSESSMENT_VERSION_KEY],
+        properties: {
+          [PHOTO_ASSESSMENT_VERSION_KEY]: {
+            ...findings,
+            required: findings.required.filter((key) => key !== "schema_version"),
+            properties: Object.fromEntries(Object.entries(findings.properties).filter(([key]) => key !== "schema_version")),
+          },
+        },
+      },
+    },
+  };
+}
+
+const envelopeSchema = buildEnvelopeSchema();
+
+/** Return a fresh copy of the published v1.30 discriminator writer schema. */
 export function loadPhotoAssessmentOutputSchema(): Record<string, unknown> {
   return structuredClone(schema);
 }
 
-/** Validate a decoded workflow output; throws PhotoAssessmentError on invalid data. */
+/** Return a fresh Draft 7 writer schema for the literal assessment.v1 envelope. */
+export function loadPhotoAssessmentEnvelopeSchema(): Record<string, unknown> {
+  return structuredClone(envelopeSchema);
+}
+
+/** Validate either wire form and return the canonical envelope; throws PhotoAssessmentError on invalid data. */
+export function readPhotoAssessmentEnvelope(value: unknown): PhotoAssessmentEnvelope {
+  return read(value).envelope;
+}
+
+/** Validate either wire form and retain the v1.30 discriminator return shape. */
 export function readPhotoAssessmentOutput(value: unknown): PhotoAssessmentOutput {
-  const assessment = value && typeof value === "object" && "assessment" in value ? value.assessment : undefined;
-  const version = assessment && typeof assessment === "object" && "schema_version" in assessment
-    ? assessment.schema_version : undefined;
-  if (typeof version === "string" && version !== PHOTO_ASSESSMENT_VERSION) {
+  const { envelope, legacy } = read(value);
+  return legacy ?? legacyOutput(envelope);
+}
+
+function legacyOutput(envelope: PhotoAssessmentEnvelope): PhotoAssessmentOutput {
+  return { assessment: { ...envelope.assessment.v1, schema_version: PHOTO_ASSESSMENT_VERSION } };
+}
+
+function adaptLegacy(value: unknown): object | undefined {
+  if (value === null || typeof value !== "object" || !("assessment" in value) || !Object.hasOwn(value, "assessment")) {
+    return undefined;
+  }
+  const { assessment } = value;
+  if (assessment === null || typeof assessment !== "object" || !("schema_version" in assessment)
+    || !Object.hasOwn(assessment, "schema_version")) {
+    return undefined;
+  }
+  const { schema_version: version, ...findings } = assessment;
+  if (typeof version !== "string") {
+    throw new PhotoAssessmentError("Invalid photo assessment schema_version");
+  }
+  if (version !== PHOTO_ASSESSMENT_VERSION) {
     throw new PhotoAssessmentError("Unsupported photo assessment schema_version");
   }
-  validator ??= new Ajv({ ownProperties: true }).compile<PhotoAssessmentOutput>(schema);
-  if (!validator(value)) {
+  // Retain all other keys so a mixed envelope or an extra field still fails.
+  return { ...value, assessment: { [PHOTO_ASSESSMENT_VERSION_KEY]: findings } };
+}
+
+function read(value: unknown): { envelope: PhotoAssessmentEnvelope; legacy?: PhotoAssessmentOutput } {
+  const candidate = adaptLegacy(value) ?? value;
+  validator ??= new Ajv({ ownProperties: true }).compile<PhotoAssessmentEnvelope>(envelopeSchema);
+  if (!validator(candidate)) {
     const error = validator.errors?.[0];
     throw new PhotoAssessmentError(`Invalid photo assessment output at ${error?.instancePath || "/"} (${error?.keyword})`);
   }
-  checkSubjectLinks(value.assessment);
-  return value;
+  checkSubjectLinks(candidate.assessment.v1);
+  return { envelope: candidate, legacy: candidate === value ? undefined : value as PhotoAssessmentOutput };
 }
 
-function checkSubjectLinks(assessment: PhotoAssessment): void {
+function checkSubjectLinks(assessment: PhotoAssessmentV1): void {
   const subjects = new Map(assessment.subjects.map((subject) => [subject.subject_id, subject.classification]));
   if (subjects.size !== assessment.subjects.length) {
     throw new PhotoAssessmentError("Duplicate subject_id in assessment.subjects");
@@ -102,9 +177,16 @@ function checkSubjectLinks(assessment: PhotoAssessment): void {
   }
 }
 
-/** Return independent, validated copies of the bundled pilot outputs by name. */
+/** Return the bundled pilot examples in the v1.30 reader's return shape. */
 export function loadPhotoAssessmentExamples(): Record<string, PhotoAssessmentOutput> {
   return Object.fromEntries(
-    Object.entries(examples).map(([name, value]) => [name, readPhotoAssessmentOutput(structuredClone(value))]),
+    Object.entries(loadPhotoAssessmentEnvelopeExamples()).map(([name, envelope]) => [name, legacyOutput(envelope)]),
+  );
+}
+
+/** Return independent, validated copies of the canonical nested pilot outputs. */
+export function loadPhotoAssessmentEnvelopeExamples(): Record<string, PhotoAssessmentEnvelope> {
+  return Object.fromEntries(
+    Object.entries(examples).map(([name, value]) => [name, readPhotoAssessmentEnvelope(structuredClone(value))]),
   );
 }
