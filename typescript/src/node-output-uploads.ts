@@ -10,11 +10,14 @@ import { NodeIOError } from "./exceptions.js";
  *
  * Shared wire contract (snake_case):
  * - `initiate`  POST `{"size", "content_type"}` → `{"upload_id", "part_size", "part_urls": [...]}`
- *   (array uploads add `element: {index, suffix}` on both contracts)
+ *   (array uploads add `element: {index, suffix}` on both contracts; a multi-format
+ *   scalar output adds `suffix` when its descriptor advertises `scalar_suffixes`)
  * - `complete`  POST `{"upload_id", "parts": [...]}`; capability arrays add `element`
- * - `abort`     POST `{"upload_id"}`; capability arrays add `element` (best-effort)
- * - `status`    GET `?upload_id=...` for capabilities (arrays add `index`/`suffix`);
- *   legacy sessions keep the bare GET
+ *   and a capability scalar upload adds `suffix`
+ * - `abort`     POST `{"upload_id"}`; capability arrays add `element`, a capability
+ *   scalar upload adds `suffix` (best-effort)
+ * - `status`    GET `?upload_id=...` for capabilities (arrays add `index`/`suffix`, a
+ *   scalar upload adds `suffix`); legacy sessions keep the bare GET
  *
  * Mirrors the python SDK's `UploadSession` model (uploads.py).
  */
@@ -30,6 +33,13 @@ export const NodeOutputUploadSessionDescriptorSchema = z.object({
   expires_at: z.string().optional(),
   /** tracker#3969: prefix-scoped session for array-declared file outputs. */
   array: z.boolean().optional(),
+  /**
+   * engine#2100: the dot-prefixed, lowercase extensions a multi-format scalar
+   * output may be stored under. When present, the SDK names the file's real
+   * suffix at initiation if the descriptor lists it. Absent for a single-format
+   * output and on an engine that predates the contract.
+   */
+  scalar_suffixes: z.array(z.string()).optional(),
 });
 
 export type NodeOutputUploadSessionDescriptor = z.infer<typeof NodeOutputUploadSessionDescriptorSchema>;
@@ -79,6 +89,20 @@ function elementSuffix(filePath: string): string {
   return ELEMENT_SUFFIX_RE.test(ext) ? ext : "";
 }
 
+/**
+ * engine#2100: the suffix a multi-format scalar output declares, or `undefined`.
+ *
+ * Sent only when the descriptor advertises `scalar_suffixes` and the file's
+ * lowercased extension is one of them. The engine answers 400 to any other
+ * suffix, so a file with another extension uploads as it always did, to the
+ * key minted before the run.
+ */
+function scalarSuffix(filePath: string, target: NodeOutputUploadSessionDescriptor): string | undefined {
+  if (!target.scalar_suffixes || target.array) return undefined;
+  const suffix = elementSuffix(filePath).toLowerCase();
+  return suffix && target.scalar_suffixes.includes(suffix) ? suffix : undefined;
+}
+
 /** Exact fail-loud message for a legacy presigned-PUT string target (DA-3340). */
 const LEGACY_TARGET_MESSAGE = "engine sent deprecated presigned target — upgrade the engine";
 
@@ -101,6 +125,10 @@ export class NodeOutputS3PresignedUploader implements NodeOutputUploader {
    * @throws NodeIOError when a legacy string target is received, or on a
    * part-PUT/local I/O failure after retries/resume/abort
    * @throws NodeExecutionError on control-plane failure
+   *
+   * A scalar target that advertises `scalar_suffixes` names the file's suffix
+   * at initiation when the descriptor lists it (engine#2100); node code needs
+   * no change.
    */
   async uploadFile(
     filePath: string,
@@ -116,7 +144,11 @@ export class NodeOutputS3PresignedUploader implements NodeOutputUploader {
       });
       return;
     }
-    await uploadViaCdsMultipartSession(target, filePath);
+    // The call keeps its earlier shape unless a suffix is declared.
+    const suffix = scalarSuffix(filePath, target);
+    await (suffix === undefined
+      ? uploadViaCdsMultipartSession(target, filePath)
+      : uploadViaCdsMultipartSession(target, filePath, { suffix }));
   }
 
   /**

@@ -57,6 +57,12 @@ class TestSessionHandshake:
         assert isinstance(target, NodeOutputUploadSession)
         assert target.kind == "multipart-upload-capability"
 
+    def test_scalar_suffixes_descriptor_validates(self):
+        """engine#2100: a multi-format scalar descriptor carries its advertised extensions."""
+        sess = _session(scalar_suffixes=[".las", ".laz"])
+        assert sess.scalar_suffixes == [".las", ".laz"]
+        assert _session().scalar_suffixes is None
+
     def test_unknown_descriptor_kind_rejects(self):
         with pytest.raises(Exception):
             _session(kind="multipart-upload-unknown")
@@ -447,6 +453,77 @@ class TestMachinery:
         if kind == "multipart-upload-capability":
             expected_abort["element"] = element
         assert abort_bodies == [expected_abort]
+
+    @pytest.mark.parametrize("kind", ["multipart-upload-session", "multipart-upload-capability"])
+    def test_scalar_suffix_status_and_abort_contract_by_kind(self, tmp_path, monkeypatch, kind):
+        """A capability repeats the scalar suffix on status and abort; a session does not."""
+        f = tmp_path / "big.bin"
+        f.write_bytes(b"x" * 8)
+        sess = _session(kind=kind, scalar_suffixes=[".las", ".laz"])
+        initiate_bodies: list[dict] = []
+        status_queries: list[str] = []
+        abort_bodies: list[dict] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            path = request.url.path
+            if path.endswith("/initiate"):
+                import json as _json
+
+                initiate_bodies.append(_json.loads(request.read()))
+                return httpx.Response(
+                    200,
+                    json={"upload_id": "uid-suffix", "part_size": 4, "part_urls": ["https://s3/bad", "https://s3/ok"]},
+                )
+            if str(request.url) == "https://s3/bad":
+                return httpx.Response(500, text="part boom")
+            if str(request.url) == "https://s3/ok":
+                return httpx.Response(200, headers={"ETag": '"e2"'})
+            if path.endswith("/status"):
+                status_queries.append(request.url.query.decode())
+                return httpx.Response(200, json={"upload_id": "uid-suffix", "uploaded_parts": []})
+            if path.endswith("/abort"):
+                import json as _json
+
+                abort_bodies.append(_json.loads(request.read()))
+                return httpx.Response(200)
+            raise AssertionError(f"unexpected call: {request.url}")
+
+        self._wire(monkeypatch, handler)
+        with pytest.raises(NodeIOError, match="S3 PUT failed"):
+            upload_via_cds_multipart_session(
+                sess, str(f), suffix=".laz", max_parallel_parts=1, retry_attempts=1, resume_attempts=1
+            )
+
+        assert initiate_bodies == [{"size": 8, "content_type": "application/octet-stream", "suffix": ".laz"}]
+        capability = kind.endswith("capability")
+        expected_query = "upload_id=uid-suffix&suffix=.laz" if capability else ""
+        assert status_queries == [expected_query]
+        expected_abort: dict = {"upload_id": "uid-suffix"}
+        if capability:
+            expected_abort["suffix"] = ".laz"
+        assert abort_bodies == [expected_abort]
+
+    def test_completion_returns_the_engine_s3_uri(self, tmp_path, monkeypatch):
+        """The helper reports the key the engine answered with, and nothing for a body-less 200."""
+        f = tmp_path / "a.laz"
+        f.write_bytes(b"l" * 4)
+        answer = {"s3_uri": "s3://bkt/runs/r1/u2/outputs/n1/d1/scan.laz"}
+        replies = iter([httpx.Response(200, json=answer), httpx.Response(200)])
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            path = request.url.path
+            if path.endswith("/initiate"):
+                return httpx.Response(200, json={"upload_id": "uid-1", "part_size": 4, "part_urls": ["https://s3/p1"]})
+            if request.url.host == "s3":
+                return httpx.Response(200, headers={"ETag": '"e1"'})
+            if path.endswith("/complete"):
+                return next(replies)
+            raise AssertionError(f"unexpected call: {request.url}")
+
+        self._wire(monkeypatch, handler)
+        sess = _session(scalar_suffixes=[".las", ".laz"])
+        assert upload_via_cds_multipart_session(sess, str(f), suffix=".laz") == answer["s3_uri"]
+        assert upload_via_cds_multipart_session(sess, str(f), suffix=".laz") is None
 
     def test_status_upload_id_mismatch_aborts_and_reraises_original(self, tmp_path, monkeypatch):
         f = tmp_path / "big.bin"

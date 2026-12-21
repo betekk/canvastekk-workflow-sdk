@@ -204,6 +204,70 @@ describe("NodeOutputS3PresignedUploader", () => {
     });
   });
 
+  describe("multi-format scalar outputs (engine#2100)", () => {
+    const suffixes = [".las", ".laz"];
+    const passResponse = (outputs: Record<string, string>) =>
+      ({
+        execution_id: "exec-1",
+        status: "pass" as const,
+        outputs,
+        duration_ms: 1,
+      }) as Parameters<NodeOutputS3PresignedUploader["uploadOutputs"]>[0];
+
+    it.each(["multipart-upload-session", "multipart-upload-capability"] as const)(
+      "a .laz file for an output advertised as [.las, .laz] names its suffix on the wire (%s)",
+      async (kind) => {
+        const srv = await startSessionServer();
+        try {
+          const file = join(tmpDir, "actual.laz");
+          writeFileSync(file, "laz");
+          await new NodeOutputS3PresignedUploader().uploadOutputs(
+            passResponse({ scan: file }),
+            { scan: { ...srv.target, kind, scalar_suffixes: suffixes } },
+            ["scan"],
+          );
+
+          const initiate = srv.calls.find((c) => c.url === "/initiate");
+          expect(initiate?.body).toEqual({ size: 3, content_type: "application/octet-stream", suffix: ".laz" });
+          const complete = srv.calls.find((c) => c.url === "/complete");
+          if (kind === "multipart-upload-capability") {
+            expect((complete?.body as { suffix?: string }).suffix).toBe(".laz");
+          } else {
+            expect(complete?.body).not.toHaveProperty("suffix");
+          }
+        } finally {
+          await srv.close();
+        }
+      },
+    );
+
+    it("keeps the wire unchanged without an advertised list, or for an unlisted extension", async () => {
+      const srv = await startSessionServer();
+      try {
+        const laz = join(tmpDir, "scan.laz");
+        writeFileSync(laz, "laz");
+        const odd = join(tmpDir, "scan.xyz");
+        writeFileSync(odd, "xyz");
+        await new NodeOutputS3PresignedUploader().uploadOutputs(
+          passResponse({ older_engine: laz, unlisted: odd }),
+          {
+            older_engine: srv.target,
+            unlisted: { ...srv.target, scalar_suffixes: suffixes },
+          },
+          ["older_engine", "unlisted"],
+        );
+
+        const controlCalls = srv.calls.filter((c) => c.url === "/initiate" || c.url === "/complete");
+        expect(controlCalls).toHaveLength(4);
+        for (const call of controlCalls) {
+          expect(call.body).not.toHaveProperty("suffix");
+        }
+      } finally {
+        await srv.close();
+      }
+    });
+  });
+
   describe("uploadOutputs fail-loud (DA-2337)", () => {
     it("throws when a present file-output value is not a string", async () => {
       const uploader = new NodeOutputS3PresignedUploader();

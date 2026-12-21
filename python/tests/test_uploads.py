@@ -1,9 +1,11 @@
 """Tests for output upload functionality (session-only targets since DA-3340)."""
 
+import json
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+import httpx
 import pytest
 
 from canvastekk_workflow_sdk.exceptions import NodeIOError
@@ -359,6 +361,95 @@ class TestS3PresignedUploader:
             uploader.upload_outputs(response, upload_urls, file_output_fields)
 
         mock_session_upload.assert_not_called()
+
+
+class TestScalarSuffixOnTheWire:
+    """engine#2100: a multi-format scalar output names the suffix of the file the node wrote."""
+
+    @pytest.mark.parametrize("kind", ["multipart-upload-session", "multipart-upload-capability"])
+    def test_laz_output_for_a_multi_format_target_names_its_suffix(self, tmp_path, monkeypatch, kind):
+        """The ticket's case end to end: `.laz` for an output declared [".las", ".laz"]."""
+        f = tmp_path / "actual.laz"
+        f.write_bytes(b"l" * 8)
+        target = _session(kind=kind, scalar_suffixes=[".las", ".laz"])
+        seen: dict[str, Any] = {}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            path = request.url.path
+            if path.endswith("/initiate"):
+                seen["initiate"] = json.loads(request.read())
+                return httpx.Response(
+                    200,
+                    json={"upload_id": "uid-1", "part_size": 4, "part_urls": ["https://s3/p1", "https://s3/p2"]},
+                )
+            if request.url.host == "s3":
+                return httpx.Response(200, headers={"ETag": '"e1"'})
+            if path.endswith("/complete"):
+                seen["complete"] = json.loads(request.read())
+                return httpx.Response(200, json={"s3_uri": "s3://bkt/runs/r1/u2/outputs/n1/d1/scan.laz"})
+            raise AssertionError(f"unexpected call: {request.url}")
+
+        real_client = httpx.Client
+
+        def _client_factory(**kwargs: Any) -> httpx.Client:
+            return real_client(transport=httpx.MockTransport(handler), **kwargs)
+
+        monkeypatch.setattr(httpx, "Client", _client_factory)
+        response = NodeExecutionResponse.success(execution_id="exec-1", outputs={"scan": str(f)}, duration_ms=1)
+        NodeOutputS3PresignedUploader().upload_outputs(response, {"scan": target}, ["scan"])
+
+        assert seen["initiate"] == {"size": 8, "content_type": "application/octet-stream", "suffix": ".laz"}
+        # The engine bound a session to the suffix at initiate; only a capability repeats it.
+        assert ("suffix" in seen["complete"]) is kind.endswith("capability")
+
+    def test_upload_outputs_sends_an_advertised_suffix(self, tmp_path: Path) -> None:
+        """A `.laz` file for an output accepting [".las", ".laz"] names `.laz` at initiation."""
+        uploader = NodeOutputS3PresignedUploader()
+        f = tmp_path / "scan.laz"
+        f.write_bytes(b"laz data")
+        response = NodeExecutionResponse.success(execution_id="exec-1", outputs={"scan": str(f)}, duration_ms=100)
+        target = _session(scalar_suffixes=[".las", ".laz"])
+
+        with patch("canvastekk_workflow_sdk.cds_multipart_upload.upload_via_cds_multipart_session") as mock_upload:
+            uploader.upload_outputs(response, {"scan": target}, ["scan"])
+
+        mock_upload.assert_called_once_with(target, str(f), suffix=".laz")
+
+    def test_upload_outputs_omits_a_suffix_that_is_not_advertised(self, tmp_path: Path) -> None:
+        """Controls: an older engine's descriptor, or an unlisted extension, keeps today's call."""
+        uploader = NodeOutputS3PresignedUploader()
+        laz = tmp_path / "scan.laz"
+        laz.write_bytes(b"laz data")
+        odd = tmp_path / "scan.xyz"
+        odd.write_bytes(b"xyz data")
+        response = NodeExecutionResponse.success(
+            execution_id="exec-1", outputs={"older_engine": str(laz), "unlisted": str(odd)}, duration_ms=100
+        )
+        upload_urls = {"older_engine": _session(), "unlisted": _session(scalar_suffixes=[".las", ".laz"])}
+
+        with patch("canvastekk_workflow_sdk.cds_multipart_upload.upload_via_cds_multipart_session") as mock_upload:
+            uploader.upload_outputs(response, upload_urls, ["older_engine", "unlisted"])
+
+        assert [c.kwargs for c in mock_upload.call_args_list] == [{}, {}]
+
+    def test_upload_file_suffix_gated_on_a_scalar_target(self, tmp_path: Path) -> None:
+        """suffix rides the client for a scalar target that advertises it, and for nothing else."""
+        uploader = NodeOutputS3PresignedUploader()
+        f = tmp_path / "a.laz"
+        f.write_bytes(b"x")
+        advertised = [".las", ".laz"]
+
+        with patch("canvastekk_workflow_sdk.cds_multipart_upload.upload_via_cds_multipart_session") as mock_upload:
+            uploader.upload_file(str(f), _session(scalar_suffixes=advertised))
+            assert mock_upload.call_args.kwargs["suffix"] == ".laz"
+
+            uploader.upload_file(str(f), _session(array=True, scalar_suffixes=advertised), element_index=0)
+            array_call = mock_upload.call_args_list[1]
+            assert array_call.kwargs["element"] == {"index": 0, "suffix": ".laz"}
+            assert "suffix" not in array_call.kwargs
+
+            uploader.upload_file(str(f), _session())
+            assert "suffix" not in mock_upload.call_args_list[2].kwargs
 
 
 class TestDefaultUploaderSingleton:
