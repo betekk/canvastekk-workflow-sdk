@@ -249,16 +249,24 @@ def _reconcile_resume(
     return confirmed, remaining
 
 
-def _abort_session(abort_url: str, upload_id: str, element: dict[str, object] | None = None) -> None:
+def _abort_session(
+    abort_url: str,
+    upload_id: str,
+    element: dict[str, object] | None = None,
+    suffix: str | None = None,
+) -> None:
     """Best-effort abort — documented as never-raising.
 
     A failure here is logged, never propagated: the caller is already on
     an error path and the original exception must survive. Capability
-    arrays include their element ref; legacy calls keep the original body.
+    arrays include their element ref and a capability scalar upload the
+    suffix it initiated with (engine#2100); legacy calls keep the original body.
     """
     body: dict[str, object] = {"upload_id": upload_id}
     if element is not None:
         body["element"] = element
+    if suffix is not None:
+        body["suffix"] = suffix
     try:
         with httpx.Client(timeout=_CONTROL_TIMEOUT) as client:
             res = client.post(abort_url, json=body)
@@ -276,11 +284,12 @@ def upload_via_cds_multipart_session(
     content_type: str = "application/octet-stream",
     *,
     element: dict[str, object] | None = None,
+    suffix: str | None = None,
     retry_attempts: int = _DEFAULT_RETRY_ATTEMPTS,
     retry_backoffs: tuple[float, ...] = _DEFAULT_RETRY_BACKOFFS,
     resume_attempts: int = _DEFAULT_RESUME_ATTEMPTS,
     max_parallel_parts: int = _DEFAULT_MAX_PARALLEL_PARTS,
-) -> None:
+) -> str | None:
     """Orchestrate a complete session-based multipart upload (DA-2886).
 
     Flow:
@@ -298,9 +307,10 @@ def upload_via_cds_multipart_session(
            ``resume_attempts`` rounds (DA-2881). Capability status carries
            ``upload_id`` and any array element coordinates in the query.
         5. POST ``complete_url`` with all etags sorted by part number;
-           capability arrays also carry their element ref.
+           capability arrays also carry their element ref, and a
+           capability scalar upload the suffix it initiated with
         6. On exhausted/impossible resume or local I/O failure: abort via
-           ``abort_url`` (best-effort, same element rule), re-raise the original error
+           ``abort_url`` (best-effort, same element and suffix rule), re-raise the original error
         7. On complete failure: do NOT abort (parts are already valid in
            S3; complete is idempotent)
 
@@ -312,6 +322,12 @@ def upload_via_cds_multipart_session(
             array-session redemption (one MPU per element; the engine
             derives the element key server-side). ``None`` for
             single-file sessions.
+        suffix: engine#2100 — the dot-prefixed extension of a multi-format
+            scalar output, sent when the descriptor advertises it in
+            ``scalar_suffixes``. Rides the initiate body on both contracts;
+            a capability repeats it on complete, abort and status because
+            the engine holds no session binding for it. ``None`` keeps the
+            wire shape of every earlier upload.
         retry_attempts: Max attempts per part PUT.
         retry_backoffs: Seconds between part retries.
         resume_attempts: Extra resume rounds after a post-retry part
@@ -319,6 +335,11 @@ def upload_via_cds_multipart_session(
         max_parallel_parts: Concurrent part PUTs per batch (default 4;
             the memory ceiling is ``max_parallel_parts × part_size``
             buffered bytes).
+
+    Returns:
+        The ``s3_uri`` of the completion response when the engine sends
+        one, else ``None``. For a negotiated suffix it is the key the
+        engine stored the file under.
 
     Raises:
         NodeIOError: On part-PUT failure (after retries and resume) or
@@ -329,16 +350,21 @@ def upload_via_cds_multipart_session(
             ``fail``/``UPLOAD_FAILED``, DA-1711).
     """
     size = _file_size(file_path)
-    bundle = _initiate(session, size, content_type, element=element)
+    bundle = _initiate(session, size, content_type, element=element, suffix=suffix)
     upload_id: str = bundle["upload_id"]
     is_capability = session.kind == "multipart-upload-capability"
     control_element = element if is_capability else None
+    # A capability has no session binding, so the suffix chosen at initiation
+    # travels with every control call; a session bound it at initiate.
+    control_suffix = suffix if is_capability and element is None else None
     status_params: dict[str, object] | None = None
     if is_capability:
         status_params = {"upload_id": upload_id}
         if control_element is not None:
             status_params["index"] = control_element["index"]
             status_params["suffix"] = control_element["suffix"]
+        elif control_suffix is not None:
+            status_params["suffix"] = control_suffix
     part_size: int = bundle["part_size"]
     part_urls: list[str] = bundle["part_urls"]
     part_numbers = list(range(1, len(part_urls) + 1))
@@ -416,7 +442,7 @@ def upload_via_cds_multipart_session(
             "multipart session upload failed (upload_id=%s) — aborting",
             upload_id,
         )
-        _abort_session(session.abort_url, upload_id, element=control_element)
+        _abort_session(session.abort_url, upload_id, element=control_element, suffix=control_suffix)
         raise
 
     etags = sorted(
@@ -431,9 +457,17 @@ def upload_via_cds_multipart_session(
     complete_body: dict[str, Any] = {"upload_id": upload_id, "parts": etags}
     if control_element is not None:
         complete_body["element"] = control_element
+    if control_suffix is not None:
+        complete_body["suffix"] = control_suffix
     with httpx.Client(timeout=_CONTROL_TIMEOUT) as client:
         res = client.post(session.complete_url, json=complete_body)
         res.raise_for_status()
+        try:
+            ack = res.json()
+        except ValueError:
+            return None
+    s3_uri = ack.get("s3_uri") if isinstance(ack, dict) else None
+    return s3_uri if isinstance(s3_uri, str) and s3_uri else None
 
 
 def _file_size(file_path: str) -> int:
@@ -449,12 +483,15 @@ def _initiate(
     size: int,
     content_type: str,
     element: dict[str, object] | None = None,
+    suffix: str | None = None,
 ) -> dict[str, Any]:
     """Redeem the session token lazily (POST initiate_url).
 
     tracker#3969: array sessions carry the element ref
     (``{"index", "suffix"}``) on the initiate body — the engine derives
-    the element key server-side.
+    the element key server-side. engine#2100: a multi-format scalar output
+    carries its own ``suffix`` the same way, and the engine mints the key
+    for it.
 
     Raises:
         NodeExecutionError: On non-2xx or a malformed response bundle.
@@ -462,6 +499,8 @@ def _initiate(
     body: dict[str, object] = {"size": size, "content_type": content_type}
     if element is not None:
         body["element"] = element
+    if suffix is not None:
+        body["suffix"] = suffix
     with httpx.Client(timeout=_CONTROL_TIMEOUT) as client:
         res = client.post(
             session.initiate_url,

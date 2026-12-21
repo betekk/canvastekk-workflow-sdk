@@ -19,7 +19,7 @@
 |---|---|---|---|
 | `python/canvastekk_workflow_sdk/node_output_uploads.py` (descriptor field, suffix choice) | The engine contract merged in canvastekk-workflow-engine#2251 | `node_execution_request.py` parses `output_upload_url` into this model; `__init__.py` exports it; `tests/test_multipart_uploads.py`, `tests/test_uploads.py`, `tests/test_rename_map.py` | medium |
 | `python/canvastekk_workflow_sdk/cds_multipart_upload.py` (initiate, control calls, returned key) | The descriptor field | `node_output_uploads.py`, `tests/test_multipart_uploads.py` | medium |
-| `typescript/src/node-output-uploads.ts` (schema field, suffix choice) | The engine contract merged in canvastekk-workflow-engine#2251 | `node-execution-request.ts` parses `output_upload_url` with the schema; `index.ts` exports the type; `tests/multipart.test.ts`, `tests/request.test.ts`; the type is public, so a fixture listed in `tsconfig.tests.json` pins it | medium |
+| `typescript/src/node-output-uploads.ts` (schema field, suffix choice) | The engine contract merged in canvastekk-workflow-engine#2251 | `node-execution-request.ts` parses `output_upload_url` with the schema; `index.ts` exports the type; `tests/multipart.test.ts`, `tests/uploads.test.ts`, `tests/request.test.ts`; the type is public, so a fixture listed in `tsconfig.tests.json` pins it | medium |
 | `typescript/src/cds-multipart-upload.ts` | The schema field | `node-output-uploads.ts`, `tests/multipart.test.ts` | medium |
 | `python/README.md`, `typescript/README.md`, the bundled `canvastekk-node-patterns` skill and its `.agents/skills/` mirror (rule R2) | The behaviour above | Node authors; the `skill-mirror-guard` CI job holds the two skill copies equal | low |
 | `docs/decisions.md` | The behaviour above | Later SDK work on upload contracts | low |
@@ -29,13 +29,14 @@
 
 ### Phase 1: Send, document and release the suffix
 
-- [ ] **1.1** Add the suffix to the Python descriptor and multipart client.
+- [x] **1.1** Add the suffix to the Python descriptor and multipart client.
     — **Why:** A node's file for a multi-format output is uploaded before the engine sees the result, so the suffix has to travel with the upload. Python is one of the two runtimes the release must keep at parity.
-    — **Done when:** A node that writes `.laz` for an output whose descriptor advertises `[".las", ".laz"]` sends `suffix: ".laz"` on initiate on both contracts, repeats it on complete, abort and status only for a capability, and the upload helper returns the engine's `s3_uri`; a descriptor without the field, or a local extension the descriptor does not advertise, sends no `suffix` anywhere; the existing array and single-file tests pass unchanged; each new case fails on `36545d0`.
+    — **Done when:** A node that writes `.laz` for an output whose descriptor advertises `[".las", ".laz"]` sends `suffix: ".laz"` on initiate on both contracts, repeats it on complete, abort and status only for a capability, and the upload helper returns the engine's `s3_uri`; a descriptor without the field, or a local extension the descriptor does not advertise, sends no `suffix` anywhere; the existing array and single-file tests pass unchanged; each new case, the uploader-level ones in `python/tests/test_uploads.py` and the per-contract ones in `python/tests/test_multipart_uploads.py`, fails on `36545d0`.
     — **Consumers affected:** `node_execution_request.py` parsing, every Python node that uploads a multi-format scalar output, `tests/test_multipart_uploads.py`.
+    — **Done:** Descriptor field, suffix choice and multipart-client threading in Python; the uploader keeps its earlier call shape unless a suffix is declared, and the client returns the completion's s3_uri; files: python/canvastekk_workflow_sdk/node_output_uploads.py, python/canvastekk_workflow_sdk/cds_multipart_upload.py, python/tests/test_uploads.py, python/tests/test_multipart_uploads.py; fixes: the uploader first passed suffix=None on every call, which the existing exact-call pin refused, so the keyword now rides only a declared suffix.
 - [ ] **1.2** Mirror the suffix in the TypeScript descriptor and multipart client.
     — **Why:** The release promises parity, and a TypeScript node takes the same decision from the same descriptor field.
-    — **Done when:** The same cases pass in `typescript/tests/multipart.test.ts`; a type fixture listed in `tsconfig.tests.json` pins `scalar_suffixes` on the public descriptor type; `tsc --noEmit`, the fixtures typecheck and `npm run build` pass; the new cases fail on `36545d0`.
+    — **Done when:** The same cases pass in `typescript/tests/multipart.test.ts` and `typescript/tests/uploads.test.ts`; a type fixture listed in `tsconfig.tests.json` pins `scalar_suffixes` on the public descriptor type; `tsc --noEmit`, the fixtures typecheck and `npm run build` pass; the new cases fail on `36545d0`.
     — **Consumers affected:** `node-execution-request.ts` parsing, every TypeScript node that uploads a multi-format scalar output, `typescript/tests/multipart.test.ts`.
 - [ ] **1.3** Move the documentation with the behaviour.
     — **Why:** Rule R2 of this repository: an SDK behaviour change sweeps the READMEs and the bundled skills in the same change.
@@ -67,4 +68,6 @@ canvastekk-workflow-engine#2100 is merged (pull request #2251, squash `356a72713
 - An unlabelled merge releases nothing and a mislabelled one releases the wrong size. The release pull request carries both labels before it is merged, and the tag is read back from the merge commit.
 
 ## Trace
+
+- LOG Architecture review (inline, on the PLAN before implementation): the map and all four steps are well formed and ordered. Consumer traversal with CodeGraph found one consumer the map had asserted rather than listed, `typescript/tests/uploads.test.ts`, which exercises the uploader on the wire; the map now names it, and the ticket's own criterion test lives beside the array tests in both uploader suites. No new import edge: each runtime derives the suffix with the helper it already uses for array elements. One wire field moves in two runtimes by design, because the release promises parity.
 

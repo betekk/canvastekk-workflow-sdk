@@ -35,7 +35,10 @@ class NodeOutputUploadSession(BaseModel):
     Shared wire contract (snake_case): ``initiate`` POST
     ``{"size", "content_type"}`` → ``{"upload_id", "part_size",
     "part_urls": [...]}``; array initiation also carries
-    ``element: {"index", "suffix"}`` on both contracts.
+    ``element: {"index", "suffix"}`` on both contracts. A multi-format
+    scalar output (engine#2100) adds ``suffix`` to the initiate body when
+    the descriptor advertises ``scalar_suffixes``; a capability repeats it
+    on complete, abort and status.
     """
 
     kind: Literal["multipart-upload-session", "multipart-upload-capability"] = Field(
@@ -56,6 +59,15 @@ class NodeOutputUploadSession(BaseModel):
             " initiate body); absent on single-file sessions."
         ),
     )
+    scalar_suffixes: list[str] | None = Field(
+        default=None,
+        description=(
+            "engine#2100: the dot-prefixed, lowercase extensions a multi-format"
+            " scalar output may be stored under. When present, the SDK names the"
+            " file's real suffix at initiation if the descriptor lists it. Absent"
+            " for a single-format output and on an engine that predates the contract."
+        ),
+    )
 
 
 NodeOutputUploadTarget = NodeOutputUploadSession
@@ -69,6 +81,21 @@ def _element_suffix(file_path: str) -> str:
     import re
 
     return ext if re.fullmatch(r"(\.[A-Za-z0-9_-]{1,15})?", ext) else ""
+
+
+def _scalar_suffix(file_path: str, target: NodeOutputUploadSession) -> str | None:
+    """engine#2100: the suffix a multi-format scalar output declares, or ``None``.
+
+    Sent only when the descriptor advertises ``scalar_suffixes`` and the
+    file's lowercased extension is one of them. The engine answers 400 to
+    any other suffix, so a file with another extension uploads as it
+    always did, to the key minted before the run.
+    """
+    advertised = target.scalar_suffixes
+    if not advertised or target.array:
+        return None
+    suffix = _element_suffix(file_path).lower()
+    return suffix if suffix in advertised else None
 
 
 @runtime_checkable
@@ -145,6 +172,10 @@ class NodeOutputS3PresignedUploader:
         so the router layer (``app.py``) converts them into
         ``fail``/``UPLOAD_FAILED`` responses (DA-1711).
 
+        A scalar target that advertises ``scalar_suffixes`` names the
+        file's suffix at initiation when the descriptor lists it
+        (engine#2100); node code needs no change.
+
         Args:
             file_path: Local path to the file.
             target: Multipart upload-session descriptor.
@@ -165,7 +196,12 @@ class NodeOutputS3PresignedUploader:
                     element={"index": element_index, "suffix": _element_suffix(file_path)},
                 )
                 return
-            upload_via_cds_multipart_session(target, file_path)
+            suffix = _scalar_suffix(file_path, target)
+            # The call keeps its earlier shape unless a suffix is declared.
+            if suffix is None:
+                upload_via_cds_multipart_session(target, file_path)
+            else:
+                upload_via_cds_multipart_session(target, file_path, suffix=suffix)
             return
 
         raise NodeIOError("engine sent deprecated presigned target — upgrade the engine")
