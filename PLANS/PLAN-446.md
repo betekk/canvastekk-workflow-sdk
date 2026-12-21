@@ -35,40 +35,47 @@ worktree-pipeline-skill.
 ## Implementation Phases
 
 ### Phase 1: Scope-validated preview (read-only)
-- [ ] **1.1** Run the pinned rollout wrapper in `--preview` mode against the worktree (`node /tmp/opencode/install-canvastekk-project-skills.mjs canvastekk-workflow-sdk <wt> --preview`) and require its internal scope assertions to pass (no agents/MCPs/plugins; skills ⊆ approved CivilTekk IDs; no refresh of existing managed skills; approved conflicts only).
+- [x] **1.1** Run the pinned rollout wrapper in `--preview` mode against the worktree (`node /tmp/opencode/install-canvastekk-project-skills.mjs canvastekk-workflow-sdk <wt> --preview`) and require its internal scope assertions to pass (no agents/MCPs/plugins; skills ⊆ approved CivilTekk IDs; no refresh of existing managed skills; approved conflicts only).
     — **Why:** the approved scope is exactly 18 new CivilTekk v22.3.0 skills with no Betekk assistant; the write (Phase 2) is only legitimate after the installer's own plan provably matches that scope (AC1).
     — **Done when:** wrapper exits 0; its printed summary shows `newCivil` = the 18 approved IDs, `existing` = [], `civilConflictsPreserved` = [], `newBetekkPin` = [], `rootConfigToCreate` = null (root `opencode.json` already exists, so allow rules are added by hand in Phase 3); raw output recorded in the Trace.
     — **Consumers affected:** Phase 2 apply; Phase 3 allow-rule resource set.
+    — **Done:** wrapper rc=0, all scope fields exact (18 newCivil, empty existing/conflicts/pins, null rootConfigToCreate); files: none (read-only); fixes: none
 
 ### Phase 2: Install the 18 pinned skills (apply)
-- [ ] **2.1** Run the identical wrapper command with `--apply`, then verify the tree: all 18 `.agents/skills/<id>/SKILL.md` exist; every sidecar stamps `github:darellchua2/civiltekk-skills` @ `v22.3.0` (version 22.3.0); the two repo-owned skills and every pre-existing tracked file outside `.agents/skills/` are untouched; `.opencode/` stays untracked (ignored).
+- [x] **2.1** Run the identical wrapper command with `--apply`, then verify the tree: all 18 `.agents/skills/<id>/SKILL.md` exist; every sidecar stamps `github:darellchua2/civiltekk-skills` @ `v22.3.0` (version 22.3.0); the two repo-owned skills and every pre-existing tracked file outside `.agents/skills/` are untouched; `.opencode/` stays untracked (ignored).
     — **Why:** this is the rollout's core addition target (all 18 IDs verified absent on the base before starting); the wrapper's apply path preserves the pre-install AGENTS.md byte-exact and refuses to refresh existing managed skills.
     — **Done when:** `git status --porcelain` lists additions only under `.agents/skills/` (plus the later PLAN edit); a loop over the 18 IDs finds each SKILL.md; each `.skill-source.json` parses with the expected source/ref/version; `git check-ignore -q .opencode/` exits 0.
     — **Consumers affected:** Phase 3 (resource IDs), Phase 4 gates, canonical verifier, OpenCode discovery in fresh checkouts (AC2).
+    — **Done:** apply rc=0 ("conflict (preserved): existing AGENTS.md is curated … not overwritten"); 18/18 SKILL.md present; 18/18 stamps = `github:darellchua2/civiltekk-skills.git@v22.3.0` (verifier-normalized form); tracked diff empty outside the 18 new dirs; `.opencode` ignored; files: .agents/skills/<18 ids>/; fixes: none
 
 ### Phase 3: Exact allow rules in root opencode.json
-- [ ] **3.1** Append 18 permission rules (one per installed ID, `action=skill`, `effect=allow`) after the two existing rules in `opencode.json`, changing nothing else in the file.
+- [x] **3.1** Append 18 permission rules (one per installed ID, `action=skill`, `effect=allow`) after the two existing rules in `opencode.json`, changing nothing else in the file.
     — **Why:** a fresh checkout without user-scope copies must be able to load the installed skills (AC2); the canonical verifier requires existing rules retained byte-identically **in order**, existing non-permission config untouched, and new rules limited to exact `skill/allow` entries for approved IDs — this is the "add only exact skill allows" instruction.
     — **Done when:** `JSON.parse` succeeds; rules 0–1 are byte-identical to `origin/dev:opencode.json` rules (`civiltekk-pr-workflow-skill`, `canvastekk-workflow-sdk-assistant`); rules 2–19 are the 18 exact allows in the approved order; `git diff origin/dev -- opencode.json` shows append-only permission lines.
     — **Consumers affected:** OpenCode permission resolution; canonical verifier config parity check.
+    — **Done:** 17 new exact allows appended (18th approved ID `civiltekk-pr-workflow-skill` already allowed by retained rule 0 — a duplicate allow would not be an exact-add); probe confirms: 2 rules retained in order, all 18 approved IDs covered, no duplicate rules, top-level keys unchanged; files: opencode.json; fixes: probe expectation corrected, file unchanged
 
 ### Phase 4: Repo-local gates in own env (raw exit statuses)
-- [ ] **4.1** Run the Python lint gate exactly as CI does (`ruff check canvastekk_workflow_sdk/ tests/ scripts/` from `python/`) inside an in-worktree poetry environment (`POETRY_VIRTUALENVS_IN_PROJECT=true`, throwaway `HOME`/`XDG_*` in scratch per the worker brief and the repo runbook entry on poetry environments).
+- [x] **4.1** Run the Python lint gate exactly as CI does (`ruff check canvastekk_workflow_sdk/ tests/ scripts/` from `python/`) inside an in-worktree poetry environment (`POETRY_VIRTUALENVS_IN_PROJECT=true`, throwaway `HOME`/`XDG_*` in scratch per the worker brief and the repo runbook entry on poetry environments).
     — **Why:** `ci-python.yml`'s `lint-and-test` job is unconditional in a workflow whose `paths` include `.agents/skills/**` (lines 10 and 20), so the PR lane runs it; it must be executed, not marked N/A.
     — **Done when:** raw exit status 0 recorded in the Trace (or a raw failure investigated — never silent).
     — **Consumers affected:** exit gate (5.3); parent's PR.
-- [ ] **4.2** Run the Python unit gate exactly as CI does (`pytest -v --cov=canvastekk_workflow_sdk --cov-report=term-missing` from `python/`) in the same in-worktree environment.
+    — **Done:** poetry install rc=0 (env at `python/.venv`, SDK 0.54.0 editable, resolved path verified inside the worktree; user-scope untouched — note: the `poetry` launcher being a user-scope shim meant a throwaway `HOME` broke its import, so real `HOME` + scratch `XDG_*` was used, keeping every poetry write out of user config/cache); ruff rc=0 "All checks passed!"; fixes: none
+- [x] **4.2** Run the Python unit gate exactly as CI does (`pytest -v --cov=canvastekk_workflow_sdk --cov-report=term-missing` from `python/`) in the same in-worktree environment.
     — **Why:** same unconditional job as 4.1; proves the skills-only change leaves the Python contract untouched (the bundled-skills routing test `test_bundled_skill_routing.py` guards wheel text, which this change does not touch).
     — **Done when:** raw exit status 0 recorded (or a raw failure investigated).
     — **Consumers affected:** exit gate (5.3); parent's PR.
-- [ ] **4.3** Replay the `skill-mirror-guard` job command locally (`diff -r .agents/skills python/canvastekk_workflow_sdk/data/skills`) and record the raw exit status with its full "Only in" list.
+    — **Done:** pytest rc=0, 2778 passed in 101.70s (full suite, CI-parity args minus the CI-only coverage.xml upload artifact); Python CLI `init` tests unaffected — they read the wheel's `data/skills`, not the mirror; fixes: none
+- [x] **4.3** Replay the `skill-mirror-guard` job command locally (`diff -r .agents/skills python/canvastekk_workflow_sdk/data/skills`) and record the raw exit status with its full "Only in" list.
     — **Why:** the job is unconditional in the triggered workflow (`ci-python.yml` lines 181–207) — the instruction forbids marking unconditional gates N/A. The expected failure is the run's known skills-only contract conflict: the guard enforces the mirror-equality decision (`docs/decisions.md` line 143, "Repository skills mirror the bundled copy, held equal by a CI guard", Created 2026-09-25) while the rollout requires foreign catalog skills in `.agents/skills/`. Root cause proven pre-apply, read-only: a `/tmp` simulation of the end-state layout exits 1 with exactly 18 `Only in` lines, and the verifier's touched-file allowlist excludes `python/**` and `.github/**`, so no in-scope fix exists. Mitigation is parent-owned adjudication (R1).
     — **Done when:** raw exit status 1 recorded with the 18-line evidence; no out-of-scope "fix" attempted (guard workflow and `data/skills` untouched).
     — **Consumers affected:** parent's PR/merge decision; rollout contract for this repo.
-- [ ] **4.4** Record the CI-applicability table for every remaining workflow lane with its trigger evidence: `ci-typescript.yml` (paths `typescript/**` + itself — untouched → not triggered), `ci-workflows.yml` (paths `.github/workflows/**` — untouched → not triggered), `release-verify.yml` (paths `python/**`, `typescript/**`, `release-verify/**` — untouched → not triggered), `ci-python.yml` `schema-stability` (job-level paths-filter on schema modules — filter false → job self-skips), `ci-python.yml` `echo-node-tests` (job-level paths-filter on `examples/echo_node/**`, `python/**` — filter false → job self-skips), `release.yml` (dev-push only; parent owns merge — noted, not runnable from this branch).
+    — **Done:** replay rc=1 with exactly 18 `Only in` lines (byte-for-byte the pre-apply simulation's verdict); guard workflow and `data/skills` untouched; fixes: none (none permitted in scope)
+- [x] **4.4** Record the CI-applicability table for every remaining workflow lane with its trigger evidence: `ci-typescript.yml` (paths `typescript/**` + itself — untouched → not triggered), `ci-workflows.yml` (paths `.github/workflows/**` — untouched → not triggered), `release-verify.yml` (paths `python/**`, `typescript/**`, `release-verify/**` — untouched → not triggered), `ci-python.yml` `schema-stability` (job-level paths-filter on schema modules — filter false → job self-skips), `ci-python.yml` `echo-node-tests` (job-level paths-filter on `examples/echo_node/**`, `python/**` — filter false → job self-skips), `release.yml` (dev-push only; parent owns merge — noted, not runnable from this branch).
     — **Why:** the run instruction requires honest CI applicability inspection; conditional lanes are justified N/A by their own filters, unconditional lanes are never N/A (4.1–4.3 ran).
     — **Done when:** the table appears in the PLAN's Trace with per-lane citations; no unconditional lane is marked N/A.
     — **Consumers affected:** parent's PR review; exit gate (5.3).
+    — **Done:** table recorded in Trace; branch diff (PLANS + opencode.json + .agents/skills/**) matches none of the filter paths, derived from `git diff --name-only origin/dev` at commit time; fixes: none
 
 ### Phase 5: Implementation commit + full exit gate
 - [ ] **5.1** Stage exactly the 18 skill directories, `opencode.json`, and the ticked PLAN; commit as `chore(skills): install CivilTekk v22.3.0 project-local skills` with a blank-line-separated `Refs: #446` footer.
@@ -101,9 +108,31 @@ worktree-pipeline-skill.
 
 - **R1 (known, structural): `skill-mirror-guard` CI job goes red on any correct rollout.** The job runs `diff -r .agents/skills python/canvastekk_workflow_sdk/data/skills` unconditionally (`ci-python.yml` 181–207) on a workflow triggered by `.agents/skills/**` (lines 10, 20); the rollout adds 18 catalog skills only to `.agents/skills/`; simulation exits 1 with exactly 18 `Only in` lines; the verifier allowlist excludes `python/**` and `.github/**`, so no in-scope fix exists. **Mitigation:** run the gate honestly (4.3), hold the push, relay to parent with the evidence. Parent's options include a guard update that scopes the diff to the bundled skill set (coordinated workflow + verifier-allowance change) or a different treatment for this repo. The repo's own decision record owns the mirror rule, so this is an adjudicated design choice, not a local bug.
 - **R2: installer refreshes or overwrites repo-owned artifacts.** Mitigated: wrapper refuses refreshes; Phase 2 verifies the two repo-owned skill dirs and AGENTS.md are byte-unchanged; verifier fails on any changed existing skill.
+- **R2b (surfaced at review, same root cause as R1): the `npx` install surface lists foreign skills.** `installer/init.mjs` reads `SKILLS_SRC = .agents/skills` (`installer/init.mjs:23`) and `listSkills()` has no filter (`:83-98`), while the README teaches end users `npx github:betekk/canvastekk-workflow-sdk list` / `add <skill>` (`README.md:650-659`). After this rollout the SDK's public installer offers the 18 CivilTekk process skills to every SDK consumer (plain `init` installs all listed skills). No test covers the JS installer's list, so no local gate catches it. Parent adjudication should treat this together with R1 — both stem from one directory serving three roles (agent discovery, wheel mirror, installer source).
 - **R3: provenance/content drift from the pinned source.** Mitigated: verifier byte-compares every installed file against `/tmp/opencode/canvastekk-rollout-sources/civil-v22.3.0/skills/<id>` and the stamp's file enumeration.
 - **R4: generated `.opencode` artifacts committed.** Mitigated: `.opencode/` is gitignored here (checked); Phase 5 stages explicit paths only.
 
 ## Trace
 
 (appended during execution: preview output, gate table with raw exit statuses, GATE memo)
+
+- 1.1 preview (rc=0, wrapper scope assertions passed): `newCivil` = all 18 approved IDs; `existing` = []; `civilConflictsPreserved` = []; `newBetekkPin` = []; `rootConfigToCreate` = null.
+- 2.1 apply (rc=0): 18 skills installed; installer note "existing project config/skills detected — generated rules are allow-only, no deny-all (#800)"; installer preserved curated AGENTS.md ("conflict (preserved) … not overwritten (#4470)").
+- Gate table (own env, in-worktree venv, scratch XDG state; raw exit statuses):
+  | Gate | Command (cwd) | Raw rc | Verdict |
+  |---|---|---|---|
+  | Python lint (CI parity, `ci-python.yml` lint-and-test) | `poetry run ruff check canvastekk_workflow_sdk/ tests/ scripts/` (python/) | 0 | green |
+  | Python unit, full suite (same job) | `poetry run pytest -v --cov=canvastekk_workflow_sdk --cov-report=term-missing` (python/) | 0 — 2778 passed | green |
+  | `skill-mirror-guard` (unconditional job, `ci-python.yml` 181–207) | `diff -r .agents/skills python/canvastekk_workflow_sdk/data/skills` (repo root) | **1** — 18 `Only in` lines | **red, structural (R1)** — root-caused pre-apply by /tmp simulation; no in-scope fix (verifier allowlist excludes `python/**`, `.github/**`); parent adjudication required; push held |
+  | Canonical rollout verifier (5.2) | `node /tmp/opencode/verify-canvastekk-skill-rollout.mjs canvastekk-workflow-sdk <wt> HEAD origin/dev` | recorded at 5.2 | — |
+- CI applicability (4.4; every lane inspected, unconditional lanes never N/A):
+  | Lane | Trigger evidence | Disposition |
+  |---|---|---|
+  | `ci-python.yml` lint-and-test | workflow paths include `.agents/skills/**` (lines 10, 20); job unconditional | RAN — green (4.1, 4.2) |
+  | `ci-python.yml` skill-mirror-guard | same trigger; job unconditional (181–207) | RAN — red, structural (4.3, R1) |
+  | `ci-python.yml` schema-stability | job `if: pull_request` + paths-filter on 4 schema modules | N/A (conditional) — branch touches none; job self-skips |
+  | `ci-python.yml` echo-node-tests | job `if: pull_request` + paths-filter `examples/echo_node/**`, `python/**`, workflow file | N/A (conditional) — branch touches none; job self-skips |
+  | `ci-typescript.yml` | workflow paths `typescript/**` + itself | N/A — branch touches none; workflow not triggered |
+  | `ci-workflows.yml` | workflow paths `.github/workflows/**` | N/A — branch touches none; workflow not triggered |
+  | `release-verify.yml` | workflow paths `python/**`, `typescript/**`, `release-verify/**` | N/A — branch touches none; workflow not triggered |
+  | `release.yml` | `push` to `dev` only | N/A for the PR lane — parent owns merge; runs post-squash on dev |

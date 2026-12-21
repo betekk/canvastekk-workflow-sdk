@@ -2,6 +2,23 @@
   "$schema": "https://opencode.ai/config.json",
   "permissions": [
     { "action": "skill", "resource": "civiltekk-pr-workflow-skill", "effect": "allow" },
-    { "action": "skill", "resource": "canvastekk-workflow-sdk-assistant", "effect": "allow" }
+    { "action": "skill", "resource": "canvastekk-workflow-sdk-assistant", "effect": "allow" },
+    { "action": "skill", "resource": "architecture-review-skill", "effect": "allow" },
+    { "action": "skill", "resource": "civiltekk-documentation-inline-skill", "effect": "allow" },
+    { "action": "skill", "resource": "civiltekk-git-commits-skill", "effect": "allow" },
+    { "action": "skill", "resource": "civiltekk-skills-assistant", "effect": "allow" },
+    { "action": "skill", "resource": "code-review-inline-skill", "effect": "allow" },
+    { "action": "skill", "resource": "grilling-skill", "effect": "allow" },
+    { "action": "skill", "resource": "language-review-checklists-skill", "effect": "allow" },
+    { "action": "skill", "resource": "linting-inline-skill", "effect": "allow" },
+    { "action": "skill", "resource": "plan-execution-skill", "effect": "allow" },
+    { "action": "skill", "resource": "requirements-inline-skill", "effect": "allow" },
+    { "action": "skill", "resource": "responsive-audit-inline-skill", "effect": "allow" },
+    { "action": "skill", "resource": "reviewer-baseline-skill", "effect": "allow" },
+    { "action": "skill", "resource": "solution-docs-skill", "effect": "allow" },
+    { "action": "skill", "resource": "testing-inline-skill", "effect": "allow" },
+    { "action": "skill", "resource": "ticketing-skill", "effect": "allow" },
+    { "action": "skill", "resource": "verification-loop-skill", "effect": "allow" },
+    { "action": "skill", "resource": "worktree-pipeline-skill", "effect": "allow" }
   ]
 }
