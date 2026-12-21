@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.0.0] - 2026-12-21
+
+### Features
+
+- **sdk**: Add the literal assessment.v1 envelope API (#452) (**BREAKING**)
+
+
+### Miscellaneous Tasks
+
+- **skills**: Install project-local workflow skills (#451)
+
+
 ## [1.30.0] - 2026-12-21
 
 ### Features
