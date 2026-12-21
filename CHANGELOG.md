@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.30.0] - 2026-12-21
+
+### Features
+
+- **sdk**: Publish the HS photo assessment output contract (#448)
+
+
 ## [1.29.0] - 2026-12-21
 
 ### Features
