@@ -131,6 +131,16 @@ worktree-pipeline-skill.
     — **Consumers affected:** parent's PR/merge; the rollout's acceptance record.
     — **Done:** full gate on the committed tree (`1bdda19`, working tree identical at run time): lint=t (ruff rc=0; workflow lint actionlint 1.7.12 + shellcheck 0.10.0 rc=0 — hash/provenance recorded; action pins rc=0), unit=t (pytest rc=0, 2778 passed), build=t (`poetry build` rc=0), typecheck=n.a / e2e=n.a (unchanged axes); guard job body rc=0; installer parity red→green demonstrated; canonical rollout verifier rc=0 at `1bdda19` (parent-updated allowlist accepts the three authorized files); fixes: SC2012 only (6.4)
 
+### Phase 7: Review fix — exact-ID parity probe and installer trigger paths (parent Step 9)
+- [ ] **7.1** Add `installer/init.mjs` to both `ci-python.yml` path lists (push and pull_request) so installer-only changes trigger the parity check.
+    — **Why:** the parity step lives in the guard job, but the workflow's path filters did not name the installer — an installer-only change would skip its own regression check.
+    — **Done when:** both `paths:` lists carry the exact `installer/init.mjs` entry; no other trigger or job changed.
+    — **Consumers affected:** PR CI on installer changes; the guard job's parity step.
+- [ ] **7.2** Assert the installer offering by exact IDs: compare sorted first-field rows of `list` against the sorted canonical skill directory names, exercise `add --dry-run` for both bundled IDs (derived from the canonical list), keep the direct dev-only add rejection probe, and preserve the missing/empty/drift mirror-guard failures.
+    — **Why:** substring greps can pass on partial or extra matches (e.g. a leaked id sharing a prefix), and the single-ID add probe left the docs' "both bundled skills are listed and accepted" claim only half-exercised in CI; exact-set comparison makes every deviation visible.
+    — **Done when:** the parity step (extracted verbatim from the YAML) prints exactly the two bundled IDs sorted, runs `add --dry-run` for each of them, rejects every mirror-only skill, and exits 0; the mirror step is byte-unchanged in behavior (fixtures still fail for empty/missing/drift); actionlint + shellcheck exit 0; ruff, full pytest, `poetry build` exit 0.
+    — **Consumers affected:** PR CI on installer/mirror/skill changes; parent's PR.
+
 ## Technical Notes
 
 - Installer wrapper contract (`/tmp/opencode/install-canvastekk-project-skills.mjs`): reads the approved draft, drives the pinned CivilTekk installer `civil-v22.3.0/installer/init.mjs` with throwaway HOME, asserts exact scope, refuses refreshes of existing managed skills, restores AGENTS.md byte-exact if touched. Root `opencode.json` already exists (lines 3–6: two allow rules), so the wrapper adds no rules — Phase 3 does, under the verifier's parity rules.
