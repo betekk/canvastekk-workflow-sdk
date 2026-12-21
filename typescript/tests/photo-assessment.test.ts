@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   PHOTO_ASSESSMENT_VERSION,
   loadPhotoAssessmentEnvelopeExamples,
+  loadPhotoAssessmentEnvelopeSchema,
   loadPhotoAssessmentExamples,
   loadPhotoAssessmentOutputSchema,
   PhotoAssessmentError,
@@ -36,7 +37,7 @@ const invalidWires = invalid.flatMap((testCase) =>
 );
 
 describe("HS photo assessment output", () => {
-  it("publishes the canonical schema and fixture values", () => {
+  it("preserves the published legacy schema and publishes the canonical fixtures", () => {
     expect(loadPhotoAssessmentOutputSchema()).toEqual(load("1.0.0.json"));
     expect(loadPhotoAssessmentEnvelopeExamples()).toEqual(examples);
     const legacy = Object.fromEntries(Object.entries(examples).map(([name, value]) => [name, legacyExample(value)]));
@@ -46,17 +47,31 @@ describe("HS photo assessment output", () => {
   it.each(Object.entries(examples))("reads %s as node output and an embedded assessment", (name, example) => {
     const output = loadPhotoAssessmentEnvelopeExamples()[name];
     const legacy = legacyExample(output);
-    const schema = loadPhotoAssessmentOutputSchema();
+    const schema = loadPhotoAssessmentEnvelopeSchema();
     const ajv = new Ajv();
     const checkOutput = ajv.compile(schema);
     const checkAssessment = ajv.compile((schema.properties as Record<string, object>).assessment);
     expect(checkOutput(output)).toBe(true);
     expect(checkAssessment(output.assessment)).toBe(true);
     expect(checkOutput(legacy)).toBe(false);
+    const checkLegacy = ajv.compile(loadPhotoAssessmentOutputSchema());
+    expect(checkLegacy(legacy)).toBe(true);
+    expect(checkLegacy(output)).toBe(false);
     expect(readPhotoAssessmentEnvelope(output)).toBe(output);
     expect(readPhotoAssessmentEnvelope(legacy)).toEqual(example);
     expect(readPhotoAssessmentOutput(legacy)).toBe(legacy);
     expect(readPhotoAssessmentOutput(output)).toEqual(legacy);
+  });
+
+  it("returns fresh writer schemas without sharing mutable findings rules", () => {
+    const envelope = loadPhotoAssessmentEnvelopeSchema();
+    const legacy = loadPhotoAssessmentOutputSchema();
+    const originalEnvelope = structuredClone(envelope);
+    const originalLegacy = structuredClone(legacy);
+    (envelope.properties as Record<string, unknown>).assessment = {};
+    (legacy.properties as Record<string, unknown>).assessment = {};
+    expect(loadPhotoAssessmentEnvelopeSchema()).toEqual(originalEnvelope);
+    expect(loadPhotoAssessmentOutputSchema()).toEqual(originalLegacy);
   });
 
   it.each(invalidWires)("rejects $name on the $onWire wire", ({ base, path, wire, legacy, value, error }) => {
@@ -73,7 +88,9 @@ describe("HS photo assessment output", () => {
       );
     }
     if (wire) {
-      expect(new Ajv().compile(loadPhotoAssessmentOutputSchema())(output)).toBe(false);
+      const ajv = new Ajv();
+      expect(ajv.compile(loadPhotoAssessmentOutputSchema())(output)).toBe(false);
+      expect(ajv.compile(loadPhotoAssessmentEnvelopeSchema())(output)).toBe(false);
     }
   });
 

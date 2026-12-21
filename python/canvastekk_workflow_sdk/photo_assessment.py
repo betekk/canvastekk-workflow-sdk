@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import json
 import math
+from copy import deepcopy
 from functools import cache
 from importlib import resources
-from typing import Literal, NotRequired, TypedDict, cast
+from typing import Any, Literal, NotRequired, TypedDict, cast
 
 from jsonschema import Draft7Validator, validators
 
@@ -123,8 +124,32 @@ def _resource(name: str) -> str:
 
 
 def load_photo_assessment_output_schema() -> dict[str, object]:
-    """Return a fresh Draft 7 schema for use as a workflow node's output_schema."""
+    """Return a fresh copy of the published v1.30 discriminator writer schema."""
     return json.loads(_resource("1.0.0.json"))
+
+
+def load_photo_assessment_envelope_schema() -> dict[str, object]:
+    """Return a fresh Draft 7 writer schema for the literal assessment.v1 envelope."""
+    return deepcopy(_envelope_schema())
+
+
+@cache
+def _envelope_schema() -> dict[str, object]:
+    # Reuse the published findings contract; only replace its version field.
+    schema: dict[str, Any] = load_photo_assessment_output_schema()
+    findings = schema["properties"]["assessment"]
+    del findings["properties"]["schema_version"]
+    findings["required"].remove("schema_version")
+    schema["$id"] = "urn:canvastekk:workflow-output:assessment-envelope:1.0.0"
+    schema["title"] = "HS photo assessment envelope 1.0.0"
+    schema["properties"]["assessment"] = {
+        "type": "object",
+        "additionalProperties": False,
+        "description": "Versioned photo assessment.",
+        "required": [PHOTO_ASSESSMENT_VERSION_KEY],
+        "properties": {PHOTO_ASSESSMENT_VERSION_KEY: findings},
+    }
+    return schema
 
 
 def _is_json_number(checker: object, value: object) -> bool:
@@ -135,7 +160,7 @@ def _is_json_number(checker: object, value: object) -> bool:
 @cache
 def _validator() -> Draft7Validator:
     json_types = Draft7Validator.TYPE_CHECKER.redefine("number", _is_json_number)
-    return validators.extend(Draft7Validator, type_checker=json_types)(load_photo_assessment_output_schema())
+    return validators.extend(Draft7Validator, type_checker=json_types)(_envelope_schema())
 
 
 def read_photo_assessment_envelope(value: object) -> PhotoAssessmentEnvelope:

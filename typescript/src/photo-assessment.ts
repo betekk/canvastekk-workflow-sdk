@@ -73,9 +73,41 @@ export class PhotoAssessmentError extends Error {
 
 let validator: ValidateFunction<PhotoAssessmentEnvelope> | undefined;
 
-/** Return a fresh Draft 7 schema for use as a workflow node's output_schema. */
+function buildEnvelopeSchema(): Record<string, unknown> {
+  // Reuse the published findings contract; only replace its version field.
+  const findings = schema.properties.assessment;
+  return {
+    ...schema,
+    $id: "urn:canvastekk:workflow-output:assessment-envelope:1.0.0",
+    title: "HS photo assessment envelope 1.0.0",
+    properties: {
+      assessment: {
+        type: "object",
+        additionalProperties: false,
+        description: "Versioned photo assessment.",
+        required: [PHOTO_ASSESSMENT_VERSION_KEY],
+        properties: {
+          [PHOTO_ASSESSMENT_VERSION_KEY]: {
+            ...findings,
+            required: findings.required.filter((key) => key !== "schema_version"),
+            properties: Object.fromEntries(Object.entries(findings.properties).filter(([key]) => key !== "schema_version")),
+          },
+        },
+      },
+    },
+  };
+}
+
+const envelopeSchema = buildEnvelopeSchema();
+
+/** Return a fresh copy of the published v1.30 discriminator writer schema. */
 export function loadPhotoAssessmentOutputSchema(): Record<string, unknown> {
   return structuredClone(schema);
+}
+
+/** Return a fresh Draft 7 writer schema for the literal assessment.v1 envelope. */
+export function loadPhotoAssessmentEnvelopeSchema(): Record<string, unknown> {
+  return structuredClone(envelopeSchema);
 }
 
 /** Validate either wire form and return the canonical envelope; throws PhotoAssessmentError on invalid data. */
@@ -115,7 +147,7 @@ function adaptLegacy(value: unknown): object | undefined {
 
 function read(value: unknown): { envelope: PhotoAssessmentEnvelope; legacy?: PhotoAssessmentOutput } {
   const candidate = adaptLegacy(value) ?? value;
-  validator ??= new Ajv({ ownProperties: true }).compile<PhotoAssessmentEnvelope>(schema);
+  validator ??= new Ajv({ ownProperties: true }).compile<PhotoAssessmentEnvelope>(envelopeSchema);
   if (!validator(candidate)) {
     const error = validator.errors?.[0];
     throw new PhotoAssessmentError(`Invalid photo assessment output at ${error?.instancePath || "/"} (${error?.keyword})`);

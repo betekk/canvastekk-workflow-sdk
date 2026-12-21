@@ -17,8 +17,8 @@ Multi-language SDK for building CanvasTEKK Workflow Engine nodes. Each language 
 
 The [assessment.v1 contract](schemas/workflow-output/assessment/README.md)
 defines a shared node output for one-photo B2 and two-photo B1 findings.
-Both SDKs package the literal `assessment.v1` writer schema and example
-outputs, and still read the discriminator form from SDK v1.30.
+Both SDKs expose the literal `assessment.v1` writer schema and example
+outputs through the envelope APIs, while retaining the SDK v1.30 writer and reader APIs.
 
 ### SDK Version in Manifest
 

@@ -1,7 +1,8 @@
 # HS photo assessment workflow output
 
-[`1.0.0.json`](1.0.0.json) is the Draft 7 `output_schema` for a workflow
-node that returns `{ "assessment": { "v1": { "model": ..., "subjects": [...], "checks": [...] } } }`.
+Use `load_photo_assessment_envelope_schema` or `loadPhotoAssessmentEnvelopeSchema`
+to get the Draft 7 `output_schema` for a workflow node that returns
+`{ "assessment": { "v1": { "model": ..., "subjects": [...], "checks": [...] } } }`.
 Pass the whole `assessment` member through the workflow's `__end__` output.
 Use `properties.assessment` from the schema for that member alone. Its only
 supported key is `v1`. This contract is for inline findings, separate from
@@ -30,7 +31,7 @@ wrong-object, insufficient-evidence and technical-partial cases.
 The SDK readers enforce unique IDs and check-to-subject links in addition to
 Draft 7 validation. They accept the v1.30 `assessment.schema_version` input
 for compatibility. Unknown versions, extra version keys and mixed envelopes
-are rejected. The writer schema accepts only the literal nested form.
+are rejected. The envelope schema accepts only the literal nested form.
 
 ## Installed SDKs
 
@@ -39,11 +40,11 @@ Python:
 ```python
 from canvastekk_workflow_sdk.photo_assessment import (
     load_photo_assessment_envelope_examples,
-    load_photo_assessment_output_schema,
+    load_photo_assessment_envelope_schema,
     read_photo_assessment_envelope,
 )
 
-output_schema = load_photo_assessment_output_schema()
+output_schema = load_photo_assessment_envelope_schema()
 fixture = load_photo_assessment_envelope_examples()["b1_technical_partial"]
 findings = read_photo_assessment_envelope(fixture)["assessment"]["v1"]
 ```
@@ -53,11 +54,11 @@ TypeScript:
 ```typescript
 import {
   loadPhotoAssessmentEnvelopeExamples,
-  loadPhotoAssessmentOutputSchema,
+  loadPhotoAssessmentEnvelopeSchema,
   readPhotoAssessmentEnvelope,
 } from "@betekk/canvastekk-workflow-sdk/photo-assessment";
 
-const outputSchema = loadPhotoAssessmentOutputSchema();
+const outputSchema = loadPhotoAssessmentEnvelopeSchema();
 const fixture = loadPhotoAssessmentEnvelopeExamples().b2_single_photo;
 const findings = readPhotoAssessmentEnvelope(fixture).assessment.v1;
 ```
@@ -66,9 +67,14 @@ For real runs, call the reader on the decoded output instead of the fixture.
 If your caller already extracted the nested assessment, pass `{ assessment }`
 to the reader. Invalid outputs throw `PhotoAssessmentError`.
 
-Existing callers can keep `read_photo_assessment_output` /
+Existing callers can keep `load_photo_assessment_output_schema` /
+`loadPhotoAssessmentOutputSchema` for the original v1.30 writer schema.
+That schema remains at [`1.0.0.json`](1.0.0.json), unchanged. Both SDKs
+derive the nested writer schema from its findings rules.
+
+Existing callers can also keep `read_photo_assessment_output` /
 `readPhotoAssessmentOutput` and `load_photo_assessment_examples` /
 `loadPhotoAssessmentExamples`. They still return the v1.30 shape with
 `assessment.schema_version` and the findings directly under `assessment`.
-Use the envelope APIs above for new integrations and writer fixtures. Pin a
+Use the envelope APIs above for new integrations, manifests and writer fixtures. Pin a
 published SDK release containing the correction before making pilot runs.

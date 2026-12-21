@@ -53,10 +53,10 @@
 
 ## Technical Notes
 
-Use a single findings schema and fixture set. Keep the existing schema
-loader names as the writer entry. Add explicit envelope reader and fixture
-APIs; derive the v1.30 compatibility examples from the canonical assets.
-The corrected writer output changes shape; readers accept both.
+Use a single findings schema and fixture set. Keep the existing v1.30
+writer helpers and schema artifact unchanged. Add explicit envelope writer,
+reader and fixture APIs; derive the v1.30 compatibility examples from
+the canonical assets. Readers accept both.
 
 ## Dependencies
 
@@ -80,3 +80,19 @@ Only this PLAN's completion evidence differs. Python: 2,823 SDK and
 7 echo-node tests. TypeScript: 1,800 tests. The built wheel and installed
 npm tarball smoke tests passed. Inline review found no blockers or requirements gaps.
 Publication is outside this implementation PR and remains an open acceptance item.
+
+### Review fix
+
+- [x] **1.6** Preserve the v1.30 writer API and add a separate envelope writer accessor.
+    — **Why:** Existing manifests can upgrade SDK versions without changing their output contract.
+    — **Done when:** Both old writer helpers match the v1.30 package contract; the new accessors derive a strict nested schema from the same findings rules and are verified in the wheel and npm tarball.
+    — **Consumers affected:** Existing SDK writers, CVSA, CWE and CFN.
+    — **Done:** Restored both schema files byte-for-byte from the v1.30.0 tag. The built wheel and TypeScript distribution return the released schema and matching legacy fixtures, and both produce the same strict nested schema through the new accessor. The npm tarball verifies both accessors in ESM and CommonJS.
+
+LOG Review fix re-ran the full gate for both public writer APIs. Inline review found no blockers.
+GATE a792607 tier=full lint=t typecheck=t build=t unit=t e2e=n.a
+
+The review-fix gate ran on staged tree `a792607b7de0c5b85ca6e11d4da3b74f859e3c35`.
+Only this PLAN's completion evidence differs. Python: 2,824 SDK and
+7 echo-node tests. TypeScript: 1,801 tests. Wheel, npm and v1.30 compatibility
+checks passed. The additive release recommendation is `minor`.

@@ -136,7 +136,8 @@ for (const api of [await import(specifier), require(specifier)]) {
   equal(b1_technical_partial.assessment.v1.subjects[1].classification, 'unavailable');
   deepStrictEqual(api.readPhotoAssessmentEnvelope(legacy), b1_technical_partial);
   deepStrictEqual(api.readPhotoAssessmentOutput(b1_technical_partial), legacy);
-  deepStrictEqual(api.loadPhotoAssessmentOutputSchema().properties.assessment.required, [api.PHOTO_ASSESSMENT_VERSION_KEY]);
+  equal(api.loadPhotoAssessmentOutputSchema().properties.assessment.properties.schema_version.const, api.PHOTO_ASSESSMENT_VERSION);
+  deepStrictEqual(api.loadPhotoAssessmentEnvelopeSchema().properties.assessment.required, [api.PHOTO_ASSESSMENT_VERSION_KEY]);
   throws(() => api.readPhotoAssessmentOutput({ assessment: { schema_version: 'assessment.unsupported' } }), api.PhotoAssessmentError);
   throws(() => api.readPhotoAssessmentEnvelope({ assessment: { ...legacy.assessment, ...b1_technical_partial.assessment } }), api.PhotoAssessmentError);
 }
