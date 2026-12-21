@@ -1,0 +1,14 @@
+{
+  "source": "github:darellchua2/civiltekk-skills.git",
+  "ref": "v22.3.0",
+  "version": "22.3.0",
+  "installedAt": "2026-12-21T11:14:35.717Z",
+  "files": [
+    "SKILL.md",
+    "references/go.md",
+    "references/java.md",
+    "references/python.md",
+    "references/rust.md",
+    "references/typescript-javascript.md"
+  ]
+}
