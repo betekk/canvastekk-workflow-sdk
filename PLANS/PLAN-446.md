@@ -94,6 +94,36 @@ worktree-pipeline-skill.
     — **Consumers affected:** parent's PR creation and merge decision.
     — **Done:** exit gate on the `fc84a45` tree (working tree identical to HEAD at run time — tracked clean): lint=t (4.1 rc=0), unit=t full suite (4.2 rc=0, 2778 passed), build=t (`poetry build` rc=0, wheel contains no `.agents` entries, bundled `data/skills` unchanged, `dist/` ignored), typecheck=n.a (no typecheck step exists in the triggered CI lane or the repo's gate surface), e2e=n.a (E2E rule: no Playwright, no frontend); mirror-guard red recorded in the Trace table + LOG line; GATE memo appended below; docs commit contains only this file; verifier re-run at the docs HEAD recorded in the run report (deterministic green given the allowlist — only this allowlisted file changes)
 
+### Phase 6: Publication-consumer scope fix (parent-authorized resume)
+- [ ] **6.1** Capture the red pre-fix state: run the installer parity probes (`list`, `add <civiltekk-skill> --project <tmp> --dry-run`) against the unmodified installer before any edit.
+    — **Why:** the fix must be shown to change behavior — both negative legs (dev-only skill listed; dev-only skill accepted) must demonstrably fail before the change and pass after it.
+    — **Done when:** the pre-fix `list` output contains a CivilTekk id and `add plan-execution-skill --dry-run` exits 0; both captured verbatim.
+    — **Consumers affected:** 6.2/6.4 (the behavior they must flip); parent's review of the fix.
+- [ ] **6.2** Point `SKILLS_SRC` in `installer/init.mjs` at `python/canvastekk_workflow_sdk/data/skills` (the packaged canonical), with a comment naming the reason.
+    — **Why:** consumers must see only what the wheel ships — this restores the pre-rollout published behavior exactly (`list` returned the two bundled skills before the rollout); the mirror directory may carry dev-only catalog skills that stay invisible to consumers.
+    — **Done when:** `node installer/init.mjs list` prints exactly the two bundled skills; `add canvastekk-node-patterns --project <tmp> --dry-run` exits 0 writing nothing; `add plan-execution-skill --project <tmp> --dry-run` exits 1 ("skill not found"); no other installer behavior changes (flags, router, sidecars untouched).
+    — **Consumers affected:** SDK end users via `npx github:betekk/canvastekk-workflow-sdk` (published behavior preserved); the guard's parity step (6.4).
+- [ ] **6.3** Rework the `skill-mirror-guard` comparison in `ci-python.yml`: keep the job and the `.agents/skills/**` trigger, fail when the canonical dir is empty, and diff every bundled skill dir against its own `.agents/skills/<name>` mirror (missing or drifted ⇒ fail); never compare non-bundled directories.
+    — **Why:** the whole-directory `diff -r` structurally fails on the rollout (R1); the per-bundled-skill comparison preserves the mirror contract for exactly the skills consumers of the repo load, while dev-only catalog skills stop tripping the guard.
+    — **Done when:** the job body (extracted verbatim from the YAML) passes on the real tree and fails in sandboxed fixtures for: empty canonical, missing mirror, drifted mirror — each with its `::error::` line.
+    — **Consumers affected:** PR CI on `.agents/skills/**` and `python/**` changes; repository agents relying on mirror equality.
+- [ ] **6.4** Add the installer-parity step to the guard job: both bundled skills listed and accepted (`add --dry-run`), and every skill present only in the mirror (derived, not hardcoded) neither listed nor accepted.
+    — **Why:** R2b's regression — without this, a future change to `SKILLS_SRC` or the mirror could silently re-expose dev-only skills to SDK consumers; deriving the negative set from the tree keeps the check true after catalog changes.
+    — **Done when:** the step passes in the worktree; the workflow lint (`actionlint -shellcheck "shellcheck -e SC2034"`, same versions/hashes as CI) exits 0 — shellcheck-silent steps only.
+    — **Consumers affected:** PR CI; future maintainers of the installer/mirror boundary.
+- [ ] **6.5** Record the separation in `docs/decisions.md`: a new entry (Decision/Why/Alternatives/Evidence, newest first) and a scoped `Superseded-by:` line on the 2026-09-25 mirror entry.
+    — **Why:** the repo's decision log owns the old whole-directory rule; a partial supersession must be visible where the old rule is stated, with its surviving scope named (bundled mirror equality stays).
+    — **Done when:** new entry present at the top with `Created: 2026-12-21`; the 2026-09-25 entry carries the `Superseded-by:` line restricted to installer source + guard scope; no other docs change (README/AGENTS/skill text do not actively restate the old installer source — verified by sweep).
+    — **Consumers affected:** future contributors reopening the mirror/installer design.
+- [ ] **6.6** Verify the npx route from scratch: `npm pack --dry-run` (throwaway HOME + npm cache) and confirm the packed tarball carries `python/canvastekk_workflow_sdk/data/skills/**` and `installer/init.mjs`.
+    — **Why:** the npx route installs the packed tree, and the new `SKILLS_SRC` must resolve inside it; no `files` whitelist exists, so the entry paths must be verified, not assumed.
+    — **Done when:** `npm pack --dry-run` exits 0 and its Tarball Contents list both paths; no publish attempted.
+    — **Consumers affected:** SDK consumers installing via `npx github:betekk/canvastekk-workflow-sdk`.
+- [ ] **6.7** Re-run the full exit gate on the committed implementation (ruff, pytest full suite, `poetry build`, actionlint + action pins, guard job body, installer parity, canonical rollout verifier at the new HEAD), append the real green `GATE <new implementation SHA> tier=full` memo in a docs-only commit, and push normally.
+    — **Why:** the parent's resume authorizes the push once green ("do not push red"); the gate memo the PR will cite must name the final implementation SHA.
+    — **Done when:** every gate exits 0 with raw statuses recorded; the docs commit touches only `PLANS/PLAN-446.md`; verifier exits 0 at both the implementation HEAD and the docs HEAD; branch pushed (normal push, no PR/merge/cleanup) and the exact pushed head reported.
+    — **Consumers affected:** parent's PR/merge; the rollout's acceptance record.
+
 ## Technical Notes
 
 - Installer wrapper contract (`/tmp/opencode/install-canvastekk-project-skills.mjs`): reads the approved draft, drives the pinned CivilTekk installer `civil-v22.3.0/installer/init.mjs` with throwaway HOME, asserts exact scope, refuses refreshes of existing managed skills, restores AGENTS.md byte-exact if touched. Root `opencode.json` already exists (lines 3–6: two allow rules), so the wrapper adds no rules — Phase 3 does, under the verifier's parity rules.

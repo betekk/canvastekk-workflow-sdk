@@ -203,8 +203,63 @@ jobs:
             echo "heal-workspace: healthy"
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: diff -r .agents/skills vs python/canvastekk_workflow_sdk/data/skills
-        run: diff -r .agents/skills python/canvastekk_workflow_sdk/data/skills
+
+      # Dev-only catalog skills (the #446 CivilTekk rollout) live in
+      # .agents/skills alongside the bundled mirrors, so the guard compares
+      # each bundled skill directory against its own mirror instead of the
+      # whole directory (#446, docs/decisions.md 2026-12-21).
+      - name: Bundled mirrors match canonical (per skill)
+        run: |
+          set -euo pipefail
+          canonical="python/canvastekk_workflow_sdk/data/skills"
+          if [ "$(find "$canonical" -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 0 ]; then
+            echo "::error::bundled skill directory is empty: $canonical"
+            exit 1
+          fi
+          status=0
+          for dir in "$canonical"/*/; do
+            name=$(basename "$dir")
+            if [ ! -d ".agents/skills/$name" ]; then
+              echo "::error::bundled skill '$name' has no .agents/skills mirror"
+              status=1
+              continue
+            fi
+            if ! diff -r "$dir" ".agents/skills/$name"; then
+              echo "::error::mirror drift for bundled skill '$name'"
+              status=1
+            fi
+          done
+          exit "$status"
+
+      # Consumers only ever see the packaged canonical: the npx installer
+      # must offer both bundled skills and refuse every dev-only skill that
+      # exists solely in the mirror (#446).
+      - name: npx installer offers and accepts only bundled skills
+        run: |
+          set -euo pipefail
+          listing=$(node installer/init.mjs list)
+          echo "$listing"
+          for bundled in canvastekk-workflow-sdk-assistant canvastekk-node-patterns; do
+            grep -q "$bundled" <<<"$listing" || {
+              echo "::error::installer no longer offers bundled skill '$bundled'"
+              exit 1
+            }
+          done
+          probe="$RUNNER_TEMP/installer-parity-probe"
+          mkdir -p "$probe"
+          node installer/init.mjs add canvastekk-node-patterns --project "$probe" --dry-run > /dev/null
+          leaked=$(comm -23 <(find .agents/skills -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort) <(find python/canvastekk_workflow_sdk/data/skills -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort))
+          while IFS= read -r extra; do
+            [ -n "$extra" ] || continue
+            if grep -q "$extra" <<<"$listing"; then
+              echo "::error::installer lists dev-only skill '$extra'"
+              exit 1
+            fi
+            if node installer/init.mjs add "$extra" --project "$probe" --dry-run > /dev/null 2>&1; then
+              echo "::error::installer accepts dev-only skill '$extra'"
+              exit 1
+            fi
+          done <<<"$leaked"
 
   echo-node-tests:
     name: Echo node example tests

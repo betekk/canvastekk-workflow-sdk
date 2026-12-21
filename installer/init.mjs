@@ -20,7 +20,11 @@ import { spawnSync } from "node:child_process";
 import os from "node:os";
 
 const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
-const SKILLS_SRC = join(REPO, ".agents", "skills");
+// The installer offers exactly the skills the wheel ships: the packaged
+// canonical (python/canvastekk_workflow_sdk/data/skills). The repository
+// mirror (.agents/skills) also carries dev-only catalog skills that must
+// stay invisible to SDK consumers (#446).
+const SKILLS_SRC = join(REPO, "python", "canvastekk_workflow_sdk", "data", "skills");
 const SIDECAR = ".skill-source.json";
 // Install provenance ({source, ref, version}) — resolved by the version
 // router in main(); defaulted to the running tree when unset.
