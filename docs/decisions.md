@@ -4,6 +4,13 @@ Decisions with a why, newest first (`civiltekk-memory-skill`). A new entry goes
 above the previous newest; an entry a newer one replaces gets a
 `Superseded-by:` line and stays.
 
+## A multi-format scalar output names its suffix only when the engine advertises it
+Created: 2026-12-21
+**Decision:** When an output's descriptor carries `scalar_suffixes` and the file the node wrote has one of those extensions, both SDKs send it as a top-level `suffix` on upload initiation. A capability repeats it on complete, abort and status, because the engine keeps no session binding for it (#409; the engine contract is canvastekk-workflow-engine#2100). Any other file, and every descriptor without the list, upload exactly as before. The multipart helper returns the `s3_uri` of the completion response; node results keep carrying the local path.
+**Why:** the engine mints the key before the node runs and cannot tell `.las` from `.laz` when the input is a `.tgz`, so LAZ bytes were stored under a `.las` name. The engine refuses a suffix it did not advertise with a 400, which would fail the node's upload, so the SDK never guesses: it sends a suffix only for an advertised extension and otherwise stays on the old path. An SDK released before this change ignores the new descriptor field (pydantic's default and zod's object stripping), and this SDK sends nothing to an engine that predates the contract, so either side can deploy first.
+**Alternatives:** let the engine relabel the key from the node's result path (rejected: the SDK uploads before the engine sees the result, so the bytes are already at the pre-minted key); always send the file's extension (rejected: an unlisted extension is a 400 at initiate); add a field to the node result or callback (rejected: the engine already learns the key from the upload, so a result field would be a second source of truth).
+**Evidence:** `python/tests/test_uploads.py` and `python/tests/test_multipart_uploads.py`, `typescript/tests/uploads.test.ts` and `typescript/tests/multipart.test.ts` run the same cases in both runtimes on both contracts, and each fails on `36545d0`. `typescript/tests/node-output-upload-session-fixture.ts` pins the field on the public type.
+
 ## The `[jwt]` extra stays while the shared-secret JWT login is deprecated
 
 Created: 2026-12-19

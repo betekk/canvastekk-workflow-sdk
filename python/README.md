@@ -479,7 +479,18 @@ Both contracts use the same initiate/part-PUT/complete flow and S3 `ListParts`-b
 | Abort | `{"upload_id"}` | Same | Adds `element` |
 | Status | Bare GET | `?upload_id=...` | `?upload_id=...&index=...&suffix=...` |
 
-Array outputs still upload one MPU per element, and `element.suffix` must match `^(\.[A-Za-z0-9_-]{1,15})?$` on both contracts. Replay differs by contract: a second legacy single-file initiate receives the engine's `409`, while a capability may mint a fresh MPU and has no 409 expectation — the SDK does not convert replay into success, and the engine's 7-day incomplete-MPU lifecycle remains the orphan backstop.
+Array outputs still upload one MPU per element, and `element.suffix` must match `^(\.[A-Za-z0-9_-]{1,15})?$` on both contracts. Replay differs by contract: a second legacy single-file initiate receives the engine's `409`, unless it repeats the same declared `suffix`, size and content type, in which case the engine resumes the upload it already opened; a capability may mint a fresh MPU and has no 409 expectation — the SDK does not convert replay into success, and the engine's 7-day incomplete-MPU lifecycle remains the orphan backstop.
+
+**Multi-format scalar outputs** (engine #2100). When an output accepts several formats, the engine's descriptor carries `scalar_suffixes`, the extensions the file may be stored under, for example `[".las", ".laz"]`. If the file the node wrote has one of them, the SDK names it with a top-level `suffix` on initiate and the engine stores the file under that extension. Node code needs no change; the SDK decides from the descriptor and the file's name.
+
+| Operation | Legacy session | Capability |
+|-----------|----------------|------------|
+| Initiate | adds `suffix` | adds `suffix` |
+| Complete | unchanged | adds `suffix` |
+| Abort | unchanged | adds `suffix` |
+| Status | Bare GET | `?upload_id=...&suffix=...` |
+
+A file whose extension the descriptor does not list uploads to the key minted before the run, as does every output whose descriptor has no `scalar_suffixes`: a single-format output, or an engine that predates the contract. `upload_via_cds_multipart_session` returns the `s3_uri` of the completion response, which for a declared suffix is the key the engine stored the file under.
 
 **Rollout rule:** old SDKs reject capability descriptors at request parsing. Upgrade every node in an environment to this dual-contract SDK **before** the engine's `upload_capability_enabled` flag is turned on there. Legacy remains supported after the flip, so flip-back needs no node change.
 
@@ -490,10 +501,11 @@ Session descriptor example (legacy shown; capabilities differ only in `kind`):
   "kind": "multipart-upload-session",
   "session_token": "<opaque, TTL-bound>",
   "initiate_url": "POST {size, content_type} -> {upload_id, part_size, part_urls: [...]}",
-  "complete_url": "POST {upload_id, parts: [{part_number, etag}]} -> 200",
+  "complete_url": "POST {upload_id, parts: [{part_number, etag}]} -> 200 {s3_uri}",
   "abort_url": "POST {upload_id} (best-effort)",
   "status_url": "GET -> {upload_id, uploaded_parts: [...]}",
-  "expires_at": "<ISO-8601, informational>"
+  "expires_at": "<ISO-8601, informational>",
+  "scalar_suffixes": "<optional, multi-format scalar outputs only: [\".las\", \".laz\"]>"
 }
 ```
 

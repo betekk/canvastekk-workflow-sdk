@@ -1101,3 +1101,9 @@ Rules: pass targets through untouched — no string slicing, concatenation, or
 `startswith("http")` checks; no URL prefetch or persistence. The SDK
 redeems `NodeOutputUploadSession` lazily (initiate → parallel part PUTs → complete,
 resume via status; see `node_output_uploads.py` / `cds_multipart_upload.py`).
+
+A multi-format scalar output (engine #2100): when the engine's descriptor
+carries `scalar_suffixes`, the SDK names the file's real suffix at upload
+initiation if the descriptor lists it, and the engine stores the file under
+that extension. Your node code does not change: write the file, return its
+path.
