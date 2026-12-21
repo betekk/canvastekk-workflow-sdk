@@ -3,6 +3,7 @@
   "include": [
     "src",
     "tests/legacy-uploader-fixture.ts",
+    "tests/node-output-upload-session-fixture.ts",
     "tests/redirect-servers-fixture.ts",
     "tests/workflow-node-profile-fixture.ts",
     "tests/workflow-node-health-fixture.ts"

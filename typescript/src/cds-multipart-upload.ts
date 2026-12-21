@@ -24,13 +24,17 @@ import { NodeExecutionError, NodeIOError } from "./exceptions.js";
  *      transient-only rule).
  *   4. One reconcile-resume round: on a post-retry part failure, GET
  *      `status_url` (server truth of uploaded parts) and re-attempt only
- *      the unconfirmed parts. Capabilities send `upload_id` (and array
- *      element coordinates) in that query; legacy sends the bare GET.
+ *      the unconfirmed parts. Capabilities send `upload_id` in that query,
+ *      with array element coordinates or the suffix of a scalar upload
+ *      (engine#2100); legacy sends the bare GET.
  *   5. POST `complete_url` with all etags sorted by part number;
- *      capability arrays carry their element ref.
+ *      capability arrays carry their element ref, and a capability scalar
+ *      upload the suffix it initiated with. Resolves to the response's
+ *      `s3_uri` when the engine sends one.
  *   6. Abort (best-effort) on part/resume/local-I/O failure — never on
  *      complete failure (parts are already valid in S3; complete is
- *      idempotent). Capability arrays carry their element ref on abort.
+ *      idempotent). Capability arrays carry their element ref on abort, and
+ *      a capability scalar upload its suffix.
  */
 
 const CONTROL_TIMEOUT_MS = 30_000;
@@ -207,11 +211,13 @@ async function initiate(
   size: number,
   contentType: string,
   element?: ElementRef,
+  suffix?: string,
 ): Promise<InitiateBundle> {
   const raw = await controlRequest("POST", session.initiate_url, {
     size,
     content_type: contentType,
     ...(element ? { element } : {}),
+    ...(suffix ? { suffix } : {}),
   });
   const bundle = raw as Partial<InitiateBundle>;
   if (
@@ -232,11 +238,13 @@ async function abortSession(
   session: NodeOutputUploadSessionDescriptor,
   uploadId: string,
   element?: ElementRef,
+  suffix?: string,
 ): Promise<void> {
   try {
     await controlRequest("POST", session.abort_url, {
       upload_id: uploadId,
       ...(element ? { element } : {}),
+      ...(suffix ? { suffix } : {}),
     });
   } catch (err) {
     console.warn(
@@ -249,6 +257,10 @@ async function abortSession(
  * Runs the complete session-based multipart upload. Throws `NodeIOError` /
  * `NodeExecutionError` on failure (after the best-effort abort); complete
  * failures do NOT abort (see module docstring).
+ *
+ * Resolves to the `s3_uri` of the completion response when the engine sends
+ * one, else `undefined`. For a negotiated suffix it is the key the engine
+ * stored the file under.
  */
 export async function uploadViaCdsMultipartSession(
   session: NodeOutputUploadSessionDescriptor,
@@ -256,23 +268,34 @@ export async function uploadViaCdsMultipartSession(
   options: MultipartUploadOptions & {
     /** tracker#3969 / #196: element ref for array redemption (capability control calls). */
     element?: ElementRef;
+    /**
+     * engine#2100: the dot-prefixed extension of a multi-format scalar output, sent
+     * when the descriptor advertises it in `scalar_suffixes`. Rides the initiate
+     * body on both contracts; a capability repeats it on complete, abort and status.
+     */
+    suffix?: string;
   } = {},
-): Promise<void> {
+): Promise<string | undefined> {
   const contentType = options.contentType ?? "application/octet-stream";
   const retryAttempts = options.retryAttempts ?? DEFAULT_RETRY_ATTEMPTS;
   const backoffs = options.retryBackoffsMs ?? DEFAULT_RETRY_BACKOFFS_MS;
   const resumeAttempts = options.resumeAttempts ?? DEFAULT_RESUME_ATTEMPTS;
 
   const size = statSync(filePath).size;
-  const bundle = await initiate(session, size, contentType, options.element);
+  const bundle = await initiate(session, size, contentType, options.element, options.suffix);
   const capability = session.kind === "multipart-upload-capability";
   const controlElement = capability ? options.element : undefined;
+  // A capability has no session binding, so the suffix chosen at initiation
+  // travels with every control call; a session bound it at initiate.
+  const controlSuffix = capability && !options.element ? options.suffix : undefined;
   const statusUrl = new URL(session.status_url);
   if (capability) {
     statusUrl.searchParams.set("upload_id", bundle.upload_id);
     if (controlElement) {
       statusUrl.searchParams.set("index", String(controlElement.index));
       statusUrl.searchParams.set("suffix", controlElement.suffix);
+    } else if (controlSuffix) {
+      statusUrl.searchParams.set("suffix", controlSuffix);
     }
   }
   const partUrls = bundle.part_urls;
@@ -366,13 +389,13 @@ export async function uploadViaCdsMultipartSession(
     }
 
       if (remaining.length > 0 || etags.size !== totalParts) {
-        await abortSession(session, bundle.upload_id, controlElement);
+        await abortSession(session, bundle.upload_id, controlElement, controlSuffix);
         throw new NodeIOError(
           `multipart upload incomplete for ${filePath}: ${etags.size}/${totalParts} parts confirmed after retries + resume`,
         );
       }
     } catch (err) {
-      await abortSession(session, bundle.upload_id, controlElement);
+      await abortSession(session, bundle.upload_id, controlElement, controlSuffix);
       throw err;
     } finally {
       await fileHandle.close();
@@ -381,10 +404,13 @@ export async function uploadViaCdsMultipartSession(
     const parts: CompletedPart[] = [...etags.entries()]
       .map(([part_number, etag]) => ({ part_number, etag }))
       .sort((a, b) => a.part_number - b.part_number);
-    await controlRequest("POST", session.complete_url, {
+    const ack = (await controlRequest("POST", session.complete_url, {
       upload_id: bundle.upload_id,
       parts,
       ...(controlElement ? { element: controlElement } : {}),
-    });
+      ...(controlSuffix ? { suffix: controlSuffix } : {}),
+    })) as { s3_uri?: unknown } | null;
     console.info(`Multipart session upload complete file=${filePath} parts=${totalParts}`);
+    const s3Uri = ack?.s3_uri;
+    return typeof s3Uri === "string" && s3Uri ? s3Uri : undefined;
 }

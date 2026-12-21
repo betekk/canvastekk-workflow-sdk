@@ -26,6 +26,8 @@ async function startServer(opts: {
   /** part number → number of INITIAL attempts that must fail (then succeed). */
   failPartsFirst?: Record<number, number>;
   failComplete?: boolean;
+  /** JSON the complete call answers with (default `{ ok: true }`). */
+  completeAck?: Record<string, unknown>;
   uploadedParts?: number[];
   initiatePartUrls?: number;
   initiatePartSize?: number;
@@ -86,7 +88,7 @@ async function startServer(opts: {
           res.end("complete-error");
           return;
         }
-        json(200, { ok: true });
+        json(200, opts.completeAck ?? { ok: true });
         return;
       }
       if (path === "/abort") {
@@ -342,4 +344,82 @@ describe("uploadViaCdsMultipartSession (DA-2886)", () => {
       }
     },
   );
+
+  it.each(["multipart-upload-session", "multipart-upload-capability"] as const)(
+    "a scalar suffix rides initiate on both contracts and complete only for capabilities (%s)",
+    async (kind) => {
+      const srv = await startServer();
+      try {
+        await uploadViaCdsMultipartSession(srv.descriptor(kind), filePath, {
+          retryBackoffsMs: [1, 1],
+          suffix: ".laz",
+        });
+
+        const initiate = srv.calls.find((c) => new URL(c.url, "http://127.0.0.1").pathname === "/initiate");
+        expect(JSON.parse(String(initiate!.body))).toEqual({
+          size: 12,
+          content_type: "application/octet-stream",
+          suffix: ".laz",
+        });
+
+        const complete = srv.calls.find((c) => new URL(c.url, "http://127.0.0.1").pathname === "/complete");
+        const body = JSON.parse(String(complete!.body));
+        if (kind === "multipart-upload-capability") {
+          expect(body.suffix).toBe(".laz");
+        } else {
+          expect(body).not.toHaveProperty("suffix");
+        }
+      } finally {
+        await srv.close();
+      }
+    },
+  );
+
+  it.each(["multipart-upload-session", "multipart-upload-capability"] as const)(
+    "a scalar suffix reaches status and abort only for capabilities (%s)",
+    async (kind) => {
+      const srv = await startServer({ failPartsFirst: { 1: 999 }, uploadedParts: [] });
+      try {
+        await expect(
+          uploadViaCdsMultipartSession(srv.descriptor(kind), filePath, {
+            retryBackoffsMs: [1, 1],
+            resumeAttempts: 1,
+            suffix: ".laz",
+          }),
+        ).rejects.toThrow(/incomplete/);
+
+        const status = srv.calls.find((c) => new URL(c.url, "http://127.0.0.1").pathname === "/status");
+        const query = new URL(status!.url, "http://127.0.0.1").searchParams;
+        const abort = srv.calls.find((c) => new URL(c.url, "http://127.0.0.1").pathname === "/abort");
+        const abortBody = JSON.parse(String(abort!.body));
+
+        if (kind === "multipart-upload-capability") {
+          expect(query.get("upload_id")).toBe("up-123");
+          expect(query.get("suffix")).toBe(".laz");
+          expect(abortBody).toEqual({ upload_id: "up-123", suffix: ".laz" });
+        } else {
+          expect(query.get("upload_id")).toBeNull();
+          expect(query.get("suffix")).toBeNull();
+          expect(abortBody).toEqual({ upload_id: "up-123" });
+        }
+      } finally {
+        await srv.close();
+      }
+    },
+  );
+
+  it("resolves to the engine's s3_uri, and to undefined when the answer carries none", async () => {
+    const acknowledged = await startServer({ completeAck: { s3_uri: "s3://bkt/runs/r/u2/outputs/n/d/scan.laz" } });
+    const silent = await startServer();
+    try {
+      const options = { retryBackoffsMs: [1, 1], suffix: ".laz" };
+      await expect(uploadViaCdsMultipartSession(acknowledged.descriptor(), filePath, options)).resolves.toBe(
+        "s3://bkt/runs/r/u2/outputs/n/d/scan.laz",
+      );
+      await expect(uploadViaCdsMultipartSession(silent.descriptor(), filePath, options)).resolves.toBeUndefined();
+    } finally {
+      await acknowledged.close();
+      await silent.close();
+    }
+  });
 });
