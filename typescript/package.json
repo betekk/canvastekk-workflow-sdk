@@ -25,6 +25,11 @@
       "types": "./dist/surface-triangles.d.ts",
       "import": "./dist/surface-triangles.js",
       "require": "./dist/surface-triangles.cjs"
+    },
+    "./photo-assessment": {
+      "types": "./dist/photo-assessment.d.ts",
+      "import": "./dist/photo-assessment.js",
+      "require": "./dist/photo-assessment.cjs"
     }
   },
   "engines": {
@@ -38,7 +43,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsup && tsup --config tsup.workflow-inputs.config.ts && tsup --config tsup.surface-triangles.config.ts",
+    "build": "tsup && tsup --config tsup.workflow-inputs.config.ts && tsup --config tsup.surface-triangles.config.ts && tsup --config tsup.photo-assessment.config.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint src/ tests/",

@@ -1,0 +1,64 @@
+# HS photo assessment workflow output
+
+[`1.0.0.json`](1.0.0.json) is the Draft 7 `output_schema` for a workflow
+node that returns `{ "assessment": { "schema_version": "assessment.v1", ... } }`.
+Pass the `assessment` member through the workflow's `__end__` output. Use
+`properties.assessment` from the schema when the workflow needs the schema
+for that member alone. This contract is for in-line findings, separate from
+report result files.
+
+`model` records provenance. Each entry in `subjects` classifies the photo for
+its workflow slot (`subject_id`): `matched`, `wrong_object`,
+`insufficient_evidence` (identity not established from the image), or
+`unavailable` (a technical failure). Retaking a photo can help with insufficient
+evidence; retrying can help with a technical failure. Neither means that a
+condition was found or absent.
+
+Each `checks` entry has a stable producer-defined `check` ID, its saved display
+`label` and one reading per subject. Render the label without a check ID
+lookup. A matched photo can have an `answered` reading with a boolean, number
+or string answer, an `uncertain` reading with no conclusive answer, or a
+`not_evaluated` reading for a skipped check. Other photo classifications
+always get `not_evaluated`. Both non-answer states use `answer: null`.
+Confidence is either null or a `{ value, type }` pair. A `model_score` is a
+model-reported score, not a calibrated `probability`. `unit_ref` is optional;
+there is no overall verdict field.
+
+[`examples.json`](examples.json) gives the complete B2 and B1 outputs and the
+wrong-object, insufficient-evidence and technical-partial cases.
+[`invalid.json`](invalid.json) contains mutations both SDKs must reject.
+The SDK readers enforce unique IDs and check-to-subject links in addition to
+Draft 7 validation. An unrecognized version is rejected before reading findings.
+
+## Installed SDKs
+
+Python:
+
+```python
+from canvastekk_workflow_sdk.photo_assessment import (
+    load_photo_assessment_examples,
+    load_photo_assessment_output_schema,
+    read_photo_assessment_output,
+)
+
+output_schema = load_photo_assessment_output_schema()
+output = read_photo_assessment_output(load_photo_assessment_examples()["b1_technical_partial"])
+```
+
+TypeScript:
+
+```typescript
+import {
+  loadPhotoAssessmentExamples,
+  loadPhotoAssessmentOutputSchema,
+  readPhotoAssessmentOutput,
+} from "@betekk/canvastekk-workflow-sdk/photo-assessment";
+
+const outputSchema = loadPhotoAssessmentOutputSchema();
+const fixture = loadPhotoAssessmentExamples().b2_single_photo;
+const output = readPhotoAssessmentOutput(fixture);
+```
+
+For real runs, call the reader on the decoded output instead of the fixture.
+If your caller already extracted the nested assessment, pass `{ assessment }`
+to the reader. Invalid outputs throw `PhotoAssessmentError`.

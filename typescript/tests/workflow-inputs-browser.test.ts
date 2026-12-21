@@ -124,12 +124,13 @@ describe("workflow-inputs import graph", () => {
 });
 
 describe("the subpaths are wired for the browser", () => {
+  const browserEntries = ["workflow-inputs", "surface-triangles", "photo-assessment"];
   const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
     exports: Record<string, unknown>;
     scripts: Record<string, string>;
   };
 
-  it.each(["workflow-inputs", "surface-triangles"])("exports ./%s with types, import and require", (entry) => {
+  it.each(browserEntries)("exports ./%s with types, import and require", (entry) => {
     expect(pkg.exports[`./${entry}`]).toEqual({
       types: `./dist/${entry}.d.ts`,
       import: `./dist/${entry}.js`,
@@ -139,15 +140,14 @@ describe("the subpaths are wired for the browser", () => {
     expect(pkg.exports["./express"]).toBeDefined();
   });
 
-  it("builds both browser entries sequentially after the main build", () => {
+  it("builds the browser entries sequentially after the main build", () => {
     expect(pkg.scripts.build.split(/\s*&&\s*/)).toEqual([
       "tsup",
-      "tsup --config tsup.workflow-inputs.config.ts",
-      "tsup --config tsup.surface-triangles.config.ts",
+      ...browserEntries.map((entry) => `tsup --config tsup.${entry}.config.ts`),
     ]);
   });
 
-  it.each(["workflow-inputs", "surface-triangles"])("configures %s for the browser", (entry) => {
+  it.each(browserEntries)("configures %s for the browser", (entry) => {
     const config = readFileSync(join(ROOT, `tsup.${entry}.config.ts`), "utf8");
     expect(config).toContain(`entry: ["src/${entry}.ts"]`);
     expect(config).toMatch(/platform:\s*"browser"/);

@@ -1,0 +1,109 @@
+[
+  {
+    "name": "unsupported version",
+    "base": "b2_single_photo",
+    "path": ["assessment", "schema_version"],
+    "value": "assessment.unsupported",
+    "error": "Unsupported"
+  },
+  {
+    "name": "answered reading without an answer",
+    "base": "b2_single_photo",
+    "path": ["assessment", "checks", 0, "readings", 0, "answer"],
+    "value": null
+  },
+  {
+    "name": "uncertain reading with an answer",
+    "base": "b1_insufficient_evidence",
+    "path": ["assessment", "checks", 0, "readings", 0, "answer"],
+    "value": { "type": "boolean", "value": false }
+  },
+  {
+    "name": "skipped reading with an answer",
+    "base": "b2_wrong_object",
+    "path": ["assessment", "checks", 0, "readings", 0, "answer"],
+    "value": { "type": "number", "value": 0 }
+  },
+  {
+    "name": "answer with mismatched type and value",
+    "base": "b2_single_photo",
+    "path": ["assessment", "checks", 0, "readings", 0, "answer", "value"],
+    "value": "4"
+  },
+  {
+    "name": "out of range reading confidence",
+    "base": "b2_single_photo",
+    "path": ["assessment", "checks", 0, "readings", 0, "confidence"],
+    "value": { "value": 1.01, "type": "probability" }
+  },
+  {
+    "name": "unknown photo confidence type",
+    "base": "b2_single_photo",
+    "path": ["assessment", "subjects", 0, "confidence", "type"],
+    "value": "likelihood"
+  },
+  {
+    "name": "unavailable face with classification confidence",
+    "base": "b1_technical_partial",
+    "path": ["assessment", "subjects", 1, "confidence"],
+    "value": { "value": 0.9, "type": "probability" }
+  },
+  {
+    "name": "null unit reference",
+    "base": "b1_two_faces",
+    "path": ["assessment", "unit_ref"],
+    "value": null
+  },
+  {
+    "name": "overall verdict is outside this contract",
+    "base": "b1_two_faces",
+    "path": ["assessment", "verdict"],
+    "value": "pass"
+  },
+  {
+    "name": "duplicate photo ID",
+    "base": "b1_two_faces",
+    "path": ["assessment", "subjects", 1, "subject_id"],
+    "value": "photo_external",
+    "error": "Duplicate subject_id"
+  },
+  {
+    "name": "unknown photo reference in reading",
+    "base": "b1_two_faces",
+    "path": ["assessment", "checks", 0, "readings", 1, "subject_id"],
+    "value": "extra_photo",
+    "error": "one reading per declared subject_id"
+  },
+  {
+    "name": "duplicate reading leaves a photo without a reading",
+    "base": "b1_two_faces",
+    "path": ["assessment", "checks", 0, "readings", 1, "subject_id"],
+    "value": "photo_external",
+    "error": "one reading per declared subject_id"
+  },
+  {
+    "name": "missing reading for a declared photo",
+    "base": "b1_two_faces",
+    "path": ["assessment", "checks", 0, "readings"],
+    "value": [{ "subject_id": "photo_external", "status": "not_evaluated", "answer": null, "confidence": null }],
+    "error": "one reading per declared subject_id"
+  },
+  {
+    "name": "wrong object with an answered reading",
+    "base": "b2_single_photo",
+    "path": ["assessment", "subjects", 0, "classification"],
+    "value": "wrong_object",
+    "error": "must have status not_evaluated"
+  },
+  {
+    "name": "duplicate check ID",
+    "base": "b2_single_photo",
+    "path": ["assessment", "checks", 1],
+    "value": {
+      "check": "visible_screw_holes",
+      "label": "Different label for the same check",
+      "readings": [{ "subject_id": "photo", "status": "not_evaluated", "answer": null, "confidence": null }]
+    },
+    "error": "Duplicate check ID"
+  }
+]
