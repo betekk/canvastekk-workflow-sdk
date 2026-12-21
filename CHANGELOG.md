@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.29.0] - 2026-12-21
+
+### Features
+
+- **uploads**: Upload multi-format scalar outputs under their real suffix (#443)
+
+
 ## [1.28.0] - 2026-12-19
 
 ### Features
