@@ -11,6 +11,7 @@ from typing import Literal, NotRequired, TypedDict, cast
 from jsonschema import Draft7Validator, validators
 
 PHOTO_ASSESSMENT_VERSION = "assessment.v1"
+PHOTO_ASSESSMENT_VERSION_KEY = "v1"
 
 
 class PhotoAssessmentError(ValueError):
@@ -83,20 +84,37 @@ class PhotoAssessmentCheck(TypedDict):
     readings: list[PhotoAssessmentReading]
 
 
-class PhotoAssessment(TypedDict):
-    """Versioned findings payload for a set of submitted photos."""
+class PhotoAssessmentV1(TypedDict):
+    """Findings at the canonical assessment.v1 path."""
 
-    schema_version: Literal["assessment.v1"]
     model: PhotoAssessmentModel
     subjects: list[PhotoAssessmentSubject]
     checks: list[PhotoAssessmentCheck]
     unit_ref: NotRequired[str]
 
 
+class PhotoAssessment(PhotoAssessmentV1):
+    """Findings in the v1.30 reader's discriminator shape."""
+
+    schema_version: Literal["assessment.v1"]
+
+
 class PhotoAssessmentOutput(TypedDict):
-    """Workflow node output that carries an assessment under its output key."""
+    """The v1.30 reader's output shape."""
 
     assessment: PhotoAssessment
+
+
+class PhotoAssessmentVersions(TypedDict):
+    """Assessment versions supported by the writer."""
+
+    v1: PhotoAssessmentV1
+
+
+class PhotoAssessmentEnvelope(TypedDict):
+    """Canonical workflow output; findings are at assessment.v1."""
+
+    assessment: PhotoAssessmentVersions
 
 
 def _resource(name: str) -> str:
@@ -120,27 +138,51 @@ def _validator() -> Draft7Validator:
     return validators.extend(Draft7Validator, type_checker=json_types)(load_photo_assessment_output_schema())
 
 
-def read_photo_assessment_output(value: object) -> PhotoAssessmentOutput:
-    """Validate and type a decoded workflow output.
+def read_photo_assessment_envelope(value: object) -> PhotoAssessmentEnvelope:
+    """Validate either wire form and return the canonical nested envelope.
 
     Raises:
         PhotoAssessmentError: The shape, schema version or subject links are invalid.
     """
+    envelope, _ = _read(value)
+    return envelope
+
+
+def read_photo_assessment_output(value: object) -> PhotoAssessmentOutput:
+    """Validate either wire form and retain the v1.30 discriminator return shape."""
+    envelope, legacy = _read(value)
+    if legacy is not None:
+        return legacy
+    return _legacy_output(envelope)
+
+
+def _legacy_output(envelope: PhotoAssessmentEnvelope) -> PhotoAssessmentOutput:
+    return {"assessment": {**envelope["assessment"]["v1"], "schema_version": PHOTO_ASSESSMENT_VERSION}}
+
+
+def _read(value: object) -> tuple[PhotoAssessmentEnvelope, PhotoAssessmentOutput | None]:
+    candidate = value
     assessment = value.get("assessment") if isinstance(value, dict) else None
-    version = assessment.get("schema_version") if isinstance(assessment, dict) else None
-    if isinstance(version, str) and version != PHOTO_ASSESSMENT_VERSION:
-        raise PhotoAssessmentError("Unsupported photo assessment schema_version")
-    error = next(_validator().iter_errors(value), None)
+    if isinstance(value, dict) and isinstance(assessment, dict) and "schema_version" in assessment:
+        version = assessment["schema_version"]
+        if not isinstance(version, str):
+            raise PhotoAssessmentError("Invalid photo assessment schema_version")
+        if version != PHOTO_ASSESSMENT_VERSION:
+            raise PhotoAssessmentError("Unsupported photo assessment schema_version")
+        # Retain all other keys so a mixed envelope or an extra field still fails.
+        findings = {key: field for key, field in assessment.items() if key != "schema_version"}
+        candidate = {**value, "assessment": {PHOTO_ASSESSMENT_VERSION_KEY: findings}}
+    error = next(_validator().iter_errors(candidate), None)
     if error is not None:
         path = "/" + "/".join(map(str, error.absolute_path))
         raise PhotoAssessmentError(f"Invalid photo assessment output at {path} ({error.validator})")
 
-    output = cast(PhotoAssessmentOutput, value)
-    _check_subject_links(output["assessment"])
-    return output
+    envelope = cast(PhotoAssessmentEnvelope, candidate)
+    _check_subject_links(envelope["assessment"]["v1"])
+    return envelope, cast(PhotoAssessmentOutput, value) if candidate is not value else None
 
 
-def _check_subject_links(assessment: PhotoAssessment) -> None:
+def _check_subject_links(assessment: PhotoAssessmentV1) -> None:
     subjects = {subject["subject_id"]: subject["classification"] for subject in assessment["subjects"]}
     if len(subjects) != len(assessment["subjects"]):
         raise PhotoAssessmentError("Duplicate subject_id in assessment.subjects")
@@ -156,5 +198,10 @@ def _check_subject_links(assessment: PhotoAssessment) -> None:
 
 
 def load_photo_assessment_examples() -> dict[str, PhotoAssessmentOutput]:
-    """Return independent, validated copies of the bundled pilot outputs by name."""
-    return {name: read_photo_assessment_output(value) for name, value in json.loads(_resource("examples.json")).items()}
+    """Return the bundled pilot examples in the v1.30 reader's return shape."""
+    return {name: _legacy_output(value) for name, value in load_photo_assessment_envelope_examples().items()}
+
+
+def load_photo_assessment_envelope_examples() -> dict[str, PhotoAssessmentEnvelope]:
+    """Return independent, validated copies of the canonical nested pilot outputs."""
+    return {name: read_photo_assessment_envelope(value) for name, value in json.loads(_resource("examples.json")).items()}

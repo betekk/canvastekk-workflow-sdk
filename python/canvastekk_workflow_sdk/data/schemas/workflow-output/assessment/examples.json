@@ -1,99 +1,104 @@
 {
   "b2_single_photo": {
     "assessment": {
-      "schema_version": "assessment.v1",
-      "model": { "provider": "google", "name": "gemini-decision-2" },
-      "subjects": [
-        { "subject_id": "photo", "classification": "matched", "confidence": { "value": 0.92, "type": "model_score" } }
-      ],
-      "checks": [
-        {
-          "check": "visible_screw_holes",
-          "label": "Visible screw holes",
-          "readings": [
-            { "subject_id": "photo", "status": "answered", "answer": { "type": "number", "value": 4 }, "confidence": null }
-          ]
-        }
-      ]
+      "v1": {
+        "model": { "provider": "google", "name": "gemini-decision-2" },
+        "subjects": [
+          { "subject_id": "photo", "classification": "matched", "confidence": { "value": 0.92, "type": "model_score" } }
+        ],
+        "checks": [
+          {
+            "check": "visible_screw_holes",
+            "label": "Visible screw holes",
+            "readings": [
+              { "subject_id": "photo", "status": "answered", "answer": { "type": "number", "value": 4 }, "confidence": null }
+            ]
+          }
+        ]
+      }
     }
   },
   "b1_two_faces": {
     "assessment": {
-      "schema_version": "assessment.v1",
-      "unit_ref": "12-34",
-      "model": { "provider": "google", "name": "gemini-decision-2" },
-      "subjects": [
-        { "subject_id": "photo_external", "classification": "matched", "confidence": null },
-        { "subject_id": "photo_internal", "classification": "matched", "confidence": null }
-      ],
-      "checks": [
-        {
-          "check": "visible_obstruction",
-          "label": "Visible obstruction",
-          "readings": [
-            { "subject_id": "photo_external", "status": "answered", "answer": { "type": "boolean", "value": false }, "confidence": { "value": 0.95, "type": "probability" } },
-            { "subject_id": "photo_internal", "status": "answered", "answer": { "type": "boolean", "value": true }, "confidence": null }
-          ]
-        }
-      ]
+      "v1": {
+        "unit_ref": "12-34",
+        "model": { "provider": "google", "name": "gemini-decision-2" },
+        "subjects": [
+          { "subject_id": "photo_external", "classification": "matched", "confidence": null },
+          { "subject_id": "photo_internal", "classification": "matched", "confidence": null }
+        ],
+        "checks": [
+          {
+            "check": "visible_obstruction",
+            "label": "Visible obstruction",
+            "readings": [
+              { "subject_id": "photo_external", "status": "answered", "answer": { "type": "boolean", "value": false }, "confidence": { "value": 0.95, "type": "probability" } },
+              { "subject_id": "photo_internal", "status": "answered", "answer": { "type": "boolean", "value": true }, "confidence": null }
+            ]
+          }
+        ]
+      }
     }
   },
   "b2_wrong_object": {
     "assessment": {
-      "schema_version": "assessment.v1",
-      "model": { "provider": "google", "name": "gemini-decision-2" },
-      "subjects": [
-        { "subject_id": "photo", "classification": "wrong_object", "confidence": { "value": 0.91, "type": "model_score" } }
-      ],
-      "checks": [
-        {
-          "check": "visible_screw_holes",
-          "label": "Visible screw holes",
-          "readings": [
-            { "subject_id": "photo", "status": "not_evaluated", "answer": null, "confidence": null }
-          ]
-        }
-      ]
+      "v1": {
+        "model": { "provider": "google", "name": "gemini-decision-2" },
+        "subjects": [
+          { "subject_id": "photo", "classification": "wrong_object", "confidence": { "value": 0.91, "type": "model_score" } }
+        ],
+        "checks": [
+          {
+            "check": "visible_screw_holes",
+            "label": "Visible screw holes",
+            "readings": [
+              { "subject_id": "photo", "status": "not_evaluated", "answer": null, "confidence": null }
+            ]
+          }
+        ]
+      }
     }
   },
   "b1_insufficient_evidence": {
     "assessment": {
-      "schema_version": "assessment.v1",
-      "model": { "provider": "google", "name": "gemini-decision-2" },
-      "subjects": [
-        { "subject_id": "photo_external", "classification": "matched", "confidence": null },
-        { "subject_id": "photo_internal", "classification": "insufficient_evidence", "confidence": null }
-      ],
-      "checks": [
-        {
-          "check": "visible_obstruction",
-          "label": "Visible obstruction",
-          "readings": [
-            { "subject_id": "photo_external", "status": "uncertain", "answer": null, "confidence": { "value": 0.38, "type": "model_score" } },
-            { "subject_id": "photo_internal", "status": "not_evaluated", "answer": null, "confidence": null }
-          ]
-        }
-      ]
+      "v1": {
+        "model": { "provider": "google", "name": "gemini-decision-2" },
+        "subjects": [
+          { "subject_id": "photo_external", "classification": "matched", "confidence": null },
+          { "subject_id": "photo_internal", "classification": "insufficient_evidence", "confidence": null }
+        ],
+        "checks": [
+          {
+            "check": "visible_obstruction",
+            "label": "Visible obstruction",
+            "readings": [
+              { "subject_id": "photo_external", "status": "uncertain", "answer": null, "confidence": { "value": 0.38, "type": "model_score" } },
+              { "subject_id": "photo_internal", "status": "not_evaluated", "answer": null, "confidence": null }
+            ]
+          }
+        ]
+      }
     }
   },
   "b1_technical_partial": {
     "assessment": {
-      "schema_version": "assessment.v1",
-      "model": { "provider": "google", "name": "gemini-decision-2" },
-      "subjects": [
-        { "subject_id": "photo_external", "classification": "matched", "confidence": null },
-        { "subject_id": "photo_internal", "classification": "unavailable", "confidence": null }
-      ],
-      "checks": [
-        {
-          "check": "visible_obstruction",
-          "label": "Visible obstruction",
-          "readings": [
-            { "subject_id": "photo_external", "status": "answered", "answer": { "type": "boolean", "value": false }, "confidence": null },
-            { "subject_id": "photo_internal", "status": "not_evaluated", "answer": null, "confidence": null }
-          ]
-        }
-      ]
+      "v1": {
+        "model": { "provider": "google", "name": "gemini-decision-2" },
+        "subjects": [
+          { "subject_id": "photo_external", "classification": "matched", "confidence": null },
+          { "subject_id": "photo_internal", "classification": "unavailable", "confidence": null }
+        ],
+        "checks": [
+          {
+            "check": "visible_obstruction",
+            "label": "Visible obstruction",
+            "readings": [
+              { "subject_id": "photo_external", "status": "answered", "answer": { "type": "boolean", "value": false }, "confidence": null },
+              { "subject_id": "photo_internal", "status": "not_evaluated", "answer": null, "confidence": null }
+            ]
+          }
+        ]
+      }
     }
   }
 }

@@ -2,9 +2,52 @@
   {
     "name": "unsupported version",
     "base": "b2_single_photo",
+    "wire": "legacy",
     "path": ["assessment", "schema_version"],
     "value": "assessment.unsupported",
     "error": "Unsupported"
+  },
+  {
+    "name": "unknown version key",
+    "base": "b2_single_photo",
+    "wire": "nested",
+    "path": ["assessment"],
+    "value": { "unsupported": {} }
+  },
+  {
+    "name": "unknown version key beside v1",
+    "base": "b2_single_photo",
+    "wire": "nested",
+    "path": ["assessment", "unsupported"],
+    "value": {}
+  },
+  {
+    "name": "null v1 body",
+    "base": "b2_single_photo",
+    "wire": "nested",
+    "path": ["assessment", "v1"],
+    "value": null
+  },
+  {
+    "name": "mixed discriminator beside v1",
+    "base": "b2_single_photo",
+    "wire": "nested",
+    "path": ["assessment", "schema_version"],
+    "value": "assessment.v1"
+  },
+  {
+    "name": "mixed v1 key beside discriminator",
+    "base": "b1_technical_partial",
+    "wire": "legacy",
+    "path": ["assessment", "v1"],
+    "value": {}
+  },
+  {
+    "name": "unknown key beside the legacy assessment",
+    "base": "b1_two_faces",
+    "wire": "legacy",
+    "path": ["extra"],
+    "value": {}
   },
   {
     "name": "answered reading without an answer",

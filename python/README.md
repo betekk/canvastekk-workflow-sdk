@@ -7,8 +7,9 @@ Node SDK for CanvasTEKK Workflow Engine. Handles HTTP endpoint boilerplate so no
 > Bundled agent skills (node creation / SDK Q&A / node audit) ship with the wheel and install straight from the repo — see [AI Agent Setup](../README.md#ai-agent-setup) in the root README.
 
 For the [HS `assessment.v1` output contract](../schemas/workflow-output/assessment/README.md),
-import `canvastekk_workflow_sdk.photo_assessment` for the schema, typed reader
-and wheel-bundled examples.
+import `canvastekk_workflow_sdk.photo_assessment` for the writer schema,
+`read_photo_assessment_envelope` and the bundled canonical examples from
+`load_photo_assessment_envelope_examples`.
 
 ## Installation
 

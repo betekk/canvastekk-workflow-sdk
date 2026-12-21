@@ -130,12 +130,15 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const specifier = '@betekk/canvastekk-workflow-sdk/photo-assessment';
 for (const api of [await import(specifier), require(specifier)]) {
-  const { b2_single_photo, b1_technical_partial } = api.loadPhotoAssessmentExamples();
-  equal(b2_single_photo.assessment.subjects.length, 1);
-  equal(b1_technical_partial.assessment.subjects[1].classification, 'unavailable');
-  deepStrictEqual(api.readPhotoAssessmentOutput(b1_technical_partial), b1_technical_partial);
-  equal(api.loadPhotoAssessmentOutputSchema().properties.assessment.properties.schema_version.const, api.PHOTO_ASSESSMENT_VERSION);
+  const { b2_single_photo, b1_technical_partial } = api.loadPhotoAssessmentEnvelopeExamples();
+  const legacy = api.loadPhotoAssessmentExamples().b1_technical_partial;
+  equal(b2_single_photo.assessment.v1.subjects.length, 1);
+  equal(b1_technical_partial.assessment.v1.subjects[1].classification, 'unavailable');
+  deepStrictEqual(api.readPhotoAssessmentEnvelope(legacy), b1_technical_partial);
+  deepStrictEqual(api.readPhotoAssessmentOutput(b1_technical_partial), legacy);
+  deepStrictEqual(api.loadPhotoAssessmentOutputSchema().properties.assessment.required, [api.PHOTO_ASSESSMENT_VERSION_KEY]);
   throws(() => api.readPhotoAssessmentOutput({ assessment: { schema_version: 'assessment.unsupported' } }), api.PhotoAssessmentError);
+  throws(() => api.readPhotoAssessmentEnvelope({ assessment: { ...legacy.assessment, ...b1_technical_partial.assessment } }), api.PhotoAssessmentError);
 }
 const { types } = require('$PKG/package.json').exports['./photo-assessment'];
 equal(readFileSync('$PKG/' + types, 'utf8').includes('PhotoAssessmentOutput'), true);
@@ -208,7 +211,7 @@ JS
 )
 (cd "$WORK" && "$ESBUILD" --bundle --platform=browser --target=es2022 --format=esm \
   --outfile=photo-assessment.browser.js --log-level=warning <<'JS'
-export { readPhotoAssessmentOutput } from "@betekk/canvastekk-workflow-sdk/photo-assessment";
+export { readPhotoAssessmentEnvelope } from "@betekk/canvastekk-workflow-sdk/photo-assessment";
 JS
 )
 
