@@ -1329,6 +1329,7 @@ Response from `POST /execute`:
 python -m canvastekk_workflow_sdk probe my_node.handler:manifest
 # …or straight from a manifest file (same probes, no import needed)
 ctk probe --manifest manifest.json --engine-url https://cwe.example.com
+# manifest.json can be a canonical manifest or the full served/exported shape
 
 # Publish to the engine registry from CI (service identity)
 export CANVASTEKK_NODE_REGISTRATION_KEY=<ctk_ key>
