@@ -8,7 +8,6 @@ run information, output directory, and logging.
 from __future__ import annotations
 
 import logging
-import os
 import threading
 from contextvars import ContextVar
 from pathlib import Path
@@ -16,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 
+from canvastekk_workflow_sdk._output_storage import DOWNLOADS, resolve_output_location, server_output
 from canvastekk_workflow_sdk.logging import get_node_logger
 
 if TYPE_CHECKING:
@@ -92,15 +92,22 @@ class NodeExecutionContext:
         resolved_run_id = run_id or (request.run_id if request else "local")
         resolved_node_id = node_id or (request.node_id if request else "unknown")
 
+        self._server_output = None
+        managed = server_output.get()
         if output_dir is not None:
             self._output_dir = output_dir
+        elif (
+            request is not None
+            and managed is not None
+            and managed.request is request
+            and (resolved_run_id, resolved_node_id) == (request.run_id, request.node_id)
+        ):
+            self._output_dir = managed.prepare_node_dir()
+            self._server_output = managed
         else:
-            base_dir = os.environ.get("CANVASTEKK_OUTPUT_DIR")
-            if base_dir:
-                self._output_dir = Path(base_dir) / resolved_run_id / resolved_node_id
-            else:
-                self._output_dir = Path("/tmp") / resolved_run_id / resolved_node_id
-        self._output_dir.mkdir(parents=True, exist_ok=True)
+            _, self._output_dir = resolve_output_location(resolved_run_id, resolved_node_id)
+        if self._server_output is None:
+            self._output_dir.mkdir(parents=True, exist_ok=True)
 
         self._logger = get_node_logger(resolved_node_id)
 
@@ -211,12 +218,16 @@ class NodeExecutionContext:
     def downloads_dir(self) -> Path:
         """Directory for auto-downloaded file inputs.
 
-        Created lazily on first access. Separate from ``output_dir``
+        The server allocates a unique directory per attempt; local contexts
+        create theirs on first access. Separate from ``output_dir``
         to keep downloaded inputs distinct from node-generated outputs.
         """
         if self._downloads_dir is None:
-            self._downloads_dir = self._output_dir / "downloads"
-            self._downloads_dir.mkdir(parents=True, exist_ok=True)
+            if self._server_output is not None:
+                self._downloads_dir = self._server_output.downloads_dir()
+            else:
+                self._downloads_dir = self._output_dir / DOWNLOADS
+                self._downloads_dir.mkdir(parents=True, exist_ok=True)
         return self._downloads_dir
 
     @property

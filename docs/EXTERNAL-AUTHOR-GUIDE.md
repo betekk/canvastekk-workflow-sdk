@@ -301,6 +301,13 @@ def execute(self, inputs: dict, context: NodeExecutionContext) -> dict:
 
 > **Note:** Manual download with `httpx.stream()` is only needed for non-file URLs or opt-out scenarios. Standard file inputs are handled automatically.
 
+The HTTP server cleans each attempt's downloads after execution and uploads.
+The server download path is unique per attempt: use `context.downloads_dir`
+in Python or `context.downloadsDir` in TypeScript, never build a `downloads`
+path under `output_dir` or `outputDir` yourself.
+Successful unuploaded pass-through files are kept on custom output bases.
+See [file retention](../examples/deployment/README.md#file-retention).
+
 ### Download Security Policy (v0.22+)
 
 The auto-download pipeline enforces an SSRF protection policy:

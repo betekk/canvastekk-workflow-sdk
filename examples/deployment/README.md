@@ -28,11 +28,26 @@ These are deployment-level env vars that the **deployer** sets — node authors 
 
 | Variable | Description |
 |----------|-------------|
-| `CANVASTEKK_OUTPUT_DIR` | Base directory for node output files. SDK creates `{CANVASTEKK_OUTPUT_DIR}/{run_id}/{node_id}/`. Override in production to use a persistent volume. Defaults to `/tmp`. |
+| `CANVASTEKK_OUTPUT_DIR` | Base for `{run_id}/{node_id}/`; defaults to `/tmp`. Set it to a mounted volume to retain outputs. The deployer must clear retained outputs. |
 | `CANVASTEKK_NODE_ENV` | Node environment mode (`dev`/`uat`/`production`). |
 | `CANVASTEKK_APP_VERSION` | Version of the deployed application (the release tag or build stamp). Served as `app_version` by each node's `GET /health` when set; omitted when unset or blank. |
 | `CANVASTEKK_LOG_LEVEL` | SDK log level (`DEBUG`/`INFO`/`WARNING`/`ERROR`/`CRITICAL`). |
 | `CANVASTEKK_LOG_FORMAT` | Defaults to human-readable `console`. `text` is a legacy alias; set `json` to opt into one JSON object per line. |
+
+### File retention
+
+- Each HTTP attempt downloads inputs under `downloads/<random token>/`. The
+  server removes that folder after execution and uploads finish, then prunes
+  empty parents. A timeout returns immediately; cleanup waits for the worker.
+  Nodes must use `context.downloads_dir` (Python) or `context.downloadsDir`
+  (TypeScript) rather than building the path from the output directory.
+- With a custom `CANVASTEKK_OUTPUT_DIR`, deployers clear retained outputs
+  whether uploaded or not, including successful unuploaded pass-through files.
+  TypeScript uses the same policy on all bases.
+- On a base that resolves to `/tmp`, Python still removes the whole node
+  folder on normal completion or failure; after a timeout it removes only
+  that attempt's downloads. Shared sibling folders and explicit local-runner
+  output directories are outside server cleanup.
 
 ### Authentication
 

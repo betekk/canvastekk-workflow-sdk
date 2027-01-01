@@ -1464,10 +1464,17 @@ The variable is read on each request and trimmed; it is never validated, so a `v
 |----------|---------|-------------|
 | `PORT` | `8000` | Server port |
 | `CANVASTEKK_APP_VERSION` | *(unset)* | Deployed application version, served as `app_version` on `/health` when set |
-| `CANVASTEKK_OUTPUT_DIR` | `/tmp` | Base output directory |
+| `CANVASTEKK_OUTPUT_DIR` | `/tmp` | Base for per-run directories. The deployer must clear retained outputs. |
 | `CANVASTEKK_DEV_MODE` | `false` | Enable development mode |
 | `CANVASTEKK_LOG_LEVEL` | `INFO` | Log level |
 | `CANVASTEKK_LOG_FORMAT` | `console` | Human-readable output. `text` is a legacy alias; `json` opts into one JSON object per line. |
+
+Express cleans each attempt's downloads after execution and uploads; on a
+timeout it cleans after the node promise settles. Deployers clear retained
+outputs, including successful unuploaded pass-through files, on either base.
+Explicit `outputDir` stays caller-owned.
+Server download folders are unique per attempt, so use `context.downloadsDir`
+rather than `join(context.outputDir, "downloads")`.
 
 ---
 

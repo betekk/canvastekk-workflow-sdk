@@ -379,6 +379,15 @@ Three ways to put a node on the engine's map. Pick the rung that matches where y
 
 The SDK mounts your HTTP contract for you: `create_workflow_node_app` serves `/execute`, `/health`, `/manifest` (plus the optional routes), stamps the manifest's effective contract, and implements `dry_run` for free.
 
+Node servers clean each attempt's downloads after execution and uploads.
+Server download folders are unique per attempt, so use `context.downloads_dir`
+(Python) or `context.downloadsDir` (TypeScript) rather than constructing the
+path from the output directory.
+On a custom `CANVASTEKK_OUTPUT_DIR`, deployers clear retained outputs,
+including successful unuploaded pass-through files. Python also removes the
+whole node folder on normal completion or failure on a `/tmp` base. See
+[file retention](examples/deployment/README.md#file-retention).
+
 ```python
 from canvastekk_workflow_sdk import create_workflow_node_app
 from my_node.handler import MyNode
@@ -842,7 +851,7 @@ Key decisions recorded as the SDK evolves. See [`PLANS/PLAN-DA-894.md`](./PLANS/
 | Auto-download as built-in pipeline step (not middleware) | Core infrastructure — guarantees ordering, prevents user removal. `NodeMiddleware` protocol lacks `definition` access |
 | `request.inputs` copied before mutation | Avoids side effects on the original request object |
 | `context.metadata[field_name]` stores download info | Node authors can access `original_url`, `local_path`, `size_bytes` |
-| `context.downloads_dir` as lazy temp directory | Only created when file inputs are present; cleaned up with tempdir |
+| `context.downloads_dir` for temporary inputs | Created lazily for local contexts and per attempt for server requests |
 | Field-prefixed filenames (`{field}_{name}`) | Prevents filename collisions when multiple file inputs are present |
 | Partial download cleanup on failure | Downloaded files removed if download or validation fails |
 

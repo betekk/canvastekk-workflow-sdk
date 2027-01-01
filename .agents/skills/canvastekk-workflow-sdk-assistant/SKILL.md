@@ -146,6 +146,11 @@ GitHub Packages needs a PAT with `read:packages`):**
 presigned URLs and validates against `x-*` first); outputs are written with
 `context.output_path(...)` and returned as `str(path)` — the SDK uploads them
 via the engine-minted session. Never slice/inspect upload targets.
+The server cleans each attempt's downloads after execution and uploads.
+Use `context.downloads_dir` or `context.downloadsDir` for the attempt-unique
+server path; never construct it from the output directory.
+Deployers clear retained outputs on custom bases, including successful
+unuploaded pass-through files.
 
 **Registration** (CI/CD): `register_workflow_node(node, registry_url=…,
 invoke_url=…, invoke_type="http", service_token=…, verify=True)` — `verify`

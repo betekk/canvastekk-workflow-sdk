@@ -457,7 +457,14 @@ def execute(self, inputs: dict, context: NodeExecutionContext) -> dict:
     return {"result_path": str(output_file)}
 ```
 
-`context.output_dir` is created automatically at `/tmp/{run_id}/{node_id}`.
+`context.output_dir` is created at `${CANVASTEKK_OUTPUT_DIR:-/tmp}/{run_id}/{node_id}`.
+The server cleans attempt-owned downloads after the worker and uploads finish.
+Server download folders are unique per attempt, so use `context.downloads_dir`
+rather than `context.output_dir / "downloads"`.
+On a base resolving to `/tmp`, normal completion or failure removes the
+whole node directory; a timeout cleans only that attempt's downloads.
+On a custom base, deployers clear retained outputs, including successful
+unuploaded pass-through files. Explicit `output_dir` stays caller-owned.
 
 #### v0.22+ security & behavior changes
 
