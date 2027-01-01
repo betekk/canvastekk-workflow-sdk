@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.0.1] - 2027-01-01
+
+### Bug Fixes
+
+- **runtime**: Delete downloaded inputs after a run (#458)
+
+
 ## [2.0.0] - 2026-12-21
 
 ### Features
