@@ -685,6 +685,7 @@ Defines what a node is. Maps to the engine's **registry-level node type** (`Work
 
 ```bash
 ctk probe --manifest manifest.json [--engine-url URL]
+# manifest.json can be a canonical manifest or the full served/exported shape
 CANVASTEKK_NODE_REGISTRATION_KEY=<ctk_ key> ctk register \
   --manifest manifest.json --engine-url https://cwe.example.com \
   [--invoke-url URL] [--name-suffix -lambda]

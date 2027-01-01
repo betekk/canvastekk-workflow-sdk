@@ -179,13 +179,48 @@ export interface RegistryDiffReport {
   changed_fields: string[];
 }
 
+/**
+ * Map the exported/served /manifest shape onto canonical manifest fields.
+ *
+ * Files written by exportWorkflowNodeManifest use the engine wire vocabulary
+ * (`name` is the slug, `label` is the display name, plus `node_role`/`retry`
+ * and the host-side fields). Detect that shape and translate it before schema
+ * validation; canonical manifests and the legacy `name`+`title` construction
+ * pass through unchanged.
+ */
+function normalizeWireManifest(raw: unknown): unknown {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return raw;
+  const data = { ...(raw as Record<string, unknown>) };
+  if ("slug" in data || typeof data.name !== "string" || !("label" in data)) return raw;
+  data.slug = data.name;
+  data.name = data.label;
+  delete data.label;
+  if ("node_role" in data && !("role" in data)) {
+    data.role = data.node_role;
+    delete data.node_role;
+  }
+  if ("retry" in data && !("default_retry" in data)) {
+    data.default_retry = data.retry;
+    delete data.retry;
+  }
+  const constraints = data.constraints;
+  if (typeof constraints === "object" && constraints !== null && !Array.isArray(constraints)) {
+    for (const key of ["docs_url", "changelog_url", "contract", "profile"]) {
+      if (!(key in data) && key in constraints) {
+        data[key] = (constraints as Record<string, unknown>)[key];
+      }
+    }
+  }
+  return data;
+}
+
 async function loadManifest(source: string): Promise<unknown> {
   if (/^https?:\/\//.test(source)) {
     const resp = await fetch(source);
     if (!resp.ok) throw new Error(`Fetching manifest from ${source} failed: HTTP ${resp.status}`);
-    return resp.json();
+    return normalizeWireManifest(await resp.json());
   }
-  return JSON.parse(readFileSync(source, "utf8"));
+  return normalizeWireManifest(JSON.parse(readFileSync(source, "utf8")));
 }
 
 function flag(args: string[], name: string): string | undefined {
@@ -384,7 +419,7 @@ async function runProbe(args: string[]): Promise<number> {
   const useJson = args.includes("--json");
   let raw: unknown;
   try {
-    raw = JSON.parse(readFileSync(manifestSource, "utf8"));
+    raw = normalizeWireManifest(JSON.parse(readFileSync(manifestSource, "utf8")));
   } catch (e) {
     if (useJson) {
       process.stdout.write(

@@ -381,6 +381,60 @@ describe("applyRegistryDiff — probe --engine-url (#233)", () => {
   });
 });
 
+describe("probe --manifest accepts exported wire manifests", () => {
+  const wireManifest = {
+    name: "calculator",
+    label: "Calculator",
+    version: "1.1.7",
+    description: "Compute",
+    input_schema: { type: "object" },
+    output_schema: { type: "object" },
+    invoke_type: "http",
+    category: "utility",
+    token_cost: 0,
+    timeout_seconds: 30,
+    tags: [],
+    styles: null,
+    constraints: { sdk_version: "0.54.0" },
+    node_role: "operation",
+    retry: { max_attempts: 1, initial_delay_ms: 1000, backoff_multiplier: 2, max_delay_ms: 30000 },
+    node_status: "active",
+    hard_max_runtime_seconds: 3600,
+  };
+
+  it("accepts the wire vocabulary while still rejecting ambiguous name-only inputs", async () => {
+    const probeDir = mkdtempSync(join(tmpdir(), "sdk-cli-wire-shapes-"));
+    const wirePath = join(probeDir, "wire.json");
+    const ambiguousPath = join(probeDir, "ambiguous.json");
+    writeFileSync(wirePath, JSON.stringify(wireManifest));
+    writeFileSync(ambiguousPath, JSON.stringify({ ...wireManifest, label: undefined }));
+    const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+    try {
+      expect(await cliMain(["probe", "--manifest", wirePath])).toBe(0);
+      expect(await cliMain(["probe", "--manifest", ambiguousPath])).toBe(1);
+    } finally {
+      stdout.mockRestore();
+      rmSync(probeDir, { recursive: true, force: true });
+    }
+  });
+
+  it("probes an exported wire manifest with cliMain", async () => {
+    const probeDir = mkdtempSync(join(tmpdir(), "sdk-cli-wire-"));
+    const path = join(probeDir, "calculator.json");
+    writeFileSync(path, JSON.stringify(wireManifest));
+    const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+    try {
+      expect(await cliMain(["probe", "--manifest", path, "--json"])).toBe(0);
+      const output = stdout.mock.calls.map(([chunk]) => String(chunk)).join("");
+      expect(JSON.parse(output)).toMatchObject({ valid: true, errors: [] });
+    } finally {
+      stdout.mockRestore();
+      rmSync(probeDir, { recursive: true, force: true });
+    }
+  });
+
+});
+
 describe("probeManifest keeps `warnings` exactly as in 1.14 (#357 review)", () => {
   it("puts input-contract warnings in input_warnings, never in warnings", () => {
     const report = probeManifest({
