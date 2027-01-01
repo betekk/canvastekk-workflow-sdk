@@ -1,49 +1,33 @@
 # Dependabot version updates — betekk/canvastekk-tracker#4039 phase 3
 # Alerts + security updates are org-enabled separately (security_and_analysis);
-# this file adds scheduled version-update PRs.
+# this file groups scheduled version updates into one weekly PR.
 version: 2
+multi-ecosystem-groups:
+  weekly-dependencies:
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "03:00"
+      timezone: "Asia/Singapore"
+    commit-message:
+      prefix: "deps"
 updates:
   - package-ecosystem: "npm"
     directory: "/typescript"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "03:00"
-      timezone: "Asia/Singapore"
-    open-pull-requests-limit: 5
-    commit-message:
-      prefix: "deps"
-    groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
+    patterns: ["*"]
+    multi-ecosystem-group: "weekly-dependencies"
+    ignore:
+      # CI checks the SDK against Node 24.
+      - dependency-name: "@types/node"
+        versions: [">=25"]
+      # typescript-eslint 8.x supports TypeScript below 6.1.
+      - dependency-name: "typescript"
+        versions: [">=6.1"]
   - package-ecosystem: "pip"
     directory: "/python"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "03:00"
-      timezone: "Asia/Singapore"
-    open-pull-requests-limit: 5
-    commit-message:
-      prefix: "deps"
-    groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
+    patterns: ["*"]
+    multi-ecosystem-group: "weekly-dependencies"
   - package-ecosystem: "github-actions"
     directory: "/"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "03:00"
-      timezone: "Asia/Singapore"
-    open-pull-requests-limit: 3
-    commit-message:
-      prefix: "deps"
-    groups:
-      all-actions:
-        patterns:
-          - "*"
+    patterns: ["*"]
+    multi-ecosystem-group: "weekly-dependencies"
