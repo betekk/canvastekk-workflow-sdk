@@ -225,6 +225,8 @@ JS
 node --input-type=module -e "
 import { createRequire } from 'node:module';
 import { deepStrictEqual } from 'node:assert/strict';
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 const PKG = '$PKG';
 const WITHOUT_HOOK = ['/execute', '/health', '/manifest', '/metrics', '/live', '/ready'];
@@ -234,8 +236,17 @@ const entries = {
   cjs: [require(PKG + '/dist/index.cjs').WorkflowNodeBase, require(PKG + '/dist/express.cjs').createWorkflowNodeApp],
 };
 for (const [format, [Base, createWorkflowNodeApp]] of Object.entries(entries)) {
+  const outputBase = join('$WORK', format);
+  process.env.CANVASTEKK_OUTPUT_DIR = outputBase;
   const manifest = (slug) => ({ slug, version: '1.0.0', name: slug, description: 'pack smoke', input_schema: { type: 'object' }, output_schema: { type: 'object' } });
-  class Plain extends Base { manifest = manifest('pack-plain'); execute() { return {}; } }
+  class Plain extends Base {
+    manifest = manifest('pack-plain');
+    execute(_inputs, context) {
+      writeFileSync(join(context.downloadsDir, 'input'), 'input');
+      writeFileSync(context.outputPath('result'), 'output');
+      return {};
+    }
+  }
   class Hooked extends Base { manifest = manifest('pack-hooked'); execute() { return {}; } hook() { return { received: true }; } }
   for (const [node, routes, hookStatus] of [[new Plain(), WITHOUT_HOOK, 501], [new Hooked(), WITH_HOOK, 200]]) {
     const server = createWorkflowNodeApp(node).listen(0, '127.0.0.1');
@@ -246,6 +257,13 @@ for (const [format, [Base, createWorkflowNodeApp]] of Object.entries(entries)) {
       deepStrictEqual(served.contract.routes, routes);
       const hook = await fetch(base + '/hook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
       if (hook.status !== hookStatus) { throw new Error(format + ': POST /hook answered ' + hook.status + ', expected ' + hookStatus); }
+      if (node instanceof Plain) {
+        const execution = await fetch(base + '/execute', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ run_id: 'run', node_id: 'node', inputs: {} }) });
+        const result = await execution.json();
+        if (result.status !== 'pass' || existsSync(join(outputBase, 'run/node/downloads')) || !existsSync(join(outputBase, 'run/node/result'))) {
+          throw new Error(format + ': installed adapter did not clean downloads and preserve outputs');
+        }
+      }
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }

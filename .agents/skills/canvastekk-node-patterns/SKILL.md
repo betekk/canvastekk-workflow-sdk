@@ -1082,6 +1082,13 @@ context.metadata[field_name] = {
 Read these in `execute()` for audit trails or size-based branching. Manual
 `httpx.stream()` downloads are for non-file URLs or opt-out scenarios only.
 
+The HTTP server cleans each attempt's downloads after execution and uploads.
+The server path is unique per attempt: use `context.downloads_dir` or
+`context.downloadsDir`, never build it from the output directory.
+On custom bases, deployers clear retained outputs, including successful
+unuploaded pass-through files. Python also removes the node folder on normal
+completion or failure when the base resolves to `/tmp`.
+
 ## Upload target: `NodeOutputUploadSession`
 
 Output upload targets come from the engine and are a multipart `NodeOutputUploadSession`

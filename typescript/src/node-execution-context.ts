@@ -4,6 +4,7 @@ import { AsyncLocalStorage } from "async_hooks";
 import type { NodeExecutionRequest } from "./node-execution-request.js";
 import type { RunContext } from "./run-context.js";
 import { getNodeLogger, type SdkLogger } from "./logging.js";
+import { DOWNLOADS, resolveOutputLocation, SERVER_OUTPUT, type ManagedRequest, type ServerOutput } from "./output-storage.js";
 
 /** Max characters of a progress-ping message (engine payload cap, #495). */
 const PROGRESS_MESSAGE_MAX_CHARS = 1000;
@@ -44,6 +45,7 @@ export class NodeExecutionContext {
   private _tokenUsage: Record<string, number>;
   private _metadata: Record<string, unknown>;
   private _downloadsDir: string | null;
+  private _serverOutput?: ServerOutput;
   private _cancelSignal: AbortSignal | null;
   private _executionId: string | null;
 
@@ -75,14 +77,15 @@ export class NodeExecutionContext {
     if (outputDir) {
       this._outputDir = outputDir;
     } else {
-      const baseDir = process.env.CANVASTEKK_OUTPUT_DIR;
-      if (baseDir) {
-        this._outputDir = join(baseDir, resolvedRunId, resolvedNodeId);
+      const managed = (request as ManagedRequest | null)?.[SERVER_OUTPUT];
+      if (managed && resolvedRunId === request?.run_id && resolvedNodeId === request.node_id) {
+        this._outputDir = managed.prepareNodeDir();
+        this._serverOutput = managed;
       } else {
-        this._outputDir = join("/tmp", resolvedRunId, resolvedNodeId);
+        this._outputDir = resolveOutputLocation(resolvedRunId, resolvedNodeId).nodeDir;
       }
     }
-    mkdirSync(this._outputDir, { recursive: true });
+    if (!this._serverOutput) mkdirSync(this._outputDir, { recursive: true });
 
     this._logger = getNodeLogger(resolvedNodeId);
     this._tokenUsage = {};
@@ -162,10 +165,15 @@ export class NodeExecutionContext {
     return candidate;
   }
 
+  /** Attempt-unique on the server; created on first access for local contexts. */
   get downloadsDir(): string {
     if (this._downloadsDir === null) {
-      this._downloadsDir = join(this._outputDir, "downloads");
-      mkdirSync(this._downloadsDir, { recursive: true });
+      if (this._serverOutput) {
+        this._downloadsDir = this._serverOutput.downloadsDir();
+      } else {
+        this._downloadsDir = join(this._outputDir, DOWNLOADS);
+        mkdirSync(this._downloadsDir, { recursive: true });
+      }
     }
     return this._downloadsDir;
   }

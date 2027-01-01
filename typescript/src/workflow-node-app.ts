@@ -12,8 +12,9 @@ import { CANVASTEKK_AUTH_MARKER } from "./auth.js";
 import type { WorkflowNodeBase } from "./workflow-node-base.js";
 import { NodeExecutionRequestSchema } from "./node-execution-request.js";
 import { NODE_CALL_PROTOCOL_HEADER, nodeCallOutcomeForProtocol, requestedNodeCallProtocol } from "./node-call-protocol.js";
-import { WorkflowNodeHealthResponseSchema } from "./node-execution-response.js";
+import { WorkflowNodeHealthResponseSchema, type NodeExecutionResponse } from "./node-execution-response.js";
 import { getDefaultNodeOutputUploader, type NodeOutputUploadTarget } from "./node-output-uploads.js";
+import { SERVER_OUTPUT, ServerOutput } from "./output-storage.js";
 import { isDevMode } from "./url-policy.js";
 
 export interface CreateNodeAppOptions {
@@ -153,16 +154,31 @@ export function createWorkflowNodeApp(
 
     const def = node.nodeDefinition;
     const timeout = effectiveRuntimeSeconds(def);
+    const fileOutputFields = getFileOutputFields(def);
+    const output = new ServerOutput(execRequest);
+    Object.defineProperty(execRequest, SERVER_OUTPUT, { value: output });
+    let response: NodeExecutionResponse | undefined;
+    let uploaded: Record<string, unknown> = {};
+    let lateRun: Promise<NodeExecutionResponse> | undefined;
+
+    const cleanup = async (result?: NodeExecutionResponse) => {
+      try {
+        await output.cleanup(result, fileOutputFields, uploaded);
+      } catch {
+        // Cleanup cannot change the execution outcome.
+      }
+    };
 
     try {
-      let response;
       if (timeout && timeout > 0) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeout * 1000);
         try {
           node.setCancelSignal(controller.signal);
+          const run = node.run(execRequest);
+          lateRun = run;
           response = await Promise.race([
-            node.run(execRequest),
+            run,
             new Promise<never>((_, reject) =>
               controller.signal.addEventListener("abort", () =>
                 reject(new NodeTimeoutError(timeout)),
@@ -170,6 +186,7 @@ export function createWorkflowNodeApp(
             ),
           ]);
         } finally {
+          if (!controller.signal.aborted) lateRun = undefined;
           clearTimeout(timer);
           node.setCancelSignal(null);
         }
@@ -178,7 +195,6 @@ export function createWorkflowNodeApp(
       }
 
       if (execRequest.output_upload_url && response.status === "pass" && !response.dry_run) {
-        const fileOutputFields = getFileOutputFields(def);
         if (fileOutputFields.length > 0) {
           try {
             await getDefaultNodeOutputUploader().uploadOutputs(
@@ -186,6 +202,7 @@ export function createWorkflowNodeApp(
               execRequest.output_upload_url as Record<string, NodeOutputUploadTarget>,
               fileOutputFields,
             );
+            uploaded = execRequest.output_upload_url;
           } catch (err) {
             console.error("[canvastekk] Output upload failed:", err);
             response = {
@@ -198,11 +215,20 @@ export function createWorkflowNodeApp(
         }
       }
 
+      await cleanup(response);
       if (protocol >= 2) {
-        response = { ...response, status: nodeCallOutcomeForProtocol(response.status, protocol) as typeof response.status };
+        res.json({ ...response, status: nodeCallOutcomeForProtocol(response.status, protocol) });
+      } else {
+        res.json(response);
       }
-      res.json(response);
     } catch (err) {
+      if (lateRun) {
+        // A response deadline does not stop a node's asynchronous writes.
+        const finish = () => cleanup();
+        void lateRun.then(finish, finish);
+      } else {
+        await cleanup();
+      }
       next(err);
     }
   });

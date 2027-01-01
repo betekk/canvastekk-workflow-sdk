@@ -4,6 +4,17 @@ Decisions with a why, newest first (`civiltekk-memory-skill`). A new entry goes
 above the previous newest; an entry a newer one replaces gets a
 `Superseded-by:` line and stays.
 
+## Server cleanup preserves custom output volumes
+Created: 2027-01-01
+
+**Decision:** Clean attempt-owned downloads after execution and uploads,
+including after a timed-out worker settles; keep successful unuploaded
+pass-through files (#457). On any base resolving to `/tmp`, Python's
+whole-node deletion on a normal return or failure is unchanged and may
+remove an overlapping attempt's files; this legacy behavior is accepted.
+**Why:** Per-attempt downloads let retries clean independently across workers
+while preserving outputs on a mounted volume.
+
 ## Published skill surfaces read the packaged canonical, never the repository mirror
 Created: 2026-12-21
 **Decision:** `installer/init.mjs` reads its skill source from the packaged canonical (`python/canvastekk_workflow_sdk/data/skills`), so `npx … list` and `npx … add` offer exactly the skills the wheel ships. The `skill-mirror-guard` job keeps its name and its `.agents/skills/**` trigger, but compares each bundled skill directory against its own `.agents/skills/<name>` mirror — it fails on an empty canonical directory, a missing mirror, or a drifted mirror, and never inspects directories that are not bundled. Dev-only catalog skills installed under `.agents/skills/` (the #446 CivilTekk rollout) are invisible to SDK consumers. A guard step runs the installer parity probe: both bundled skills are listed and accepted (`add --dry-run`), and every skill present only in the mirror is neither listed nor accepted (#446).

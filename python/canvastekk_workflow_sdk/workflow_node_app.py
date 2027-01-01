@@ -17,17 +17,16 @@ import inspect
 import logging
 import os
 import re
-import shutil
 import sys
 import threading
 import warnings
 from collections.abc import Sequence
 from contextlib import asynccontextmanager
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import ValidationError
 
+from canvastekk_workflow_sdk._output_storage import ServerOutput, server_output
 from canvastekk_workflow_sdk._url import is_dev_mode as _is_dev_mode
 from canvastekk_workflow_sdk.auth import _ApiKeyAuth, _AuthBackend
 from canvastekk_workflow_sdk.exceptions import NodeExecutionError, NodeTimeoutError, get_http_status_for_error
@@ -155,6 +154,22 @@ if TYPE_CHECKING:
     from canvastekk_workflow_sdk.workflow_node_base import WorkflowNodeBase
 
 logger = logging.getLogger(__name__)
+_output_cleanup_tasks: set[asyncio.Task[None]] = set()
+
+
+def _schedule_output_cleanup(
+    output: ServerOutput, *, whole_node: bool = False, keep_downloads: bool = False
+) -> asyncio.Task[None]:
+    async def cleanup() -> None:
+        try:
+            await asyncio.to_thread(output.cleanup, whole_node=whole_node, keep_downloads=keep_downloads)
+        except Exception:
+            logger.debug("Post-execution output cleanup skipped", exc_info=True)
+
+    task = asyncio.create_task(cleanup())
+    _output_cleanup_tasks.add(task)
+    task.add_done_callback(_output_cleanup_tasks.discard)
+    return task
 
 
 def _upload_outputs_to_s3(
@@ -418,55 +433,72 @@ def create_workflow_node_app(
                 content={"detail": "Request body failed validation"},
             )
 
+        output = ServerOutput(exec_request)
+        timeout = node.manifest.effective_runtime_seconds
+        cancel_event = threading.Event()
+        cancel_key = id(exec_request)
+
+        def run_node() -> NodeExecutionResponse:
+            if cancel_event.is_set():
+                # The executor may only have picked this job up after the 408.
+                raise asyncio.CancelledError
+            token = server_output.set(output)
+            try:
+                _ACTIVE_CANCELS[cancel_key] = cancel_event
+                node._set_cancel_event(cancel_event)
+                return node.run(exec_request)
+            finally:
+                _ACTIVE_CANCELS.pop(cancel_key, None)
+                node._set_cancel_event(None)
+                server_output.reset(token)
+
+        def clean_late(waiter: asyncio.Task) -> None:
+            # A cancelled worker task (e.g. loop shutdown) does not prove the
+            # underlying thread stopped. A shielded request never cancels it.
+            if not waiter.cancelled():
+                waiter.exception()  # A late failure cannot change the HTTP response.
+                _schedule_output_cleanup(output)
+
+        worker = asyncio.create_task(asyncio.to_thread(run_node))
+        pending: asyncio.Task = worker
+        clean_whole_node = True
+        keep_downloads = False
         try:
-            timeout = node.manifest.effective_runtime_seconds
-            if timeout and timeout > 0:
-                cancel_event = threading.Event()
-                cancel_key = id(exec_request)
+            try:
+                response = await asyncio.wait_for(asyncio.shield(worker), timeout=timeout or None)
+            except TimeoutError:
+                clean_whole_node = False
+                cancel_event.set()
+                raise NodeTimeoutError(
+                    timeout,
+                    details={
+                        "slug": node.manifest.slug,
+                        "execution_id": exec_request.execution_id,
+                        "run_id": exec_request.run_id,
+                        "declared_budget_s": node.manifest.timeout_seconds,
+                        "hard_ceiling_s": node.manifest.hard_max_runtime_seconds,
+                        "enforced_at_s": timeout,
+                        "host": "inline-lambda",
+                    },
+                )
+            finally:
+                _ACTIVE_CANCELS.pop(cancel_key, None)
 
-                def _run_with_cancel() -> Any:
-                    _ACTIVE_CANCELS[cancel_key] = cancel_event
-                    try:
-                        node._set_cancel_event(cancel_event)
-                        return node.run(exec_request)
-                    finally:
-                        _ACTIVE_CANCELS.pop(cancel_key, None)
-                        node._set_cancel_event(None)
-
-                try:
-                    response = await asyncio.wait_for(
-                        asyncio.to_thread(_run_with_cancel),
-                        timeout=timeout,
-                    )
-                except TimeoutError:
-                    cancel_event.set()
-                    raise NodeTimeoutError(
-                        timeout,
-                        details={
-                            "slug": node.manifest.slug,
-                            "execution_id": exec_request.execution_id,
-                            "run_id": exec_request.run_id,
-                            "declared_budget_s": node.manifest.timeout_seconds,
-                            "hard_ceiling_s": node.manifest.hard_max_runtime_seconds,
-                            "enforced_at_s": timeout,
-                            "host": "inline-lambda",
-                        },
-                    )
-                finally:
-                    _ACTIVE_CANCELS.pop(cancel_key, None)
-            else:
-                response = await asyncio.to_thread(node.run, exec_request)
-
+            file_output_fields = node.manifest.file_output_fields
+            uploaded_fields: set[str] = set()
             if exec_request.output_upload_url and response.status == "pass" and not response.dry_run:
-                file_output_fields = node.manifest.file_output_fields
                 if file_output_fields:
                     try:
-                        await asyncio.to_thread(
-                            _upload_outputs_to_s3,
-                            response,
-                            exec_request.output_upload_url,
-                            file_output_fields,
+                        pending = asyncio.create_task(
+                            asyncio.to_thread(
+                                _upload_outputs_to_s3,
+                                response,
+                                exec_request.output_upload_url,
+                                file_output_fields,
+                            )
                         )
+                        await asyncio.shield(pending)
+                        uploaded_fields.update(exec_request.output_upload_url)
                     except Exception as exc:
                         logging.getLogger(__name__).error("Output upload failed: %s", exc)
                         response = response.model_copy(
@@ -477,19 +509,34 @@ def create_workflow_node_app(
                             }
                         )
 
-            try:
-                output_dir = Path("/tmp") / exec_request.run_id / exec_request.node_id
-                if output_dir.is_dir() and output_dir.exists():
-                    shutil.rmtree(output_dir, ignore_errors=True)
-            except Exception:
-                logging.getLogger(__name__).debug("Post-execution temp cleanup skipped", exc_info=True)
+            keep_downloads = output.keeps_downloads(response, file_output_fields, uploaded_fields)
 
             if protocol >= 2:
                 response = response.model_copy(update={"status": node_call_outcome_for_protocol(response.status, protocol)})
             return response
 
+        except asyncio.CancelledError:
+            clean_whole_node = False
+            cancel_event.set()
+            raise
         finally:
-            _release_freed_heap()
+            try:
+                if not pending.done():
+                    pending.add_done_callback(clean_late)
+                elif not pending.cancelled():
+                    pending.exception()
+                    original_error = sys.exception()
+                    cleanup = _schedule_output_cleanup(
+                        output, whole_node=clean_whole_node, keep_downloads=keep_downloads
+                    )
+                    try:
+                        await asyncio.shield(cleanup)
+                    except asyncio.CancelledError:
+                        request_task = asyncio.current_task()
+                        if original_error is None and request_task is not None and request_task.cancelling():
+                            raise
+            finally:
+                _release_freed_heap()
 
     # response_model_exclude_none drops an unsupplied app_version from the body.
     # It is set here and not through a model serializer on purpose: with a wrap
