@@ -1,0 +1,13 @@
+name: Promotion skill pin
+
+on:
+  pull_request:
+    branches: [dev]
+
+jobs:
+  promotion-skill-pin:
+    permissions:
+      contents: read
+    uses: betekk/betekk-gha/.github/workflows/reusable-promotion-skill-pin.yml@d31fa57f44823382705cb09baef2bc6dad279df6 # v1.64.0
+    secrets:
+      GH_APP_PRIVATE_KEY: ${{ secrets.GH_APP_PRIVATE_KEY }}
