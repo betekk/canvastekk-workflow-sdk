@@ -1,0 +1,10 @@
+{
+  "source": "github:betekk/betekk-skills",
+  "ref": "v2.2.21",
+  "version": "2.2.21",
+  "installedAt": "2027-01-02T09:04:59.203Z",
+  "files": [
+    "SKILL.md",
+    "references/batch-classification.md"
+  ]
+}
