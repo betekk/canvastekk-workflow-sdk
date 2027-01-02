@@ -1,8 +1,8 @@
 {
-  "source": "github:darellchua2/civiltekk-skills.git",
-  "ref": "v22.3.0",
-  "version": "22.3.0",
-  "installedAt": "2026-12-21T11:14:35.754Z",
+  "source": "github:darellchua2/civiltekk-skills",
+  "ref": "v23.0.0",
+  "version": "23.0.0",
+  "installedAt": "2027-01-02T07:19:26.591Z",
   "files": [
     "SKILL.md"
   ]

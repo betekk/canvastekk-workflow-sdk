@@ -1,7 +1,7 @@
 # GitHub Issues — platform values for ticketing-skill
 
-> **Load rule:** read this file when the resolved platform is `github` (per
-> SKILL.md §Platform Detection). It carries the VALUES — commands, label
+> **Load when:** the resolved platform is `github` (per SKILL.md
+> §Platform Detection). **WHAT:** the VALUES — commands, label
 > vocabulary, key formats, endpoints. The METHOD (decision gates, lifecycle
 > routing, idempotency contracts) lives in SKILL.md and never here. Cite this
 > file's values in your output; anything marked *verify locally* must be
@@ -166,6 +166,5 @@ fi
 
 `templates/` (shipped with this skill): `bug_report.yml`, `feature_request.yml`,
 `config.yml`. Field labels in SKILL.md §Create match these files verbatim —
-agent-created and form-created tickets are structurally identical.
-`opencode-repo-setup-skill` copies them into `<repo>/.github/ISSUE_TEMPLATE/`
-on request (create-if-absent only).
+agent-created and form-created tickets are structurally identical. Copy them
+into `<repo>/.github/ISSUE_TEMPLATE/` on request (create-if-absent only).
